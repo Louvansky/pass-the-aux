@@ -23,11 +23,13 @@ const allowedSettings = {
   rounds: categories.rounds,
 };
 
+const moods = ['Any mood', ...categories.moods];
+
 function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => key !== 'mood' && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -42,6 +44,10 @@ function validateSettings(settings) {
     if (!options.includes(value)) {
       return `Unsupported "${field}". Choose one of: ${options.join(', ')}.`;
     }
+  }
+  if (Object.hasOwn(settings, 'mood') &&
+      (!moods.includes(settings.mood) || !categories.rankingCriteria.includes(settings.category))) {
+    return 'Choose a supported mood and a separate ranking criterion.';
   }
   if (settings.mode === 'Aux Battle' && settings.content !== 'Songs') {
     return 'Aux Battle requires Songs as the content type.';
@@ -60,6 +66,7 @@ function shuffle(items) {
 }
 
 function generate(settings) {
+  const mood = settings.mood ?? (settings.category === 'Best overall' ? 'Any mood' : settings.category);
   const eraFor = year => year < 1990 ? 'Before 1990' : `${Math.floor(year / 10) * 10}s`;
   const matches = catalog.map(entry => {
     const content = {
@@ -68,12 +75,13 @@ function generate(settings) {
       Albums: [entry.album, entry.albumYear],
     };
     const [title, year] = content[settings.content];
-    return { title, year, artist: entry.artist, genre: entry.genre, popularity: entry.popularity, moods: entry.moods };
+    const youtubeId = settings.content === 'Songs' ? entry.youtubeId : undefined;
+    return { title, year, artist: entry.artist, genre: entry.genre, popularity: entry.popularity, moods: entry.moods, youtubeId };
   }).filter(entry =>
     (settings.genre === 'All genres' || entry.genre === settings.genre) &&
     (settings.era === 'All eras' || eraFor(entry.year) === settings.era) &&
     (settings.popularity === 'Balanced mix' || entry.popularity === settings.popularity) &&
-    (settings.category === 'Best overall' || entry.moods.includes(settings.category))
+    (mood === 'Any mood' || entry.moods.includes(mood))
   );
 
   if (!matches.length) return null;
@@ -95,16 +103,16 @@ function generate(settings) {
   const challenges = settings.mode === 'Aux Battle'
     ? selections.map((entry, index) => {
         const moods = picks[index].moods;
-        const mood = settings.category === 'Best overall'
+        const challengeMood = mood === 'Any mood'
           ? moods[Math.floor(Math.random() * moods.length)]
-          : settings.category;
+          : mood;
         const prompts = {
           Heartbreak: 'Pick a song for getting through heartbreak.',
           'Turn-up': 'Pick a song to get the party started.',
           Motivation: 'Pick a song that gets you ready to take on a challenge.',
           'Late-night drive': 'Pick a song for a late-night drive.',
         };
-        return { mood, prompt: prompts[mood], example: entry.title };
+        return { mood: challengeMood, prompt: prompts[challengeMood], example: entry.title };
       })
     : [];
   return { settings, selections, challenges };

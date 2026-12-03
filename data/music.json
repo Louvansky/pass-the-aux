@@ -7,7 +7,7 @@
   {"artist":"Rapsody","genre":"Hip-Hop","popularity":"Lesser-known","year":2012,"album":"Eve","albumYear":2019,"song":"Nina","songYear":2019,"moods":["Motivation"]},
   {"artist":"SZA","genre":"R&B","popularity":"Mainstream","year":2017,"album":"Ctrl","albumYear":2017,"song":"Broken Clocks","songYear":2017,"moods":["Heartbreak","Late-night drive"]},
   {"artist":"Cleo Sol","genre":"R&B","popularity":"Lesser-known","year":2020,"album":"Rose in the Dark","albumYear":2020,"song":"When I'm in Your Arms","songYear":2020,"moods":["Late-night drive"]},
-  {"artist":"Dua Lipa","genre":"Pop","popularity":"Mainstream","year":2017,"album":"Future Nostalgia","albumYear":2020,"song":"Levitating","songYear":2020,"moods":["Turn-up"]},
+  {"artist":"Dua Lipa","genre":"Pop","popularity":"Mainstream","year":2017,"album":"Future Nostalgia","albumYear":2020,"song":"Levitating","songYear":2020,"youtubeId":"N000qglmmY0","moods":["Turn-up"]},
   {"artist":"Rina Sawayama","genre":"Pop","popularity":"Lesser-known","year":2020,"album":"SAWAYAMA","albumYear":2020,"song":"XS","songYear":2020,"moods":["Turn-up"]},
   {"artist":"Fleetwood Mac","genre":"Rock","popularity":"Mainstream","year":1968,"album":"Rumours","albumYear":1977,"song":"Dreams","songYear":1977,"moods":["Heartbreak","Late-night drive"]},
   {"artist":"Japanese Breakfast","genre":"Rock","popularity":"Lesser-known","year":2016,"album":"Jubilee","albumYear":2021,"song":"Be Sweet","songYear":2021,"moods":["Turn-up"]},

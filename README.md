@@ -17,14 +17,14 @@ Open <http://localhost:3000>. Set the `PORT` environment variable to use another
 
 Import the GitHub repository into a Vercel **Hobby** project. Use the repository root, the detected Express framework preset, and the `main` production branch. Express detection uses the root `server.js` and Vercel serves assets from `public/`. Leave the build and output settings at their defaults. The app requires no environment variables. Production runs at <https://pass-the-aux-delta.vercel.app>. Use [TESTING.md](TESTING.md) for deployed checks.
 
-## Stage 2 API
+## Server API
 
 | Route | Input | Success response |
 | --- | --- | --- |
 | `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, and `rounds`. |
 | `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
 
-The setup form sends its selected mode and seven settings as JSON via `fetch()`. The server validates the request, filters [the sample catalog](data/music.json), and returns a preview. The form displays the selections, challenge prompts, or API error in the setup panel.
+The setup form sends its selected mode and seven settings as JSON via `fetch()`. The server validates the request, filters [the sample catalog](data/music.json), and returns a preview. Blind Rankings reveals selections one at a time. Other modes show the Stage 2 sample preview. Request errors appear in the setup panel.
 
 ```sh
 curl -sS http://localhost:3000/api/generate \
@@ -32,10 +32,16 @@ curl -sS http://localhost:3000/api/generate \
   --data '{"mode":"Blind Rankings","content":"Artists","genre":"Hip-Hop","era":"All eras","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
 ```
 
-All eight fields are required. Use the exact values from the categories response, with `category` set to a ranking criterion or mood, and `players` and `rounds` sent as JSON numbers. Aux Battle requires Songs and Album Rankings requires Albums. Era filters use the artist's sample catalog year or the song or album release year. Mood tags apply to the entire sample artist entry. Balanced mix alternates between popularity tiers while both have matches. The result includes up to the requested number of distinct items and may be shorter for narrow filters.
+The eight fields in the example are required. The dashboard sends an additional `mood` field using a listed mood or `Any mood`, with `category` set to a ranking criterion. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers. Aux Battle requires Songs and Album Rankings requires Albums. Era filters use the artist's sample catalog year or the song or album release year. Mood tags apply to the entire sample artist entry. Balanced mix alternates between popularity tiers while both have matches. The result includes up to the requested number of distinct items and may be shorter for narrow filters.
 
 Errors use the shape `{"error":"message"}`. The API returns `400` for invalid input, `413` for an oversized JSON body, `415` for unsupported content types or encodings, and `422` when valid filters produce no matches.
 
+## Play Blind Rankings
+
+Choose Artists, Songs, or Albums, adjust the filters, select one to six players, and choose **Start Game**. Each open rank locks as soon as it is picked. Songs with a catalog video have a YouTube link. On a shared device, pass it after each turn. Every player gets the same picks in the same order, and results appear together after the last player finishes.
+
+If the catalog has fewer matches than requested, the game runs with the available picks when at least two match. **Play Again** fetches a new draw with the same settings. **Return Home** brings back the setup. Rankings are held for the current game.
+
 ## Pending features
 
-Gameplay, YouTube links, saved rankings and history, and calculated listener profiles and compatibility statistics are planned for later stages. History and profile panels still show labeled examples. Artist drafting and playable tournaments are optional.
+Gameplay for other modes, saved rankings and history, and calculated listener profiles and compatibility statistics are planned for later stages. History and profile panels still show labeled examples. Artist drafting and playable tournaments are optional.

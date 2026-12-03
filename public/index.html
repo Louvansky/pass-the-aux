@@ -79,16 +79,23 @@
           <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
           <label><span><i aria-hidden="true">≋</i>Genre</span><select name="genre"><option>Hip-Hop</option><option>All genres</option><option>R&amp;B</option><option>Pop</option><option>Rock</option><option>Jazz</option></select></label>
           <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All eras</option><option>Before 1990</option><option>1990s</option><option>2000s</option><option>2010s</option><option>2020s</option></select></label>
-          <label><span><i aria-hidden="true">◇</i>Category</span><select name="category"><option>Best overall</option><option>Heartbreak</option><option>Turn-up</option><option>Motivation</option><option>Late-night drive</option></select></label>
+          <label><span><i aria-hidden="true">◇</i>Ranking criterion</span><select name="category"><option>Best overall</option></select></label>
+          <label><span><i aria-hidden="true">♫</i>Mood</span><select name="mood"><option>Any mood</option><option>Heartbreak</option><option>Turn-up</option><option>Motivation</option><option>Late-night drive</option></select></label>
           <label><span><i aria-hidden="true">☆</i>Artist popularity</span><select name="popularity"><option>Balanced mix</option><option>Mainstream</option><option>Lesser-known</option></select></label>
           <label><span><i aria-hidden="true">♧</i>Players</span><select name="players"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
           <label><span><i aria-hidden="true">↻</i>Rounds</span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option></select></label>
-          <button class="primary" type="submit"><span aria-hidden="true">▶</span> Preview Setup</button>
-          <p class="setup-note">Sample catalog preview · Gameplay in development</p>
+          <button class="primary" type="submit"><span aria-hidden="true">▶</span> <span id="setup-action">Start Game</span></button>
+          <p class="setup-note" id="setup-note">Rank each pick before seeing the next.</p>
           <output id="setup-preview" aria-live="polite"></output>
         </form>
       </section>
     </div>
+
+    <section class="panel blind-game" id="blind-game" aria-labelledby="blind-title" hidden>
+      <h2 id="blind-title" tabindex="-1">Blind Rankings</h2>
+      <p id="blind-notice" class="setup-note" hidden></p>
+      <div id="blind-content"></div>
+    </section>
 
     <div class="overview-grid">
       <section class="panel" id="history" aria-labelledby="history-title">

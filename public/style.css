@@ -202,3 +202,36 @@ section:target { border-color: #9b52bf; }
   select { min-height: 40px; }
   .primary { min-height: 42px; }
 }
+
+.game-grid[hidden] { display: none; }
+.blind-game { overflow-wrap: anywhere; }
+.blind-game h3 { margin: 0 0 6px; font-size: 1rem; }
+.blind-game .setup-note { text-align: left; margin-bottom: 10px; }
+.blind-pick, .blind-results > div {
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.blind-pick a { color: var(--purple); }
+.blind-positions, .blind-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 8px;
+}
+.blind-positions { margin: 0; padding: 0; list-style: none; }
+.blind-positions button, .blind-positions span {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+.blind-positions span {
+  display: grid;
+  align-content: center;
+  padding: 7px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.blind-results ol { margin: 0; padding-left: 1.5em; }
+.blind-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
