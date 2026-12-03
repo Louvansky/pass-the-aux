@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e16">
+  <meta name="description" content="Rank music, compare your picks, and discover your listening style with Pass the Aux.">
+  <title>Pass the Aux</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/script.js" defer></script>
+</head>
+<body>
+  <header class="site-header" id="home">
+    <div class="header-inner">
+      <a class="brand" href="#home"><span class="headphones" aria-hidden="true"></span><span>Pass the Aux</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#home" aria-current="location">Home</a>
+        <a href="#rankings">Rankings</a>
+        <a href="#profile">Profile</a>
+        <a href="#history">History</a>
+        <a href="#rules">Rules</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wave" aria-hidden="true"></div>
+      <div>
+        <h1 id="hero-title">Who’s Got the Best Taste?</h1>
+        <p>Rank, compete, and prove your music knowledge.</p>
+      </div>
+      <div class="wave" aria-hidden="true"></div>
+      <div class="hero-art" aria-hidden="true"><span class="headphones"></span></div>
+    </section>
+
+    <div class="game-grid">
+      <section class="panel modes" aria-labelledby="modes-title">
+        <fieldset form="setup">
+          <legend id="modes-title">Choose a Game Mode</legend>
+          <div class="mode-grid">
+            <label class="mode">
+              <input type="radio" name="mode" value="Blind Rankings" form="setup" checked>
+              <span class="mode-icon" aria-hidden="true">☷</span>
+              <strong>Blind Rankings</strong><span>Rank music without knowing what’s next.</span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="Head-to-Head" form="setup">
+              <span class="mode-icon versus" aria-hidden="true">VS</span>
+              <strong>Head-to-Head</strong><span>Choose the better artist, song, or album.</span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="Aux Battle" form="setup">
+              <span class="mode-icon" aria-hidden="true">♫</span>
+              <strong>Aux Battle</strong><span>Pick the perfect song for a situation.</span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="Music Tournament" form="setup">
+              <span class="mode-icon trophy" aria-hidden="true">♜</span>
+              <strong>Music Tournament</strong><span>Pick winners in elimination-style battles.</span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="Album Rankings" form="setup">
+              <span class="mode-icon" aria-hidden="true">◎</span>
+              <strong>Album Rankings</strong><span>Put your favorite albums in order.</span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="Guess the Listener" form="setup">
+              <span class="mode-icon" aria-hidden="true">♧</span>
+              <strong>Guess the Listener</strong><span>Guess someone’s listener type from their rankings.</span>
+            </label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="panel setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Game Setup</h2>
+        <form id="setup">
+          <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
+          <label><span><i aria-hidden="true">≋</i>Genre</span><select name="genre"><option>Hip-Hop</option><option>All genres</option><option>R&amp;B</option><option>Pop</option><option>Rock</option><option>Jazz</option></select></label>
+          <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All eras</option><option>Before 1990</option><option>1990s</option><option>2000s</option><option>2010s</option><option>2020s</option></select></label>
+          <label><span><i aria-hidden="true">◇</i>Category</span><select name="category"><option>Best overall</option><option>Heartbreak</option><option>Turn-up</option><option>Motivation</option><option>Late-night drive</option></select></label>
+          <label><span><i aria-hidden="true">☆</i>Artist popularity</span><select name="popularity"><option>Balanced mix</option><option>Mainstream</option><option>Lesser-known</option></select></label>
+          <label><span><i aria-hidden="true">♧</i>Players</span><select name="players"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <label><span><i aria-hidden="true">↻</i>Rounds</span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option></select></label>
+          <button class="primary" type="submit"><span aria-hidden="true">▶</span> Preview Setup</button>
+          <p class="setup-note">Stage 1 preview · Gameplay in development</p>
+          <output id="setup-preview" aria-live="polite"></output>
+        </form>
+      </section>
+    </div>
+
+    <div class="overview-grid">
+      <section class="panel" id="history" aria-labelledby="history-title">
+        <h2 id="history-title">Recent Games <small>Examples</small></h2>
+        <ul class="history-list">
+          <li><span class="cover cover-violet" aria-hidden="true">◉</span><span><strong>Best Albums (Hip-Hop)</strong><small>5 rounds · 4 players</small></span></li>
+          <li><span class="cover cover-red" aria-hidden="true">♫</span><span><strong>Turn-Up Songs</strong><small>3 rounds · 3 players</small></span></li>
+          <li><span class="cover cover-teal" aria-hidden="true">◎</span><span><strong>Discography Showdown</strong><small>Head-to-Head · 2 players</small></span></li>
+        </ul>
+      </section>
+
+      <section class="panel" id="profile" aria-labelledby="profile-title">
+        <h2 id="profile-title">Your Listener Profile <small>Example</small></h2>
+        <div class="profile-card">
+          <span class="cover cover-violet" aria-hidden="true">♫</span>
+          <div><strong>The Storyteller</strong><p>You gravitate toward emotional music, strong lyrics, and real-life experiences.</p></div>
+        </div>
+        <div class="stats">
+          <label>Storytelling <meter min="0" max="100" value="92">92%</meter><span>92%</span></label>
+          <label>Emotional <meter min="0" max="100" value="86">86%</meter><span>86%</span></label>
+          <label>Melodic <meter min="0" max="100" value="78">78%</meter><span>78%</span></label>
+        </div>
+      </section>
+
+      <section class="panel" id="rankings" aria-labelledby="rankings-title">
+        <h2 id="rankings-title">Compare &amp; Explore</h2>
+        <div class="gallery-row"><span aria-hidden="true">♧</span><div><strong>View Other Rankings</strong><p>Compare rankings saved by friends on this device.</p></div></div>
+        <div class="gallery-row"><span aria-hidden="true">◇</span><div><strong>Ranking Gallery</strong><p>Saved rankings and results will appear here.</p></div></div>
+      </section>
+    </div>
+
+    <section class="panel rules" id="rules">
+      <h2>Rules</h2>
+      <p>Choose a game mode and customize the setup. Pass the device between players during local group games. Rankings, challenges, and saved results are in development.</p>
+    </section>
+  </main>
+</body>
+</html>

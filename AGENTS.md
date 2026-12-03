@@ -39,3 +39,56 @@ Build in the following order and verify each stage before proceeding to the next
 Maintain `README.md` and `TESTING.md` throughout development. By project completion, `TESTING.md` must record at least 12 test cases manually executed on the deployed website.
 
 Finish every development task with a Git commit and push it to GitHub.
+
+## Final Project Proposal
+
+Source: *Pass the Aux.docx.pdf*, by Louvansky Benjamin, sole group member. The supplied dashboard mockup on page 3 is the Stage 1 visual reference.
+
+### Application and intended users
+
+Pass the Aux is an interactive music entertainment website for music enthusiasts and groups of friends who share music, rank artists and albums, and debate their preferences in conversations, group chats, and on social media. It brings those activities together through music rankings, challenges, and listener profiles, with modes based on genres, eras, moods, and musical preferences.
+
+### User flow
+
+1. Players enter nicknames and choose a game mode, genre, era, and ranking or challenge category.
+2. The app generates a randomized selection of artists, songs, albums, or situational challenges based on those settings.
+3. Players complete rankings, choose head-to-head winners, or submit songs for situations. YouTube links can provide listening access.
+4. The app calculates results and saves completed rankings.
+5. Players view their listener profiles, compare rankings on the shared device, and guess other players' listener types.
+
+### Proposed server routes
+
+| Route | Receives | Returns |
+| --- | --- | --- |
+| `GET /api/categories` | No input | Available genres, eras, and categories |
+| `POST /api/generate` | Game mode and preferences | Randomized music selections or challenges |
+| `POST /api/results` | Rankings, selections, or votes | Calculated game results |
+| `POST /api/profile` | Completed rankings and preferences | Listener profile and music taste analysis |
+
+### Minimum working version
+
+Deliver responsive blind rankings and head-to-head comparisons for artists, songs, and albums. Players can customize settings, complete rankings, and see results. The server validates inputs and returns appropriate errors.
+
+### Additional features in priority order
+
+1. Traditional album and individual artist discography rankings.
+2. Mood and situation challenges such as heartbreak, turn-up, motivation, and late-night drives.
+3. A gallery for viewing and comparing completed rankings.
+4. Guess the Listener, where players identify another player's listener type from their rankings.
+5. YouTube links for selected songs.
+6. Optional music elimination tournaments and dream album drafting.
+
+### Advanced features
+
+Analyze rankings and selections to create listener profiles using characteristics such as storytelling, lyrics, emotion, production, and preference for underrated artists. Compare rankings to produce a music taste compatibility score. Save results and game history in browser storage.
+
+### Fallback plans
+
+- Use a curated catalog, balanced randomization, and custom entries to represent lesser-known artists alongside mainstream artists.
+- Start with fewer genres if catalog curation takes longer than expected, then expand.
+- Use external YouTube links when embedded playback is restricted.
+- Use a simplified scoring system based on predefined music characteristics to handle limited ranking data.
+
+### Development and deployment
+
+Use HTML, CSS, JavaScript, Node.js, and Express. Store music information in JSON and player results in browser storage. Maintain the source in the public GitHub repository and use Vercel for deployment.
