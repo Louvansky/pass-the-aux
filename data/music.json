@@ -1,0 +1,16 @@
+[
+  {"artist":"Kendrick Lamar","genre":"Hip-Hop","popularity":"Mainstream","year":2011,"album":"DAMN.","albumYear":2017,"song":"HUMBLE.","songYear":2017,"moods":["Turn-up","Motivation"]},
+  {"artist":"J. Cole","genre":"Hip-Hop","popularity":"Mainstream","year":2011,"album":"2014 Forest Hills Drive","albumYear":2014,"song":"Love Yourz","songYear":2014,"moods":["Motivation","Late-night drive"]},
+  {"artist":"Missy Elliott","genre":"Hip-Hop","popularity":"Mainstream","year":1997,"album":"Miss E... So Addictive","albumYear":2001,"song":"Get Ur Freak On","songYear":2001,"moods":["Turn-up"]},
+  {"artist":"Little Simz","genre":"Hip-Hop","popularity":"Lesser-known","year":2015,"album":"Sometimes I Might Be Introvert","albumYear":2021,"song":"Woman","songYear":2021,"moods":["Motivation","Late-night drive"]},
+  {"artist":"Saba","genre":"Hip-Hop","popularity":"Lesser-known","year":2016,"album":"CARE FOR ME","albumYear":2018,"song":"PROM / KING","songYear":2018,"moods":["Late-night drive"]},
+  {"artist":"Rapsody","genre":"Hip-Hop","popularity":"Lesser-known","year":2012,"album":"Eve","albumYear":2019,"song":"Nina","songYear":2019,"moods":["Motivation"]},
+  {"artist":"SZA","genre":"R&B","popularity":"Mainstream","year":2017,"album":"Ctrl","albumYear":2017,"song":"Broken Clocks","songYear":2017,"moods":["Heartbreak","Late-night drive"]},
+  {"artist":"Cleo Sol","genre":"R&B","popularity":"Lesser-known","year":2020,"album":"Rose in the Dark","albumYear":2020,"song":"When I'm in Your Arms","songYear":2020,"moods":["Late-night drive"]},
+  {"artist":"Dua Lipa","genre":"Pop","popularity":"Mainstream","year":2017,"album":"Future Nostalgia","albumYear":2020,"song":"Levitating","songYear":2020,"moods":["Turn-up"]},
+  {"artist":"Rina Sawayama","genre":"Pop","popularity":"Lesser-known","year":2020,"album":"SAWAYAMA","albumYear":2020,"song":"XS","songYear":2020,"moods":["Turn-up"]},
+  {"artist":"Fleetwood Mac","genre":"Rock","popularity":"Mainstream","year":1968,"album":"Rumours","albumYear":1977,"song":"Dreams","songYear":1977,"moods":["Heartbreak","Late-night drive"]},
+  {"artist":"Japanese Breakfast","genre":"Rock","popularity":"Lesser-known","year":2016,"album":"Jubilee","albumYear":2021,"song":"Be Sweet","songYear":2021,"moods":["Turn-up"]},
+  {"artist":"Miles Davis","genre":"Jazz","popularity":"Mainstream","year":1951,"album":"Kind of Blue","albumYear":1959,"song":"So What","songYear":1959,"moods":["Late-night drive"]},
+  {"artist":"Makaya McCraven","genre":"Jazz","popularity":"Lesser-known","year":2012,"album":"Universal Beings","albumYear":2018,"song":"Young Genius","songYear":2018,"moods":["Late-night drive"]}
+]

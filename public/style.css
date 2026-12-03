@@ -157,7 +157,7 @@ select { width: 100%; min-width: 0; padding: 3px 7px; border: 1px solid #534465;
 .primary:hover { background: linear-gradient(#b13ee6, #8429bc); }
 .primary span { margin-right: 5px; }
 .setup-note { margin: 2px 0 0; text-align: center; }
-output:not(:empty) { padding: 8px; border-radius: 6px; background: #321b44; font-size: .85rem; overflow-wrap: anywhere; }
+output:not(:empty) { padding: 8px; border-radius: 6px; background: #321b44; font-size: .85rem; overflow-wrap: anywhere; white-space: pre-line; }
 
 .history-list { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; }
 .history-list li, .profile-card, .gallery-row { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border: 1px solid #383044; border-radius: 8px; background: #191620; }
