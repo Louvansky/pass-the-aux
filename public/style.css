@@ -278,3 +278,56 @@ section:target { border-color: #9b52bf; }
 .blind-pick h3 { font-size: clamp(1.5rem, 4vw, 2.5rem); }
 .blind-pick p { margin: 0 0 6px; color: #ebc1ff; font-weight: 650; }
 .blind-pick a { justify-self: start; }
+
+#setup label[hidden] { display: none; }
+.nickname-settings { color: var(--muted); font-size: .85rem; }
+.nickname-settings summary { padding: 5px 0; cursor: pointer; }
+#nickname-fields { display: grid; gap: 5px; }
+#nickname-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #534465;
+  border-radius: 6px;
+  background: #252030;
+  color: inherit;
+  font: inherit;
+}
+
+.matchup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.matchup .blind-pick { align-content: start; padding: clamp(10px, 3vw, 30px); }
+.matchup .primary { justify-self: start; }
+.matchup h3 { font-size: clamp(1.15rem, 3vw, 2rem); }
+
+.blind-results .rank-cards, .rank-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+.rank-cards li {
+  counter-increment: rank;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #252030;
+}
+.rank-cards li::before {
+  content: counter(rank);
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 6px;
+  background: #48235e;
+  color: #ebc1ff;
+  font-weight: 750;
+}
+.album-order li > div { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+.album-order .primary:disabled { opacity: .5; cursor: default; }

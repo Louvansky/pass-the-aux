@@ -50,3 +50,21 @@ On December 3, 2026, local automated checks passed against application commit `b
 - Catalog checks passed for 108 combinations of Hip-Hop, Rap, and R&B with the era, content, and popularity options. The API accepted separate mood and ranking criterion values.
 
 The deployed manual test cases above remain pending.
+
+## Stage 4 manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T29 | Start Head-to-Head with artists, songs, and albums in separate games. Choose both left and right picks in successive rounds. | Two distinct picks appear side by side. Each winner stays to face a new challenger, and the results show the final winner and every matchup. | Pending |
+| T30 | Play Head-to-Head with two nicknames. Choose different winners and compare the round order. | The handoff names the next player, both players get the same starting draw and challengers, and each has an independent result. | Pending |
+| T31 | Start Head-to-Head with Pop songs from the 2010s & 2020s. | The shorter draw gives a clear notice and the linked song offers a new-tab YouTube link. | Pending |
+| T32 | Start Album Rankings with Different artists and choose Production. Move an album down, move it up, then submit. | Albums have distinct artists. The final numbered cards follow the submitted order and show Production. | Pending |
+| T33 | Select one artist’s discography, choose Kendrick Lamar, and use two players. Rank in opposite orders and submit each turn. | Both turns start with the same distinct albums by Kendrick Lamar. The comparison shows both submitted orders. | Pending |
+| T34 | Filter an artist’s discography to an era with no matching albums, then choose All Time and try again. | The setup shows the API error, then starts successfully with broader filters. | Pending |
+| T35 | Enter nicknames for Blind Rankings and play on a phone. | Locked ranks and the reveal order work as before, and the handoff and numbered results use the nicknames. | Pending |
+
+## Stage 4 local verification
+
+Local API checks passed for all three Head-to-Head content types, unique selections, cross-artist and single-artist album draws, and malformed or unsupported artist filters.
+
+Local Chrome checks passed at 1440, 390, and 320 pixels for two-player Head-to-Head, song links and short draws, solo cross-artist album ordering, shared-device discography rankings, and retrying after an empty draw. The existing Blind Rankings checks also passed at all three widths. Deployed manual checks remain pending.

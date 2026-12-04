@@ -1,13 +1,20 @@
 const catalog = require('./data/music.json');
 const mainstreamTier = 'Very mainstream';
 const lowKeyTier = 'Low-key mainstream';
+const albumCounts = new Map();
+for (const entry of catalog) {
+  if (!albumCounts.has(entry.artist)) albumCounts.set(entry.artist, new Set());
+  albumCounts.get(entry.artist).add(entry.album);
+}
 
 const categories = {
   genres: ['Hip-Hop', 'Rap', 'R&B', 'All genres', 'Pop', 'Rock', 'Jazz'],
   eras: ['All Time', '80s & 90s', '2000s', '2010s & 2020s'],
   contentTypes: ['Artists', 'Songs', 'Albums'],
   moods: ['Heartbreak', 'Turn-up', 'Motivation', 'Late-night drive'],
-  rankingCriteria: ['Best overall'],
+  rankingCriteria: ['Best overall', 'Production', 'Lyrical content', 'Replay value', 'Features'],
+  discographyArtists: [...albumCounts].filter(([, albums]) => albums.size > 1)
+    .map(([artist]) => artist).sort(),
   artistPopularity: ['Balanced mix', mainstreamTier, lowKeyTier],
   modes: ['Blind Rankings', 'Head-to-Head', 'Aux Battle', 'Music Tournament', 'Album Rankings', 'Guess the Listener'],
   players: [1, 2, 3, 4, 5, 6],
@@ -31,7 +38,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => key !== 'mood' && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['mood', 'artist'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -57,6 +64,10 @@ function validateSettings(settings) {
   if (settings.mode === 'Album Rankings' && settings.content !== 'Albums') {
     return 'Album Rankings requires Albums as the content type.';
   }
+  if (Object.hasOwn(settings, 'artist') &&
+      (settings.mode !== 'Album Rankings' || !categories.discographyArtists.includes(settings.artist))) {
+    return 'Choose a supported discography artist in Album Rankings.';
+  }
 }
 
 function shuffle(items) {
@@ -78,10 +89,10 @@ function matchesEra(era, year) {
 }
 
 function generate(settings) {
-  const mood = settings.mood ?? (settings.category === 'Best overall' ? 'Any mood' : settings.category);
+  const mood = settings.mood ?? (categories.moods.includes(settings.category) ? settings.category : 'Any mood');
   const legacyTiers = { Mainstream: mainstreamTier, 'Lesser-known': lowKeyTier };
   const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
-  const matches = catalog.filter(entry =>
+  const matches = catalog.filter(entry => !settings.artist || entry.artist === settings.artist).filter(entry =>
     settings.genre === 'All genres' ||
     entry.genre === settings.genre ||
     (settings.genre === 'Rap' && entry.genre === 'Hip-Hop' && !entry.instrumental)
@@ -102,20 +113,27 @@ function generate(settings) {
 
   if (!matches.length) return null;
 
-  let picks = shuffle(matches);
+  const limit = settings.rounds + (settings.mode === 'Head-to-Head' ? 1 : 0);
+  const unique = new Map();
+  for (const entry of shuffle(matches)) {
+    const crossArtistAlbums = settings.mode === 'Album Rankings' && !settings.artist;
+    const key = crossArtistAlbums ? entry.artist : JSON.stringify([entry.artist, entry.title]);
+    if (!unique.has(key)) unique.set(key, entry);
+  }
+  let picks = [...unique.values()];
   if (popularity === 'Balanced mix') {
     const mainstream = picks.filter(entry => entry.popularity === mainstreamTier);
     const lowKey = picks.filter(entry => entry.popularity === lowKeyTier);
     const groups = shuffle([mainstream, lowKey]);
     picks = [];
-    while (picks.length < settings.rounds && groups.some(group => group.length)) {
+    while (picks.length < limit && groups.some(group => group.length)) {
       for (const group of groups) {
-        if (group.length && picks.length < settings.rounds) picks.push(group.pop());
+        if (group.length && picks.length < limit) picks.push(group.pop());
       }
     }
   }
 
-  const selections = picks.slice(0, settings.rounds).map(({ moods, ...entry }) => entry);
+  const selections = picks.slice(0, limit).map(({ moods, ...entry }) => entry);
   const challenges = settings.mode === 'Aux Battle'
     ? selections.map((entry, index) => {
         const moods = picks[index].moods;

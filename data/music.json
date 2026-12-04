@@ -48,5 +48,19 @@
   {"artist":"Tame Impala","genre":"Rock","popularity":"Low-key mainstream","year":2010,"album":"Currents","albumYear":2015,"song":"The Less I Know the Better","songYear":2015,"moods":["Heartbreak","Late-night drive"]},
   {"artist":"Arctic Monkeys","genre":"Rock","popularity":"Low-key mainstream","year":2006,"album":"AM","albumYear":2013,"song":"Do I Wanna Know?","songYear":2013,"moods":["Late-night drive"]},
   {"artist":"Laufey","genre":"Jazz","popularity":"Very mainstream","year":2022,"album":"Bewitched","albumYear":2023,"song":"From the Start","songYear":2023,"moods":["Late-night drive"]},
-  {"artist":"Alicia Keys","genre":"R&B","popularity":"Very mainstream","year":2001,"album":"Songs in A Minor","albumYear":2001,"song":"Fallin’","songYear":2001,"moods":["Heartbreak"]}
+  {"artist":"Alicia Keys","genre":"R&B","popularity":"Very mainstream","year":2001,"album":"Songs in A Minor","albumYear":2001,"song":"Fallin’","songYear":2001,"moods":["Heartbreak"]},
+  {"artist":"Kendrick Lamar","genre":"Hip-Hop","popularity":"Very mainstream","year":2011,"album":"good kid, m.A.A.d city","albumYear":2012,"song":"Money Trees","songYear":2012,"moods":["Late-night drive"]},
+  {"artist":"Kendrick Lamar","genre":"Hip-Hop","popularity":"Very mainstream","year":2011,"album":"To Pimp a Butterfly","albumYear":2015,"song":"Alright","songYear":2015,"moods":["Motivation"]},
+  {"artist":"Kendrick Lamar","genre":"Hip-Hop","popularity":"Very mainstream","year":2011,"album":"Mr. Morale & the Big Steppers","albumYear":2022,"song":"N95","songYear":2022,"moods":["Turn-up"]},
+  {"artist":"Drake","genre":"Hip-Hop","popularity":"Very mainstream","year":2010,"album":"Nothing Was the Same","albumYear":2013,"song":"Hold On, We’re Going Home","songYear":2013,"moods":["Late-night drive"]},
+  {"artist":"Drake","genre":"Hip-Hop","popularity":"Very mainstream","year":2010,"album":"Views","albumYear":2016,"song":"One Dance","songYear":2016,"moods":["Turn-up"]},
+  {"artist":"Drake","genre":"Hip-Hop","popularity":"Very mainstream","year":2010,"album":"Scorpion","albumYear":2018,"song":"God’s Plan","songYear":2018,"moods":["Motivation"]},
+  {"artist":"Beyoncé","genre":"R&B","popularity":"Very mainstream","year":2003,"album":"B’Day","albumYear":2006,"song":"Irreplaceable","songYear":2006,"moods":["Heartbreak"]},
+  {"artist":"Beyoncé","genre":"R&B","popularity":"Very mainstream","year":2003,"album":"4","albumYear":2011,"song":"Love on Top","songYear":2011,"moods":["Turn-up"]},
+  {"artist":"Beyoncé","genre":"R&B","popularity":"Very mainstream","year":2003,"album":"Lemonade","albumYear":2016,"song":"Formation","songYear":2016,"moods":["Motivation"]},
+  {"artist":"SZA","genre":"R&B","popularity":"Very mainstream","year":2017,"album":"SOS","albumYear":2022,"song":"Kill Bill","songYear":2022,"moods":["Heartbreak"]},
+  {"artist":"SZA","genre":"R&B","popularity":"Very mainstream","year":2017,"album":"Z","albumYear":2014,"song":"Babylon","songYear":2014,"moods":["Late-night drive"]},
+  {"artist":"Eminem","genre":"Hip-Hop","popularity":"Very mainstream","year":1996,"album":"The Slim Shady LP","albumYear":1999,"song":"My Name Is","songYear":1999,"moods":["Turn-up"]},
+  {"artist":"Eminem","genre":"Hip-Hop","popularity":"Very mainstream","year":1996,"album":"The Marshall Mathers LP","albumYear":2000,"song":"Stan","songYear":2000,"moods":["Late-night drive"]},
+  {"artist":"Eminem","genre":"Hip-Hop","popularity":"Very mainstream","year":1996,"album":"Encore","albumYear":2004,"song":"Mockingbird","songYear":2004,"moods":["Heartbreak"]}
 ]

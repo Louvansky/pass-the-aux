@@ -9,6 +9,13 @@ const gameTitle = document.querySelector('#blind-title');
 const gameNotice = document.querySelector('#blind-notice');
 const gameContent = document.querySelector('#blind-content');
 const blindMode = 'Blind Rankings';
+const headToHeadMode = 'Head-to-Head';
+const albumMode = 'Album Rankings';
+const playableModes = [blindMode, headToHeadMode, albumMode];
+const albumScope = document.querySelector('#album-scope');
+const artistSelect = setup.elements.namedItem('artist');
+const nicknameFields = document.querySelector('#nickname-fields');
+let availableDiscographies;
 
 function updateNavigation() {
   const currentSection = window.location.hash || '#home';
@@ -27,17 +34,74 @@ updateNavigation();
 let pendingPreview;
 let game;
 
+function updateNicknameFields() {
+  const count = Number(setup.elements.namedItem('players').value);
+  for (let index = nicknameFields.children.length; index < count; index++) {
+    const label = textElement('label', `Player ${index + 1}`);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 24;
+    input.placeholder = `Player ${index + 1}`;
+    label.append(input);
+    nicknameFields.append(label);
+  }
+  for (const [index, field] of Array.from(nicknameFields.children).entries()) {
+    field.hidden = index >= count;
+  }
+}
+
+function updateSetup(mode) {
+  const album = mode === albumMode;
+  setup.elements.namedItem('content').disabled = album;
+  document.querySelector('#album-scope-label').hidden = !album;
+  const discography = album && albumScope.value === 'discography';
+  document.querySelector('#discography-label').hidden = !discography;
+  artistSelect.disabled = !discography;
+  document.querySelector('#rounds-label').textContent = album ? 'Albums' : 'Rounds';
+  setupAction.textContent = playableModes.includes(mode) ? 'Start Game' : 'Preview Setup';
+  const notes = {
+    [blindMode]: 'Rank each pick before seeing the next.',
+    [headToHeadMode]: 'Choose a winner to face the next challenger.',
+    [albumMode]: 'Arrange the albums before submitting your ranking.',
+  };
+  setupNote.textContent = notes[mode] ?? 'Sample catalog preview · Gameplay in development';
+}
+
+async function loadDiscographies() {
+  if (availableDiscographies) return;
+  try {
+    const response = await fetch('/api/categories');
+    if (!response.ok) throw new Error('Could not load categories.');
+    const { discographyArtists } = await response.json();
+    if (!availableDiscographies) {
+      availableDiscographies = discographyArtists;
+      artistSelect.append(...discographyArtists.map(artist => new Option(artist)));
+    }
+  } catch {
+    if (!artistSelect.disabled && !availableDiscographies) {
+      preview.textContent = 'Could not load discographies. Switch album pool and try again.';
+    }
+  }
+}
+
+updateNicknameFields();
+updateSetup(setup.elements.namedItem('mode').value);
+
 document.addEventListener('change', (event) => {
   if (event.target.form !== setup) return;
 
+  const mode = setup.elements.namedItem('mode').value;
   if (event.target.name === 'mode') {
     const contentType = setup.elements.namedItem('content');
-    if (event.target.value === 'Aux Battle') contentType.value = 'Songs';
-    if (event.target.value === 'Album Rankings') contentType.value = 'Albums';
-    const blind = event.target.value === blindMode;
-    setupAction.textContent = blind ? 'Start Game' : 'Preview Setup';
-    setupNote.textContent = blind ? 'Rank each pick before seeing the next.' : 'Sample catalog preview · Gameplay in development';
+    if (mode === 'Aux Battle') contentType.value = 'Songs';
+    if (mode === albumMode) contentType.value = 'Albums';
   }
+  if (event.target === albumScope && albumScope.value === 'discography') {
+    setup.elements.namedItem('genre').value = 'All genres';
+  }
+  if (event.target.name === 'players') updateNicknameFields();
+  updateSetup(mode);
+  if (!artistSelect.disabled) loadDiscographies();
 
   pendingPreview?.abort();
   preview.textContent = '';
@@ -52,6 +116,9 @@ setup.addEventListener('submit', async (event) => {
   const settings = Object.fromEntries(new FormData(setup));
   settings.players = Number(settings.players);
   settings.rounds = Number(settings.rounds);
+  if (settings.mode === albumMode) settings.content = 'Albums';
+  const names = Array.from(nicknameFields.querySelectorAll('input'))
+    .slice(0, settings.players).map((input, index) => input.value.trim() || `Player ${index + 1}`);
   preview.textContent = 'Loading sample selections…';
 
   try {
@@ -68,13 +135,13 @@ setup.addEventListener('submit', async (event) => {
       return;
     }
 
-    if (settings.mode === blindMode) {
+    if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
-        preview.textContent = 'Blind Rankings needs at least two matches. Try broader filters.';
+        preview.textContent = `${settings.mode} needs at least two matches. Try broader filters.`;
         return;
       }
       preview.textContent = '';
-      startBlindGame(result.selections, settings);
+      startGame(result.selections, settings, names);
       return;
     }
 
@@ -95,22 +162,35 @@ setup.addEventListener('submit', async (event) => {
   }
 });
 
-function startBlindGame(selections, settings) {
+function startGame(selections, settings, names) {
   game = {
     selections,
+    mode: settings.mode,
+    criterion: settings.category,
+    names,
     content: settings.content,
     genre: settings.genre,
     era: settings.era,
     player: 0,
     pick: 0,
-    rankings: Array.from({ length: settings.players }, () => Array(selections.length).fill(null)),
+    rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
+    histories: names.map(() => []),
   };
-  gameNotice.hidden = selections.length >= settings.rounds;
+  const headToHead = settings.mode === headToHeadMode;
+  const available = selections.length - (headToHead ? 1 : 0);
+  const unit = headToHead ? 'matchups' : 'ranking spots';
+  gameNotice.hidden = available >= settings.rounds;
   gameNotice.textContent = gameNotice.hidden ? '' :
-    `The catalog had ${selections.length} of ${settings.rounds} requested matches. This game uses ${selections.length} ranking spots.`;
+    `The catalog supports ${available} of ${settings.rounds} requested ${unit}.`;
   setupGrid.hidden = true;
   gamePanel.hidden = false;
-  renderTurn();
+  renderPlayerTurn();
+}
+
+function renderPlayerTurn() {
+  if (game.mode === headToHeadMode) renderMatchup();
+  else if (game.mode === albumMode) renderAlbumOrder();
+  else renderTurn();
 }
 
 function showGameContent(title, ...elements) {
@@ -137,12 +217,10 @@ function itemLabel(item) {
   return game.content === 'Artists' ? item.title : `${item.title} — ${item.artist}`;
 }
 
-function renderTurn() {
-  const { selections, player, pick, rankings } = game;
-  const item = selections[pick];
+function selectionCard(item, label) {
   const current = document.createElement('div');
   current.className = 'blind-pick';
-  current.append(textElement('p', `${game.genre} · ${game.era}`), textElement('h3', itemLabel(item)));
+  current.append(textElement('p', label), textElement('h3', itemLabel(item)));
   if (game.content === 'Songs' && /^[\w-]{11}$/.test(item.youtubeId ?? '')) {
     const link = textElement('a', 'Listen on YouTube (opens in a new tab)');
     link.href = `https://www.youtube.com/watch?v=${item.youtubeId}`;
@@ -150,6 +228,12 @@ function renderTurn() {
     link.rel = 'noopener noreferrer';
     current.append(link);
   }
+  return current;
+}
+
+function renderTurn() {
+  const { selections, player, pick, rankings } = game;
+  const current = selectionCard(selections[pick], `${game.genre} · ${game.era}`);
 
   const positions = document.createElement('ol');
   positions.className = 'blind-positions';
@@ -162,7 +246,7 @@ function renderTurn() {
     }
     positions.append(slot);
   });
-  const prefix = rankings.length > 1 ? `Player ${player + 1} · ` : '';
+  const prefix = rankings.length > 1 ? `${game.names[player]} · ` : '';
   const progress = document.createElement('progress');
   progress.className = 'blind-progress';
   progress.max = selections.length;
@@ -179,17 +263,74 @@ function placeItem(player, pick, position) {
   game.pick++;
   if (game.pick < game.selections.length) {
     renderTurn();
-  } else if (player + 1 < game.rankings.length) {
-    const nextPlayer = player + 2;
-    showGameContent(`Pass the device to Player ${nextPlayer}`,
-      gameButton(`Start Player ${nextPlayer}’s turn`, () => {
+  } else {
+    finishTurn();
+  }
+}
+
+function finishTurn() {
+  if (game.player + 1 < game.names.length) {
+    const nextName = game.names[game.player + 1];
+    showGameContent(`Pass the device to ${nextName}`,
+      gameButton(`Start ${nextName}’s turn`, () => {
         game.player++;
         game.pick = 0;
-        renderTurn();
+        renderPlayerTurn();
       }));
   } else {
     renderResults();
   }
+}
+
+function renderMatchup() {
+  const { selections, player, pick, histories } = game;
+  const history = histories[player];
+  const challenger = selections[pick + 1];
+  const incumbent = history.at(-1)?.winner ?? selections[0];
+  const cards = document.createElement('div');
+  cards.className = 'matchup';
+  for (const [item, label, opponent] of [
+    [incumbent, pick ? 'Defending winner' : 'First pick', challenger],
+    [challenger, 'Challenger', incumbent],
+  ]) {
+    const card = selectionCard(item, label);
+    card.append(gameButton(`Choose ${item.title}`, () => {
+      if (!game || game.player !== player || game.pick !== pick) return;
+      history.push({ winner: item, loser: opponent });
+      game.pick++;
+      if (game.pick < selections.length - 1) renderMatchup();
+      else finishTurn();
+    }));
+    cards.append(card);
+  }
+  showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`, cards);
+}
+
+function renderAlbumOrder(focusPosition) {
+  const ranking = game.rankings[game.player];
+  const list = document.createElement('ol');
+  list.className = 'rank-cards album-order';
+  list.setAttribute('role', 'list');
+  ranking.forEach((item, index) => {
+    const row = textElement('li', itemLabel(item));
+    const controls = document.createElement('div');
+    for (const [direction, movement] of [['up', -1], ['down', 1]]) {
+      const next = index + movement;
+      const button = gameButton(`Move ${direction}`, () => {
+        [ranking[index], ranking[next]] = [ranking[next], ranking[index]];
+        renderAlbumOrder(next);
+      });
+      button.setAttribute('aria-label', `Move ${item.title} ${direction}`);
+      button.disabled = next < 0 || next >= ranking.length;
+      controls.append(button);
+    }
+    row.append(controls);
+    list.append(row);
+  });
+  showGameContent(`Album Rankings · ${game.names[game.player]}`,
+    textElement('p', `Rank by ${game.criterion.toLowerCase()}. Move albums up or down, then submit your order.`),
+    list, gameButton('Submit Ranking', finishTurn));
+  if (focusPosition !== undefined) list.children[focusPosition].querySelector('button:not(:disabled)').focus();
 }
 
 function returnHome() {
@@ -204,13 +345,24 @@ function returnHome() {
 function renderResults() {
   const results = document.createElement('div');
   results.className = 'blind-results';
-  game.rankings.forEach((ranking, index) => {
+  game.names.forEach((name, index) => {
     const column = document.createElement('div');
     const list = document.createElement('ol');
-    for (const item of ranking) {
-      list.append(textElement('li', itemLabel(item)));
+    list.className = 'rank-cards';
+    list.setAttribute('role', 'list');
+    column.append(textElement('h3', name));
+    if (game.mode === headToHeadMode) {
+      const history = game.histories[index];
+      column.append(textElement('p', `Overall winner: ${itemLabel(history.at(-1).winner)}`),
+        textElement('h4', 'Matchup history'));
+      for (const { winner, loser } of history) {
+        list.append(textElement('li', `${itemLabel(winner)} beat ${itemLabel(loser)}`));
+      }
+    } else {
+      if (game.mode === albumMode) column.append(textElement('p', `Criterion: ${game.criterion}`));
+      for (const item of game.rankings[index]) list.append(textElement('li', itemLabel(item)));
     }
-    column.append(textElement('h3', `Player ${index + 1}`), list);
+    column.append(list);
     results.append(column);
   });
   const actions = document.createElement('div');
@@ -219,5 +371,7 @@ function renderResults() {
     returnHome();
     setup.requestSubmit();
   }), gameButton('Return Home', returnHome));
-  showGameContent(game.rankings.length > 1 ? 'Compare Rankings' : 'Your Ranking', results, actions);
+  const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
+    game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
+  showGameContent(title, results, actions);
 }
