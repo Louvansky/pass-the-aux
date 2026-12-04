@@ -1,8 +1,8 @@
 const catalog = require('./data/music.json');
 
 const categories = {
-  genres: ['Hip-Hop', 'All genres', 'R&B', 'Pop', 'Rock', 'Jazz'],
-  eras: ['All Time', 'Old School', 'New School'],
+  genres: ['Hip-Hop', 'Rap', 'R&B', 'All genres', 'Pop', 'Rock', 'Jazz'],
+  eras: ['All Time', '80s & 90s', '2000s', '2010s & 2020s'],
   contentTypes: ['Artists', 'Songs', 'Albums'],
   moods: ['Heartbreak', 'Turn-up', 'Motivation', 'Late-night drive'],
   rankingCriteria: ['Best overall'],
@@ -16,7 +16,7 @@ const allowedSettings = {
   mode: categories.modes,
   content: categories.contentTypes,
   genre: categories.genres,
-  era: [...categories.eras, 'All eras', 'Before 1990', '1990s', '2000s', '2010s', '2020s'],
+  era: [...categories.eras, 'Old School', 'New School', 'All eras', 'Before 1990', '1990s', '2010s', '2020s'],
   category: [...categories.rankingCriteria, ...categories.moods],
   popularity: categories.artistPopularity,
   players: categories.players,
@@ -67,6 +67,8 @@ function shuffle(items) {
 
 function matchesEra(era, year) {
   if (era === 'All Time' || era === 'All eras') return true;
+  if (era === '80s & 90s') return year >= 1980 && year < 2000;
+  if (era === '2010s & 2020s') return year >= 2010 && year < 2030;
   if (era === 'Old School') return year < 2010;
   if (era === 'New School') return year >= 2010;
   const decade = year < 1990 ? 'Before 1990' : `${Math.floor(year / 10) * 10}s`;
@@ -75,7 +77,11 @@ function matchesEra(era, year) {
 
 function generate(settings) {
   const mood = settings.mood ?? (settings.category === 'Best overall' ? 'Any mood' : settings.category);
-  const matches = catalog.map(entry => {
+  const matches = catalog.filter(entry =>
+    settings.genre === 'All genres' ||
+    entry.genre === settings.genre ||
+    (settings.genre === 'Rap' && entry.genre === 'Hip-Hop' && !entry.instrumental)
+  ).map(entry => {
     const content = {
       Artists: [entry.artist, entry.year],
       Songs: [entry.song, entry.songYear],
@@ -85,7 +91,6 @@ function generate(settings) {
     const youtubeId = settings.content === 'Songs' ? entry.youtubeId : undefined;
     return { title, year, artist: entry.artist, genre: entry.genre, popularity: entry.popularity, moods: entry.moods, youtubeId };
   }).filter(entry =>
-    (settings.genre === 'All genres' || entry.genre === settings.genre) &&
     matchesEra(settings.era, entry.year) &&
     (settings.popularity === 'Balanced mix' || entry.popularity === settings.popularity) &&
     (mood === 'Any mood' || entry.moods.includes(mood))
