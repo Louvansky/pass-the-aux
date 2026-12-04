@@ -37,3 +37,16 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T26 | 3 | Set Mood to Heartbreak and Ranking criterion to Best overall, with all genres and eras. Complete a game at phone width and again at laptop width. | Both filters apply, only available positions respond, and there is no horizontal scrolling. | | | Pending |
 | T27 | 3 | Select Hip-Hop, Rap, or R&B with each era. Inspect the matching API selections. | The decade groups constrain release years independently of genre. All Time can draw from any year. Rap excludes instrumental Hip-Hop entries. | | | Pending |
 | T28 | 3 | Run one Rap game with each popularity setting. Check the returned entries. | Very mainstream and Low-key mainstream return their respective tier. Balanced mix alternates while both tiers have matches. | | | Pending |
+
+## Stage 3 local verification
+
+On December 3, 2026, local automated checks passed against application commit `bab41c3` using Node.js 24 and Chrome at 1440, 390, and 320 pixels.
+
+- Solo artist ranking revealed one pick at a time, locked occupied positions, and showed the assigned order at the end.
+- In a two-player album game, the handoff hid the picks and rankings. Both players received the same reveal order and the comparison preserved their different placements.
+- A two-song draw explained the shorter game. The catalog video link appeared only on the linked song.
+- Play Again requested a fresh draw with the same settings. Return Home cleared the results and restored setup.
+- A single match, zero matches, and an interrupted request each showed feedback in setup. A new request succeeded after the interruption was removed.
+- Catalog checks passed for 108 combinations of Hip-Hop, Rap, and R&B with the era, content, and popularity options. The API accepted separate mood and ranking criterion values.
+
+The deployed manual test cases above remain pending.
