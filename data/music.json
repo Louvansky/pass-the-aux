@@ -12,5 +12,16 @@
   {"artist":"Fleetwood Mac","genre":"Rock","popularity":"Mainstream","year":1968,"album":"Rumours","albumYear":1977,"song":"Dreams","songYear":1977,"moods":["Heartbreak","Late-night drive"]},
   {"artist":"Japanese Breakfast","genre":"Rock","popularity":"Lesser-known","year":2016,"album":"Jubilee","albumYear":2021,"song":"Be Sweet","songYear":2021,"moods":["Turn-up"]},
   {"artist":"Miles Davis","genre":"Jazz","popularity":"Mainstream","year":1951,"album":"Kind of Blue","albumYear":1959,"song":"So What","songYear":1959,"moods":["Late-night drive"]},
-  {"artist":"Makaya McCraven","genre":"Jazz","popularity":"Lesser-known","year":2012,"album":"Universal Beings","albumYear":2018,"song":"Young Genius","songYear":2018,"moods":["Late-night drive"]}
+  {"artist":"Makaya McCraven","genre":"Jazz","popularity":"Lesser-known","year":2012,"album":"Universal Beings","albumYear":2018,"song":"Young Genius","songYear":2018,"moods":["Late-night drive"]},
+  {"artist":"The Notorious B.I.G.","genre":"Hip-Hop","popularity":"Mainstream","year":1994,"album":"Ready to Die","albumYear":1994,"song":"Juicy","moods":["Motivation"],"songYear":1994},
+  {"artist":"Digable Planets","genre":"Hip-Hop","popularity":"Lesser-known","year":1993,"album":"Reachin’ (A New Refutation of Time and Space)","albumYear":1993,"song":"Rebirth of Slick (Cool Like Dat)","moods":["Late-night drive"],"songYear":1993},
+  {"artist":"A Tribe Called Quest","genre":"Hip-Hop","popularity":"Mainstream","year":1990,"album":"The Low End Theory","albumYear":1991,"song":"Scenario","moods":["Turn-up"],"songYear":1991},
+  {"artist":"Aaliyah","genre":"R&B","popularity":"Mainstream","year":1994,"album":"One in a Million","albumYear":1996,"song":"One in a Million","moods":["Late-night drive"],"songYear":1996},
+  {"artist":"Amerie","genre":"R&B","popularity":"Lesser-known","year":2002,"album":"Touch","albumYear":2005,"song":"1 Thing","moods":["Turn-up"],"songYear":2005},
+  {"artist":"Madonna","genre":"Pop","popularity":"Mainstream","year":1983,"album":"Like a Prayer","albumYear":1989,"song":"Like a Prayer","moods":["Turn-up"],"songYear":1989},
+  {"artist":"Robyn","genre":"Pop","popularity":"Lesser-known","year":1995,"album":"Robyn","albumYear":2005,"song":"Be Mine!","moods":["Heartbreak"],"songYear":2005},
+  {"artist":"Pixies","genre":"Rock","popularity":"Lesser-known","year":1987,"album":"Surfer Rosa","albumYear":1988,"song":"Where Is My Mind?","moods":["Late-night drive"],"songYear":1988},
+  {"artist":"Wet Leg","genre":"Rock","popularity":"Lesser-known","year":2021,"album":"Wet Leg","albumYear":2022,"song":"Chaise Longue","moods":["Turn-up"],"songYear":2022},
+  {"artist":"Art Blakey and the Jazz Messengers","genre":"Jazz","popularity":"Lesser-known","year":1955,"album":"Moanin’","albumYear":1959,"song":"Moanin’","moods":["Late-night drive"],"songYear":1959},
+  {"artist":"Kamasi Washington","genre":"Jazz","popularity":"Mainstream","year":2015,"album":"The Epic","albumYear":2015,"song":"Change of the Guard","moods":["Motivation"],"songYear":2015}
 ]

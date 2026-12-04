@@ -99,6 +99,8 @@ function startBlindGame(selections, settings) {
   game = {
     selections,
     content: settings.content,
+    genre: settings.genre,
+    era: settings.era,
     player: 0,
     pick: 0,
     rankings: Array.from({ length: settings.players }, () => Array(selections.length).fill(null)),
@@ -140,7 +142,7 @@ function renderTurn() {
   const item = selections[pick];
   const current = document.createElement('div');
   current.className = 'blind-pick';
-  current.append(textElement('h3', itemLabel(item)));
+  current.append(textElement('p', `${game.genre} · ${game.era}`), textElement('h3', itemLabel(item)));
   if (game.content === 'Songs' && /^[\w-]{11}$/.test(item.youtubeId ?? '')) {
     const link = textElement('a', 'Listen on YouTube (opens in a new tab)');
     link.href = `https://www.youtube.com/watch?v=${item.youtubeId}`;
@@ -161,8 +163,13 @@ function renderTurn() {
     positions.append(slot);
   });
   const prefix = rankings.length > 1 ? `Player ${player + 1} · ` : '';
+  const progress = document.createElement('progress');
+  progress.className = 'blind-progress';
+  progress.max = selections.length;
+  progress.value = pick;
+  progress.setAttribute('aria-label', 'Picks ranked this turn');
   showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`,
-    current, textElement('p', 'Choose an open rank. Your pick locks immediately.'), positions);
+    progress, current, textElement('p', 'Choose an open rank. Your pick locks immediately.'), positions);
 }
 
 function placeItem(player, pick, position) {

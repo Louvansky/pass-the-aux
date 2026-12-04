@@ -2,7 +2,7 @@ const catalog = require('./data/music.json');
 
 const categories = {
   genres: ['Hip-Hop', 'All genres', 'R&B', 'Pop', 'Rock', 'Jazz'],
-  eras: ['All eras', 'Before 1990', '1990s', '2000s', '2010s', '2020s'],
+  eras: ['All Time', 'Old School', 'New School'],
   contentTypes: ['Artists', 'Songs', 'Albums'],
   moods: ['Heartbreak', 'Turn-up', 'Motivation', 'Late-night drive'],
   rankingCriteria: ['Best overall'],
@@ -16,7 +16,7 @@ const allowedSettings = {
   mode: categories.modes,
   content: categories.contentTypes,
   genre: categories.genres,
-  era: categories.eras,
+  era: [...categories.eras, 'All eras', 'Before 1990', '1990s', '2000s', '2010s', '2020s'],
   category: [...categories.rankingCriteria, ...categories.moods],
   popularity: categories.artistPopularity,
   players: categories.players,
@@ -65,9 +65,16 @@ function shuffle(items) {
   return items;
 }
 
+function matchesEra(era, year) {
+  if (era === 'All Time' || era === 'All eras') return true;
+  if (era === 'Old School') return year < 2010;
+  if (era === 'New School') return year >= 2010;
+  const decade = year < 1990 ? 'Before 1990' : `${Math.floor(year / 10) * 10}s`;
+  return era === decade;
+}
+
 function generate(settings) {
   const mood = settings.mood ?? (settings.category === 'Best overall' ? 'Any mood' : settings.category);
-  const eraFor = year => year < 1990 ? 'Before 1990' : `${Math.floor(year / 10) * 10}s`;
   const matches = catalog.map(entry => {
     const content = {
       Artists: [entry.artist, entry.year],
@@ -79,7 +86,7 @@ function generate(settings) {
     return { title, year, artist: entry.artist, genre: entry.genre, popularity: entry.popularity, moods: entry.moods, youtubeId };
   }).filter(entry =>
     (settings.genre === 'All genres' || entry.genre === settings.genre) &&
-    (settings.era === 'All eras' || eraFor(entry.year) === settings.era) &&
+    matchesEra(settings.era, entry.year) &&
     (settings.popularity === 'Balanced mix' || entry.popularity === settings.popularity) &&
     (mood === 'Any mood' || entry.moods.includes(mood))
   );

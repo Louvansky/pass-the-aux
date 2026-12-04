@@ -27,11 +27,12 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T16 | 2 | POST the sample request with an extra field, an unsupported genre, or a string for players. | Each variation returns 400 with a JSON error. | | | Pending |
 | T17 | 2 | POST a JSON document larger than 4096 bytes. | Returns 413 with a size limit message. | | | Pending |
 | T18 | 2 | POST the sample request using text/plain. | Returns 415 with a content type message. | | | Pending |
-| T19 | 2 | Start Blind Rankings for Rock artists from the 1990s. | The API returns 422 and the setup panel suggests broader filters. | | | Pending |
-| T20 | 2 | Start Blind Rankings for ten Jazz albums across all eras. | The game explains the shorter draw and shows two ranking spots. | | | Pending |
+| T19 | 2 | Start Blind Rankings for New School Rock artists with Mainstream popularity. | The API returns 422 and the setup panel suggests broader filters. | | | Pending |
+| T20 | 2 | Start Blind Rankings for ten Jazz albums across all eras. | The game explains the shorter draw and shows four ranking spots. | | | Pending |
 | T21 | 3 | Start a solo artist game, place the first pick at rank 3, and finish. | Only the current pick is presented, rank 3 stays locked, and the result lists all picks in assigned order. | | | Pending |
 | T22 | 3 | Start a two-player album game. Record the reveal order and rank each turn differently. | Both players receive the same reveal order and the comparison preserves each ranking independently. | | | Pending |
-| T23 | 3 | Start a Songs game with Pop and all eras. Advance until Levitating is shown and inspect the other pick. | Levitating offers a YouTube link and a song without a catalog video has no link. | | | Pending |
-| T24 | 3 | Start with Rock, All eras, Mainstream, and Artists, or disconnect the network before starting. | The setup displays a clear error and allows a retry. | | | Pending |
+| T23 | 3 | Start a Songs game with Pop and New School. Advance until Levitating is shown and inspect the other pick. | Levitating offers a YouTube link and a song without a catalog video has no link. | | | Pending |
+| T24 | 3 | Start with Rock, Old School, Mainstream, and Artists, or disconnect the network before starting. | The setup displays a clear error and allows a retry. | | | Pending |
 | T25 | 3 | After finishing, select Play Again, then finish the replay and select Return Home. | Replay fetches a new draw with the same settings. Return Home restores setup and clears the finished game. | | | Pending |
 | T26 | 3 | Set Mood to Heartbreak and Ranking criterion to Best overall, with all genres and eras. Complete a game at phone width and again at laptop width. | Both filters apply, only available positions respond, and there is no horizontal scrolling. | | | Pending |
+| T27 | 3 | Select Hip-Hop and play each era. Inspect the matching API selections. | Old School items are from before 2010, New School items are from 2010 onward, and All Time can include both. | | | Pending |

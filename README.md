@@ -29,10 +29,10 @@ The setup form sends its selected mode and seven settings as JSON via `fetch()`.
 ```sh
 curl -sS http://localhost:3000/api/generate \
   -H 'Content-Type: application/json' \
-  --data '{"mode":"Blind Rankings","content":"Artists","genre":"Hip-Hop","era":"All eras","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
+  --data '{"mode":"Blind Rankings","content":"Artists","genre":"Hip-Hop","era":"All Time","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
 ```
 
-The eight fields in the example are required. The dashboard sends an additional `mood` field using a listed mood or `Any mood`, with `category` set to a ranking criterion. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers. Aux Battle requires Songs and Album Rankings requires Albums. Era filters use the artist's sample catalog year or the song or album release year. Mood tags apply to the entire sample artist entry. Balanced mix alternates between popularity tiers while both have matches. The result includes up to the requested number of distinct items and may be shorter for narrow filters.
+The eight fields in the example are required. The dashboard sends an additional `mood` field using a listed mood or `Any mood`, with `category` set to a ranking criterion. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers. Aux Battle requires Songs and Album Rankings requires Albums. Choose a genre independently of era. All Time includes every year, Old School covers releases before 2010, and New School covers 2010 onward. For artists, the filter uses the sample catalog year. Older API clients can still send decade values. Mood tags apply to the entire sample artist entry. Balanced mix alternates between popularity tiers while both have matches. The result includes up to the requested number of distinct items and may be shorter for narrow filters.
 
 Errors use the shape `{"error":"message"}`. The API returns `400` for invalid input, `413` for an oversized JSON body, `415` for unsupported content types or encodings, and `422` when valid filters produce no matches.
 
