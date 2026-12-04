@@ -1,4 +1,6 @@
 const catalog = require('./data/music.json');
+const mainstreamTier = 'Very mainstream';
+const lowKeyTier = 'Low-key mainstream';
 
 const categories = {
   genres: ['Hip-Hop', 'Rap', 'R&B', 'All genres', 'Pop', 'Rock', 'Jazz'],
@@ -6,7 +8,7 @@ const categories = {
   contentTypes: ['Artists', 'Songs', 'Albums'],
   moods: ['Heartbreak', 'Turn-up', 'Motivation', 'Late-night drive'],
   rankingCriteria: ['Best overall'],
-  artistPopularity: ['Balanced mix', 'Mainstream', 'Lesser-known'],
+  artistPopularity: ['Balanced mix', mainstreamTier, lowKeyTier],
   modes: ['Blind Rankings', 'Head-to-Head', 'Aux Battle', 'Music Tournament', 'Album Rankings', 'Guess the Listener'],
   players: [1, 2, 3, 4, 5, 6],
   rounds: [3, 5, 7, 10],
@@ -18,7 +20,7 @@ const allowedSettings = {
   genre: categories.genres,
   era: [...categories.eras, 'Old School', 'New School', 'All eras', 'Before 1990', '1990s', '2010s', '2020s'],
   category: [...categories.rankingCriteria, ...categories.moods],
-  popularity: categories.artistPopularity,
+  popularity: [...categories.artistPopularity, 'Mainstream', 'Lesser-known'],
   players: categories.players,
   rounds: categories.rounds,
 };
@@ -77,6 +79,8 @@ function matchesEra(era, year) {
 
 function generate(settings) {
   const mood = settings.mood ?? (settings.category === 'Best overall' ? 'Any mood' : settings.category);
+  const legacyTiers = { Mainstream: mainstreamTier, 'Lesser-known': lowKeyTier };
+  const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
   const matches = catalog.filter(entry =>
     settings.genre === 'All genres' ||
     entry.genre === settings.genre ||
@@ -92,17 +96,17 @@ function generate(settings) {
     return { title, year, artist: entry.artist, genre: entry.genre, popularity: entry.popularity, moods: entry.moods, youtubeId };
   }).filter(entry =>
     matchesEra(settings.era, entry.year) &&
-    (settings.popularity === 'Balanced mix' || entry.popularity === settings.popularity) &&
+    (popularity === 'Balanced mix' || entry.popularity === popularity) &&
     (mood === 'Any mood' || entry.moods.includes(mood))
   );
 
   if (!matches.length) return null;
 
   let picks = shuffle(matches);
-  if (settings.popularity === 'Balanced mix') {
-    const mainstream = picks.filter(entry => entry.popularity === 'Mainstream');
-    const lesserKnown = picks.filter(entry => entry.popularity === 'Lesser-known');
-    const groups = shuffle([mainstream, lesserKnown]);
+  if (popularity === 'Balanced mix') {
+    const mainstream = picks.filter(entry => entry.popularity === mainstreamTier);
+    const lowKey = picks.filter(entry => entry.popularity === lowKeyTier);
+    const groups = shuffle([mainstream, lowKey]);
     picks = [];
     while (picks.length < settings.rounds && groups.some(group => group.length)) {
       for (const group of groups) {
