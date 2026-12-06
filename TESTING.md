@@ -86,3 +86,8 @@ Local Chrome checks passed at 1440, 390, and 320 pixels for two-player Head-to-H
 Local checks passed for catalog counts, unique IDs, song-to-album and artist relationships, all genre and content pools, strict combined filtering across modes, popularity balance, and reuse of recent picks only when fresh matches are insufficient.
 
 Chrome checks passed at 1440, 390, and 320 pixels for genre and subgenre selection, replay exclusions, YouTube search links, and discography short draws. Blind Rankings, Head-to-Head, and Album Rankings regression checks also passed at each width. Deployed manual checks remain pending.
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T43 | In a Songs game, reveal a linked song such as Levitating. Scroll the player into view and place the song. | The player attempts to start near the marked timestamp. Play is available if autoplay is blocked. The old player goes away when the pick changes. | Pending |
+| T44 | In Head-to-Head, draw two songs with verified videos, then switch previews. | The same on-screen player switches songs. A pick without a verified video still offers a YouTube search. | Pending |

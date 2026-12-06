@@ -35,6 +35,7 @@ updateNavigation();
 
 let pendingPreview;
 let game;
+let previewObserver;
 
 function updateNicknameFields() {
   const count = Number(setup.elements.namedItem('players').value);
@@ -210,9 +211,19 @@ function renderPlayerTurn() {
 }
 
 function showGameContent(title, ...elements) {
+  previewObserver?.disconnect();
   gameTitle.textContent = title;
   gameContent.replaceChildren(...elements);
   gameTitle.focus();
+  const player = gameContent.querySelector('.song-preview iframe');
+  if (player) {
+    previewObserver = new IntersectionObserver(([entry], observer) => {
+      if (entry.intersectionRatio < 0.5) return;
+      player.src = player.dataset.preview;
+      observer.disconnect();
+    }, { threshold: 0.5 });
+    previewObserver.observe(player);
+  }
 }
 
 function textElement(tag, text) {
@@ -241,6 +252,48 @@ function listeningLink(item) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   return link;
+}
+
+function songPreview(items) {
+  const tracks = game.content === 'Songs'
+    ? items.filter(item => /^[\w-]{11}$/.test(item.youtubeId ?? ''))
+    : [];
+  if (!tracks.length) return [];
+
+  const section = document.createElement('section');
+  section.className = 'song-preview';
+  section.setAttribute('aria-label', 'Song preview');
+  const player = document.createElement('iframe');
+  player.allow = 'autoplay; fullscreen; encrypted-media';
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  const controls = document.createElement('div');
+  controls.className = 'blind-actions';
+  const buttons = [];
+
+  function cue(track) {
+    const start = Number.isSafeInteger(track.youtubeStart) && track.youtubeStart >= 0
+      ? track.youtubeStart : 45;
+    const params = new URLSearchParams({ autoplay: '1', start: String(start), playsinline: '1' });
+    player.title = `YouTube preview for ${itemLabel(track)}`;
+    player.dataset.preview = `https://www.youtube-nocookie.com/embed/${track.youtubeId}?${params}`;
+  }
+
+  cue(tracks[0]);
+  if (tracks.length > 1) {
+    tracks.forEach((track, index) => {
+      const button = gameButton(`Preview ${track.title}`, () => {
+        buttons.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === button)));
+        cue(track);
+        if (player.hasAttribute('src')) player.src = player.dataset.preview;
+      });
+      button.setAttribute('aria-pressed', String(index === 0));
+      buttons.push(button);
+      controls.append(button);
+    });
+    section.append(controls);
+  }
+  section.append(player);
+  return [section];
 }
 
 function selectionCard(item, label) {
@@ -273,7 +326,7 @@ function renderTurn() {
   progress.value = pick;
   progress.setAttribute('aria-label', 'Picks ranked this turn');
   showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`,
-    progress, current, textElement('p', game.criterion === 'Best overall'
+    progress, current, ...songPreview([selections[pick]]), textElement('p', game.criterion === 'Best overall'
       ? 'Choose an open rank. Your pick locks immediately.'
       : `Rank by ${game.criterion.toLowerCase()}. Your pick locks immediately.`), positions);
 }
@@ -326,7 +379,7 @@ function renderMatchup() {
     cards.append(card);
   }
   showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`,
-    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards);
+    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards, ...songPreview([incumbent, challenger]));
 }
 
 function renderAlbumOrder(focusPosition) {
@@ -358,6 +411,7 @@ function renderAlbumOrder(focusPosition) {
 }
 
 function returnHome() {
+  previewObserver?.disconnect();
   game = undefined;
   gameContent.replaceChildren();
   gamePanel.hidden = true;

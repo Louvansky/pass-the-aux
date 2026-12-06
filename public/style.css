@@ -332,3 +332,19 @@ section:target { border-color: #9b52bf; }
 .album-order li > div { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .album-order .primary:disabled { opacity: .5; cursor: default; }
 .album-order a { align-self: center; color: var(--purple); }
+
+.song-preview {
+  width: min(100%, 480px);
+  margin: 12px 0;
+}
+.song-preview iframe {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.song-preview .blind-actions { margin: 0 0 8px; }
+.song-preview [aria-pressed="false"] { background: var(--surface); }

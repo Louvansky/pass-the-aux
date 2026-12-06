@@ -52,7 +52,9 @@ The catalog contains 339 artists, 919 songs, and 561 albums and mixtapes as of S
 
 Keep IDs unique and stable when editing. Each song or album must reference an existing artist, and a song's optional `albumId` must reference a release by that artist. Keep `year` and `era` in sync. For a newly imported artist, the year is the earliest verified date in the releases reviewed for the catalog. It can differ from a career debut.
 
-Imported names, titles, and release dates are sourced from public Deezer and Apple Music catalog metadata. Imported records carry source URLs. A date can describe the catalog edition instead of the earliest recording or original pressing. Mood, situation, characteristics, subgenre, and popularity are editorial tags. Empty tag lists indicate unclassified entries. Add a direct video only after verifying it and store its ID as `youtubeId`. The app builds a YouTube search from artist and title as a fallback. Gameplay reads the local JSON and makes no music-service API calls.
+Imported names, titles, and release dates are sourced from public Deezer and Apple Music catalog metadata. Imported records carry source URLs. A date can describe the catalog edition instead of the earliest recording or original pressing. Mood, situation, characteristics, subgenre, and popularity are editorial tags. Empty tag lists indicate unclassified entries. Add a direct video only after verifying it and store its ID as `youtubeId`. For songs, set `youtubeStart` to the preview start time in seconds. The default is 45 seconds. The app builds a YouTube search from artist and title as a fallback. Gameplay reads the local JSON and makes no music-service API calls.
+
+In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autoplay when a verified song preview comes into view. Use the player’s Play control if the browser blocks autoplay. Head-to-Head uses one player with buttons to switch between verified tracks. The external YouTube link remains available if embedding is restricted.
 
 ## Play Blind Rankings
 
