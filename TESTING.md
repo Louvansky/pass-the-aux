@@ -22,16 +22,16 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T11 | 3 | Complete a blind ranking with valid settings. | The app displays the calculated ranking. | | | Pending |
 | T12 | 4 | Complete a ranking and reload on the same device. | The ranking persists and listener statistics reflect completed selections. | | | Pending |
 | T13 | 2 | GET /api/categories and check each options array. | Returns 200 with supported settings and no query needed. | | | Pending |
-| T14 | 2 | POST the sample request from README.md. | Returns 200 with five unique Hip-Hop artists from both popularity groups. | | | Pending |
+| T14 | 2 | POST the sample request from README.md. | Returns 200 with five unique Hip-Hop artists spanning headliners and other popularity tiers. | | | Pending |
 | T15 | 2 | Choose Aux Battle and set Mood to Heartbreak with all genres and eras. Preview the setup. | Song content is selected automatically and the preview shows heartbreak challenges. | | | Pending |
 | T16 | 2 | POST the sample request with an extra field, an unsupported genre, or a string for players. | Each variation returns 400 with a JSON error. | | | Pending |
 | T17 | 2 | POST a JSON document larger than 4096 bytes. | Returns 413 with a size limit message. | | | Pending |
 | T18 | 2 | POST the sample request using text/plain. | Returns 415 with a content type message. | | | Pending |
 | T19 | 2 | Start Blind Rankings for 2010s & 2020s Rock artists with Very mainstream popularity. | The API returns 422 and the setup panel suggests broader filters. | | | Pending |
-| T20 | 2 | Start Blind Rankings for ten Jazz albums across all eras. | The game explains the shorter draw and shows four ranking spots. | | | Pending |
+| T20 | 2 | Start Blind Rankings for ten Jazz albums across all eras. | The game explains the shorter draw and shows the available ranking spots. | | | Pending |
 | T21 | 3 | Start a solo artist game, place the first pick at rank 3, and finish. | Only the current pick is presented, rank 3 stays locked, and the result lists all picks in assigned order. | | | Pending |
 | T22 | 3 | Start a two-player album game. Record the reveal order and rank each turn differently. | Both players receive the same reveal order and the comparison preserves each ranking independently. | | | Pending |
-| T23 | 3 | Start a Songs game with Pop and 2010s & 2020s. Advance until Levitating is shown and inspect the other pick. | Levitating offers a YouTube link and a song without a catalog video has no link. | | | Pending |
+| T23 | 3 | Start a Songs game. Inspect the listening link for each pick. | A verified video uses a watch link. Other songs open a YouTube search for the artist and title. | | | Pending |
 | T24 | 3 | Start with Rock, 80s & 90s, Very mainstream, and Artists, or disconnect the network before starting. | The setup displays a clear error and allows a retry. | | | Pending |
 | T25 | 3 | After finishing, select Play Again, then finish the replay and select Return Home. | Replay fetches a new draw with the same settings. Return Home restores setup and clears the finished game. | | | Pending |
 | T26 | 3 | Set Mood to Heartbreak and Ranking criterion to Best overall, with all genres and eras. Complete a game at phone width and again at laptop width. | Both filters apply, only available positions respond, and there is no horizontal scrolling. | | | Pending |
@@ -57,7 +57,7 @@ The deployed manual test cases above remain pending.
 | --- | --- | --- | --- |
 | T29 | Start Head-to-Head with artists, songs, and albums in separate games. Choose both left and right picks in successive rounds. | Two distinct picks appear side by side. Each winner stays to face a new challenger, and the results show the final winner and every matchup. | Pending |
 | T30 | Play Head-to-Head with two nicknames. Choose different winners and compare the round order. | The handoff names the next player, both players get the same starting draw and challengers, and each has an independent result. | Pending |
-| T31 | Start Head-to-Head with Pop songs from the 2010s & 2020s. | The shorter draw gives a clear notice and the linked song offers a new-tab YouTube link. | Pending |
+| T31 | Start Head-to-Head with Pop songs from the 2010s & 2020s. | The song cards offer new-tab YouTube links and give a notice if the requested draw is too large. | Pending |
 | T32 | Start Album Rankings with Different artists and choose Production. Move an album down, move it up, then submit. | Albums have distinct artists. The final numbered cards follow the submitted order and show Production. | Pending |
 | T33 | Select one artist’s discography, choose Kendrick Lamar, and use two players. Rank in opposite orders and submit each turn. | Both turns start with the same distinct albums by Kendrick Lamar. The comparison shows both submitted orders. | Pending |
 | T34 | Filter an artist’s discography to an era with no matching albums, then choose All Time and try again. | The setup shows the API error, then starts successfully with broader filters. | Pending |
@@ -68,3 +68,21 @@ The deployed manual test cases above remain pending.
 Local API checks passed for all three Head-to-Head content types, unique selections, cross-artist and single-artist album draws, and malformed or unsupported artist filters.
 
 Local Chrome checks passed at 1440, 390, and 320 pixels for two-player Head-to-Head, song links and short draws, solo cross-artist album ordering, shared-device discography rankings, and retrying after an empty draw. The existing Blind Rankings checks also passed at all three widths. Deployed manual checks remain pending.
+
+## Stage 5 manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T36 | Draw artists from Afrobeats, Dancehall, Reggae, Haitian Kompa, Rap Kreyol, Latin, and Gospel. | Each genre returns its own matches. | Pending |
+| T37 | Draw Latin songs with Bachata, then change genre to Hip-Hop and choose Southern Rap. | Subgenre choices follow genre. Draws match both constraints. | Pending |
+| T38 | Combine mood, situation, era, and a popularity tier in a playable mode. | Every returned pick satisfies the selected filters. An empty draw gives a clear error. | Pending |
+| T39 | Complete two consecutive rounds of Blind Rankings with All genres, All Time, and Balanced mix. | Each game has unique picks, represents multiple tiers, and the replay favors IDs absent from the first draw. | Pending |
+| T40 | Start Head-to-Head with songs, then Album Rankings, and open a listening link without a direct video. | The link opens a YouTube search containing that selection's artist and title. | Pending |
+| T41 | Request ten albums by Future with Discography selected. | Short draw is explained. The same artist's distinct albums and mixtapes remain playable. | Pending |
+| T42 | Preview Aux Battle with a supported mood and situation, then repeat with an incompatible genre and subgenre via the API. | Prompts reflect the selected context. An invalid genre and subgenre pairing returns HTTP 400. | Pending |
+
+## Stage 5 local verification
+
+Local checks passed for catalog counts, unique IDs, song-to-album and artist relationships, all genre and content pools, strict combined filtering across modes, popularity balance, and reuse of recent picks only when fresh matches are insufficient.
+
+Chrome checks passed at 1440, 390, and 320 pixels for genre and subgenre selection, replay exclusions, YouTube search links, and discography short draws. Blind Rankings, Head-to-Head, and Album Rankings regression checks also passed at each width. Deployed manual checks remain pending.

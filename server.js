@@ -34,7 +34,7 @@ app.post('/api/generate', requireJson, express.json({ limit: '4kb', inflate: fal
 
   const result = generate(request.body);
   if (!result) {
-    return response.status(422).json({ error: 'No sample items match these settings. Try a broader genre, era, category, or popularity filter.' });
+    return response.status(422).json({ error: 'No catalog items match all selected filters. Try any subgenre, a broader era, or clear the mood, situation, or popularity filter.' });
   }
   response.json(result);
 });

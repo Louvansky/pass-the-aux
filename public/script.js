@@ -15,7 +15,9 @@ const playableModes = [blindMode, headToHeadMode, albumMode];
 const albumScope = document.querySelector('#album-scope');
 const artistSelect = setup.elements.namedItem('artist');
 const nicknameFields = document.querySelector('#nickname-fields');
-let availableDiscographies;
+let catalogOptions;
+let loadingCatalogOptions;
+const recentDraws = new Map();
 
 function updateNavigation() {
   const currentSection = window.location.hash || '#home';
@@ -67,25 +69,37 @@ function updateSetup(mode) {
   setupNote.textContent = notes[mode] ?? 'Sample catalog preview · Gameplay in development';
 }
 
-async function loadDiscographies() {
-  if (availableDiscographies) return;
-  try {
-    const response = await fetch('/api/categories');
-    if (!response.ok) throw new Error('Could not load categories.');
-    const { discographyArtists } = await response.json();
-    if (!availableDiscographies) {
-      availableDiscographies = discographyArtists;
-      artistSelect.append(...discographyArtists.map(artist => new Option(artist)));
+function updateSubgenres(reset = false) {
+  const select = setup.elements.namedItem('subgenre');
+  const previous = reset ? 'Any subgenre' : select.value;
+  const genre = setup.elements.namedItem('genre').value;
+  const options = ['Any subgenre', ...(catalogOptions?.subgenres?.[genre] ?? [])];
+  select.replaceChildren(...options.map(option => new Option(option)));
+  if (options.includes(previous)) select.value = previous;
+}
+
+function loadCatalogOptions() {
+  if (catalogOptions || loadingCatalogOptions) return;
+  loadingCatalogOptions = (async () => {
+    try {
+      const response = await fetch('/api/categories');
+      if (!response.ok) throw new Error('Could not load categories.');
+      catalogOptions = await response.json();
+      artistSelect.append(...catalogOptions.discographyArtists.map(artist => new Option(artist)));
+      updateSubgenres();
+    } catch {
+      if (!artistSelect.disabled) {
+        preview.textContent = 'Could not load discographies. Switch album pool and try again.';
+      }
+    } finally {
+      loadingCatalogOptions = undefined;
     }
-  } catch {
-    if (!artistSelect.disabled && !availableDiscographies) {
-      preview.textContent = 'Could not load discographies. Switch album pool and try again.';
-    }
-  }
+  })();
 }
 
 updateNicknameFields();
 updateSetup(setup.elements.namedItem('mode').value);
+loadCatalogOptions();
 
 document.addEventListener('change', (event) => {
   if (event.target.form !== setup) return;
@@ -96,12 +110,10 @@ document.addEventListener('change', (event) => {
     if (mode === 'Aux Battle') contentType.value = 'Songs';
     if (mode === albumMode) contentType.value = 'Albums';
   }
-  if (event.target === albumScope && albumScope.value === 'discography') {
-    setup.elements.namedItem('genre').value = 'All genres';
-  }
   if (event.target.name === 'players') updateNicknameFields();
   updateSetup(mode);
-  if (!artistSelect.disabled) loadDiscographies();
+  updateSubgenres(event.target.name === 'genre');
+  loadCatalogOptions();
 
   pendingPreview?.abort();
   preview.textContent = '';
@@ -117,9 +129,11 @@ setup.addEventListener('submit', async (event) => {
   settings.players = Number(settings.players);
   settings.rounds = Number(settings.rounds);
   if (settings.mode === albumMode) settings.content = 'Albums';
+  const recent = recentDraws.get(settings.content);
+  if (recent) settings.recentIds = recent;
   const names = Array.from(nicknameFields.querySelectorAll('input'))
     .slice(0, settings.players).map((input, index) => input.value.trim() || `Player ${index + 1}`);
-  preview.textContent = 'Loading sample selections…';
+  preview.textContent = 'Loading catalog selections…';
 
   try {
     const response = await fetch('/api/generate', {
@@ -141,6 +155,7 @@ setup.addEventListener('submit', async (event) => {
         return;
       }
       preview.textContent = '';
+      recentDraws.set(settings.content, result.selections.map(entry => entry.id));
       startGame(result.selections, settings, names);
       return;
     }
@@ -152,7 +167,8 @@ setup.addEventListener('submit', async (event) => {
           return `${title}${credit} (${year})`;
         });
     const count = `${lines.length} of ${result.settings.rounds} requested`;
-    preview.textContent = [`${result.settings.mode} · ${count}`, ...lines].join('\n');
+    const note = lines.length < settings.rounds ? 'Fewer matching entries are available. Try broader filters for a longer draw.' : '';
+    preview.textContent = [`${result.settings.mode} · ${count}`, ...lines, note].filter(Boolean).join('\n');
   } catch {
     if (!controller.signal.aborted) {
       preview.textContent = 'Could not load the preview. Check your connection and try again.';
@@ -181,7 +197,7 @@ function startGame(selections, settings, names) {
   const unit = headToHead ? 'matchups' : 'ranking spots';
   gameNotice.hidden = available >= settings.rounds;
   gameNotice.textContent = gameNotice.hidden ? '' :
-    `The catalog supports ${available} of ${settings.rounds} requested ${unit}.`;
+    `The catalog supports ${available} of ${settings.rounds} requested ${unit}. Choose broader filters for a longer draw.`;
   setupGrid.hidden = true;
   gamePanel.hidden = false;
   renderPlayerTurn();
@@ -217,17 +233,21 @@ function itemLabel(item) {
   return game.content === 'Artists' ? item.title : `${item.title} — ${item.artist}`;
 }
 
+function listeningLink(item) {
+  const direct = /^[\w-]{11}$/.test(item.youtubeId ?? '');
+  const link = textElement('a', direct ? 'Listen on YouTube (opens in a new tab)' : 'Search YouTube (opens in a new tab)');
+  link.href = direct ? `https://www.youtube.com/watch?v=${item.youtubeId}` :
+    `https://www.youtube.com/results?${new URLSearchParams({ search_query: `${item.artist} ${item.title}` })}`;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
 function selectionCard(item, label) {
   const current = document.createElement('div');
   current.className = 'blind-pick';
   current.append(textElement('p', label), textElement('h3', itemLabel(item)));
-  if (game.content === 'Songs' && /^[\w-]{11}$/.test(item.youtubeId ?? '')) {
-    const link = textElement('a', 'Listen on YouTube (opens in a new tab)');
-    link.href = `https://www.youtube.com/watch?v=${item.youtubeId}`;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    current.append(link);
-  }
+  if (game.content !== 'Artists') current.append(listeningLink(item));
   return current;
 }
 
@@ -253,7 +273,9 @@ function renderTurn() {
   progress.value = pick;
   progress.setAttribute('aria-label', 'Picks ranked this turn');
   showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`,
-    progress, current, textElement('p', 'Choose an open rank. Your pick locks immediately.'), positions);
+    progress, current, textElement('p', game.criterion === 'Best overall'
+      ? 'Choose an open rank. Your pick locks immediately.'
+      : `Rank by ${game.criterion.toLowerCase()}. Your pick locks immediately.`), positions);
 }
 
 function placeItem(player, pick, position) {
@@ -303,7 +325,8 @@ function renderMatchup() {
     }));
     cards.append(card);
   }
-  showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`, cards);
+  showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`,
+    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards);
 }
 
 function renderAlbumOrder(focusPosition) {
@@ -324,6 +347,7 @@ function renderAlbumOrder(focusPosition) {
       button.disabled = next < 0 || next >= ranking.length;
       controls.append(button);
     }
+    controls.append(listeningLink(item));
     row.append(controls);
     list.append(row);
   });
