@@ -11,7 +11,8 @@ const gameContent = document.querySelector('#blind-content');
 const blindMode = 'Blind Rankings';
 const headToHeadMode = 'Head-to-Head';
 const albumMode = 'Album Rankings';
-const playableModes = [blindMode, headToHeadMode, albumMode];
+const auxMode = 'Aux Battle';
+const playableModes = [blindMode, headToHeadMode, albumMode, auxMode];
 const albumScope = document.querySelector('#album-scope');
 const artistSelect = setup.elements.namedItem('artist');
 const nicknameFields = document.querySelector('#nickname-fields');
@@ -55,7 +56,18 @@ function updateNicknameFields() {
 
 function updateSetup(mode) {
   const album = mode === albumMode;
-  setup.elements.namedItem('content').disabled = album;
+  const aux = mode === auxMode;
+  setup.elements.namedItem('content').disabled = album || aux;
+  const players = setup.elements.namedItem('players');
+  players.options[0].disabled = aux;
+  if (aux && players.value === '1') players.value = '2';
+  updateNicknameFields();
+  for (const name of ['category', 'mood', 'situation', 'popularity', 'challengeCategory']) {
+    const field = setup.elements.namedItem(name);
+    const visible = name === 'challengeCategory' ? aux : !aux;
+    field.disabled = !visible;
+    field.closest('label').hidden = !visible;
+  }
   document.querySelector('#album-scope-label').hidden = !album;
   const discography = album && albumScope.value === 'discography';
   document.querySelector('#discography-label').hidden = !discography;
@@ -66,6 +78,7 @@ function updateSetup(mode) {
     [blindMode]: 'Rank each pick before seeing the next.',
     [headToHeadMode]: 'Choose a winner to face the next challenger.',
     [albumMode]: 'Arrange the albums before submitting your ranking.',
+    [auxMode]: 'Submit songs privately, then vote with 2–6 players.',
   };
   setupNote.textContent = notes[mode] ?? 'Sample catalog preview · Gameplay in development';
 }
@@ -86,6 +99,9 @@ function loadCatalogOptions() {
       const response = await fetch('/api/categories');
       if (!response.ok) throw new Error('Could not load categories.');
       catalogOptions = await response.json();
+      const challenge = setup.elements.namedItem('challengeCategory');
+      challenge.append(...(catalogOptions.challengeCategories ?? [])
+        .filter(category => category !== challenge.options[0].value).map(category => new Option(category)));
       artistSelect.append(...catalogOptions.discographyArtists.map(artist => new Option(artist)));
       updateSubgenres();
     } catch {
@@ -98,7 +114,6 @@ function loadCatalogOptions() {
   })();
 }
 
-updateNicknameFields();
 updateSetup(setup.elements.namedItem('mode').value);
 loadCatalogOptions();
 
@@ -108,10 +123,9 @@ document.addEventListener('change', (event) => {
   const mode = setup.elements.namedItem('mode').value;
   if (event.target.name === 'mode') {
     const contentType = setup.elements.namedItem('content');
-    if (mode === 'Aux Battle') contentType.value = 'Songs';
+    if (mode === auxMode) contentType.value = 'Songs';
     if (mode === albumMode) contentType.value = 'Albums';
   }
-  if (event.target.name === 'players') updateNicknameFields();
   updateSetup(mode);
   updateSubgenres(event.target.name === 'genre');
   loadCatalogOptions();
@@ -130,8 +144,13 @@ setup.addEventListener('submit', async (event) => {
   settings.players = Number(settings.players);
   settings.rounds = Number(settings.rounds);
   if (settings.mode === albumMode) settings.content = 'Albums';
+  if (settings.mode === auxMode) {
+    settings.content = 'Songs';
+    settings.category = 'Best overall';
+    settings.popularity = 'Balanced mix';
+  }
   const recent = recentDraws.get(settings.content);
-  if (recent) settings.recentIds = recent;
+  if (recent && settings.mode !== auxMode) settings.recentIds = recent;
   const names = Array.from(nicknameFields.querySelectorAll('input'))
     .slice(0, settings.players).map((input, index) => input.value.trim() || `Player ${index + 1}`);
   preview.textContent = 'Loading catalog selections…';
@@ -150,6 +169,13 @@ setup.addEventListener('submit', async (event) => {
       return;
     }
 
+    if (settings.mode === auxMode) {
+      preview.textContent = '';
+      showGamePanel();
+      gameNotice.hidden = true;
+      startAuxBattle(result.challenges, names);
+      return;
+    }
     if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
         preview.textContent = `${settings.mode} needs at least two matches. Try broader filters.`;
@@ -199,9 +225,13 @@ function startGame(selections, settings, names) {
   gameNotice.hidden = available >= settings.rounds;
   gameNotice.textContent = gameNotice.hidden ? '' :
     `The catalog supports ${available} of ${settings.rounds} requested ${unit}. Choose broader filters for a longer draw.`;
+  showGamePanel();
+  renderPlayerTurn();
+}
+
+function showGamePanel() {
   setupGrid.hidden = true;
   gamePanel.hidden = false;
-  renderPlayerTurn();
 }
 
 function renderPlayerTurn() {
@@ -420,6 +450,16 @@ function returnHome() {
   setup.querySelector('button[type="submit"]').focus();
 }
 
+function gameEndActions() {
+  const actions = document.createElement('div');
+  actions.className = 'blind-actions';
+  actions.append(gameButton('Play Again', () => {
+    returnHome();
+    setup.requestSubmit();
+  }), gameButton('Return Home', returnHome));
+  return actions;
+}
+
 function renderResults() {
   const results = document.createElement('div');
   results.className = 'blind-results';
@@ -443,13 +483,7 @@ function renderResults() {
     column.append(list);
     results.append(column);
   });
-  const actions = document.createElement('div');
-  actions.className = 'blind-actions';
-  actions.append(gameButton('Play Again', () => {
-    returnHome();
-    setup.requestSubmit();
-  }), gameButton('Return Home', returnHome));
   const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
     game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
-  showGameContent(title, results, actions);
+  showGameContent(title, results, gameEndActions());
 }

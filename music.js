@@ -1,6 +1,8 @@
 const artists = require('./data/artists.json');
 const songs = require('./data/songs.json');
 const albums = require('./data/albums.json');
+const { challengeCategories, drawAuxChallenges } = require('./aux-battle');
+const { normalizeSongText } = require('./public/aux-ballot');
 
 const artistsById = new Map(artists.map(artist => [artist.id, artist]));
 const mainTier = 'Very mainstream';
@@ -12,6 +14,7 @@ function matchesGenre(entry, genre) {
 }
 
 const categories = {
+  challengeCategories,
   genres,
   subgenres: Object.fromEntries(genres.map(genre => [
     genre, [...new Set([...artists, ...songs, ...albums].filter(entry => matchesGenre(entry, genre))
@@ -48,7 +51,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -82,6 +85,10 @@ function validateSettings(settings) {
   }
   if (settings.mode === 'Aux Battle' && settings.content !== 'Songs') {
     return 'Aux Battle requires Songs as the content type.';
+  }
+  if (Object.hasOwn(settings, 'challengeCategory') &&
+      (settings.mode !== 'Aux Battle' || !challengeCategories.includes(settings.challengeCategory) || settings.players < 2)) {
+    return 'Choose a supported Aux Battle challenge and 2–6 players.';
   }
   if (settings.mode === 'Album Rankings' && settings.content !== 'Albums') {
     return 'Album Rankings requires Albums as the content type.';
@@ -161,6 +168,9 @@ function spreadArtists(entries) {
 }
 
 function generate(settings) {
+  if (settings.challengeCategory) {
+    return { settings, selections: [], challenges: drawAuxChallenges(settings, shuffle) };
+  }
   const mood = settings.mood ?? (categories.moods.includes(settings.category) ? settings.category : 'Any mood');
   const situation = settings.situation ?? 'Any situation';
   const legacyTiers = { Mainstream: mainTier, 'Lesser-known': 'Low-key mainstream' };
@@ -211,4 +221,17 @@ function generate(settings) {
   return { settings, selections, challenges };
 }
 
-module.exports = { categories, validateSettings, generate };
+function searchSongs(query) {
+  const words = normalizeSongText(query).split(' ');
+  return songs.filter(song => {
+    const name = artistsById.get(song.artistId).name;
+    const searchable = normalizeSongText(`${song.title} ${name}`);
+    return words.every(word => searchable.includes(word));
+  }).slice(0, 12).map(song => ({
+    title: song.title,
+    artist: artistsById.get(song.artistId).name,
+    youtubeId: song.youtubeId,
+  }));
+}
+
+module.exports = { categories, validateSettings, generate, searchSongs };

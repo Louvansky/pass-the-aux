@@ -23,7 +23,7 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T12 | 4 | Complete a ranking and reload on the same device. | The ranking persists and listener statistics reflect completed selections. | | | Pending |
 | T13 | 2 | GET /api/categories and check each options array. | Returns 200 with supported settings and no query needed. | | | Pending |
 | T14 | 2 | POST the sample request from README.md. | Returns 200 with five unique Hip-Hop artists spanning headliners and other popularity tiers. | | | Pending |
-| T15 | 2 | Choose Aux Battle and set Mood to Heartbreak with all genres and eras. Preview the setup. | Song content is selected automatically and the preview shows heartbreak challenges. | | | Pending |
+| T15 | 2 | Choose Aux Battle and select Heartbreak with all genres and eras. Start a game. | Song content is selected automatically and the first challenge uses Heartbreak. | | | Pending |
 | T16 | 2 | POST the sample request with an extra field, an unsupported genre, or a string for players. | Each variation returns 400 with a JSON error. | | | Pending |
 | T17 | 2 | POST a JSON document larger than 4096 bytes. | Returns 413 with a size limit message. | | | Pending |
 | T18 | 2 | POST the sample request using text/plain. | Returns 415 with a content type message. | | | Pending |
@@ -79,7 +79,7 @@ Local Chrome checks passed at 1440, 390, and 320 pixels for two-player Head-to-H
 | T39 | Complete two consecutive rounds of Blind Rankings with All genres, All Time, and Balanced mix. | Each game has unique picks, represents multiple tiers, and the replay favors IDs absent from the first draw. | Pending |
 | T40 | Start Head-to-Head with songs, then Album Rankings, and open a listening link without a direct video. | The link opens a YouTube search containing that selection's artist and title. | Pending |
 | T41 | Request ten albums by Future with Discography selected. | Short draw is explained. The same artist's distinct albums and mixtapes remain playable. | Pending |
-| T42 | Preview Aux Battle with a supported mood and situation, then repeat with an incompatible genre and subgenre via the API. | Prompts reflect the selected context. An invalid genre and subgenre pairing returns HTTP 400. | Pending |
+| T42 | Start Aux Battle with a supported challenge category and genre, then try an incompatible genre and subgenre via the API. | Prompts reflect the selected context. An invalid genre and subgenre pairing returns HTTP 400. | Pending |
 
 ## Stage 5 local verification
 
@@ -91,3 +91,21 @@ Chrome checks passed at 1440, 390, and 320 pixels for genre and subgenre selecti
 | --- | --- | --- | --- |
 | T43 | In a Songs game, reveal a linked song such as Levitating. Scroll the player into view and place the song. | The player attempts to start near the marked timestamp. Play is available if autoplay is blocked. The old player goes away when the pick changes. | Pending |
 | T44 | In Head-to-Head, draw two songs with verified videos, then switch previews. | The same on-screen player switches songs. A pick without a verified video still offers a YouTube search. | Pending |
+
+## Stage 6 manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T45 | Set up Aux Battle with six players, nicknames, a genre or All genres, an era, and a challenge category. | Setup accepts six players, rules out solo play, and shows one matching challenge per round. | Pending |
+| T46 | Search for a song, select the result, and submit. Have another player submit an unlisted song. | The catalog fills title and artist, manual entry works, and previous picks stay hidden during submission. | Pending |
+| T47 | Have three players submit two matching songs and one different song. Vote as each player. | The shuffled ballot shows two anonymous options. Each submitter can only vote for the other option. The reveal shows both submitters and the vote counts. | Pending |
+| T48 | Test two players voting for each other, then a round where everyone submits the same song. | The tied songs each earn a point. An all-duplicate round skips voting and awards zero points. | Pending |
+| T49 | Interrupt the final results request, reconnect, and choose Retry Results. | The same ballots are scored once and the leaderboard updates. | Pending |
+| T50 | Finish a game on a phone and a laptop. Use Play Again and Return Home. | The champion or co-champions match the final scores. Replay starts a fresh game with the same settings and Return Home restores setup. | Pending |
+| T51 | POST a self-vote, missing vote, malformed JSON, empty body, and a body larger than 4 KB to the results route. | Invalid requests get a clear JSON error and the appropriate status. | Pending |
+
+## Stage 6 local verification
+
+Local API checks passed for all 11 challenge categories, 10-round draws, catalog search, six-player scoring, ties, duplicate groups, self-vote rejection, malformed JSON, empty requests, and the 4 KB limit.
+
+Local Chrome checks at 1440, 390, and 320 pixels completed a three-player game with private submissions, anonymous voting, a results retry, a duplicate-only round, the final champion, and both end actions. Blind Rankings, Head-to-Head, and Album Rankings regressions also passed at these widths with the YouTube embed network requests stubbed. Deployed manual checks remain pending.

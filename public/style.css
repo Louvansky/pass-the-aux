@@ -348,3 +348,24 @@ section:target { border-color: #9b52bf; }
 }
 .song-preview .blind-actions { margin: 0 0 8px; }
 .song-preview [aria-pressed="false"] { background: var(--surface); }
+
+.aux-form { display: grid; gap: 8px; max-width: 34rem; margin: 12px 0; }
+.aux-form label { display: grid; gap: 4px; }
+.aux-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.aux-form > button { justify-self: start; }
+.aux-search-results { display: grid; gap: 4px; }
+.aux-search-results:empty, .aux-form [role="status"]:empty { display: none; }
+.aux-ballot { margin: 12px 0; }
+.aux-ballot a { display: block; color: var(--purple); }
+.aux-ballot button:disabled { opacity: .55; cursor: default; }
+.aux-leaderboard li::before { content: attr(data-rank); }

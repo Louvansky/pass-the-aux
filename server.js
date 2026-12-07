@@ -1,6 +1,8 @@
 const express = require('express');
 const path = require('node:path');
-const { categories, validateSettings, generate } = require('./music');
+const { categories, validateSettings, generate, searchSongs } = require('./music');
+const { scoreAuxRound } = require('./aux-battle');
+const { normalizeSongText } = require('./public/aux-ballot');
 
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
@@ -15,12 +17,21 @@ app.get('/api/categories', (request, response) => {
   response.json(categories);
 });
 
+app.get('/api/songs', (request, response) => {
+  const { q } = request.query;
+  if (Object.keys(request.query).length !== 1 || typeof q !== 'string' ||
+      q.length > 100 || !normalizeSongText(q)) {
+    return response.status(400).json({ error: 'Enter a song title or artist of up to 100 characters.' });
+  }
+  response.json({ songs: searchSongs(q) });
+});
+
 function requireJson(request, response, next) {
   if (request.originalUrl.includes('?')) {
-    return response.status(400).json({ error: 'Send game settings in the JSON body only.' });
+    return response.status(400).json({ error: 'Send input in the JSON body only.' });
   }
   if (!request.headers['transfer-encoding'] && !Number(request.headers['content-length'])) {
-    return response.status(400).json({ error: 'Provide a JSON body with game settings.' });
+    return response.status(400).json({ error: 'Provide a JSON request body.' });
   }
   if (!request.is('application/json')) {
     return response.status(415).json({ error: 'Use Content-Type: application/json.' });
@@ -28,7 +39,9 @@ function requireJson(request, response, next) {
   next();
 }
 
-app.post('/api/generate', requireJson, express.json({ limit: '4kb', inflate: false }), (request, response) => {
+const parseJson = express.json({ limit: '4kb', inflate: false });
+
+app.post('/api/generate', requireJson, parseJson, (request, response) => {
   const error = validateSettings(request.body);
   if (error) return response.status(400).json({ error });
 
@@ -39,6 +52,12 @@ app.post('/api/generate', requireJson, express.json({ limit: '4kb', inflate: fal
   response.json(result);
 });
 
+app.post('/api/results', requireJson, parseJson, (request, response) => {
+  const result = scoreAuxRound(request.body);
+  if (result.error) return response.status(400).json(result);
+  response.json(result);
+});
+
 app.use('/api', (_request, response) => {
   response.status(404).json({ error: 'API route not found.' });
 });
@@ -46,16 +65,16 @@ app.use('/api', (_request, response) => {
 app.use('/api', (error, _request, response, next) => {
   if (response.headersSent) return next(error);
   if (error.type === 'entity.too.large') {
-    return response.status(413).json({ error: 'Game settings must be 4 KB or smaller.' });
+    return response.status(413).json({ error: 'The JSON body must be 4 KB or smaller.' });
   }
   if (error.status === 415) {
     return response.status(415).json({ error: 'Send uncompressed JSON with a supported charset.' });
   }
   if (error.status === 400) {
-    return response.status(400).json({ error: 'Invalid JSON body. Send a JSON object with game settings.' });
+    return response.status(400).json({ error: 'Invalid JSON body. Send a JSON object.' });
   }
   console.error(error);
-  response.status(500).json({ error: 'The server could not generate a preview.' });
+  response.status(500).json({ error: 'The server could not complete the request. Try again.' });
 });
 
 app.get('/', (_request, response) => {

@@ -21,10 +21,12 @@ Import the GitHub repository into a Vercel **Hobby** project. Use the repository
 
 | Route | Input | Success response |
 | --- | --- | --- |
-| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, and `discographyArtists`. |
+| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, and `challengeCategories`. |
 | `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
+| `GET /api/songs?q=...` | Song title or artist search, up to 100 characters | Up to 12 matching catalog songs in `songs`. |
+| `POST /api/results` | JSON Aux Battle submissions and votes, up to 4 KB | Grouped songs, their vote counts, and round points by player. |
 
-The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns a preview. Blind Rankings reveals selections one at a time. Head-to-Head and Album Rankings use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
+The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns a preview. Blind Rankings reveals selections one at a time. Head-to-Head, Album Rankings, and Aux Battle use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
 
 ```sh
 curl -sS http://localhost:3000/api/generate \
@@ -36,7 +38,7 @@ The eight fields in the example are required. Optional fields are `subgenre`, `m
 
 Genre, subgenre, era, mood, situation, and popularity narrow the draw together. The ranking criterion tells players how to judge the selections. Hip-Hop includes vocal and instrumental entries, while Rap selects vocal Rap entries within Hip-Hop. Choose All Time, 80s & 90s (1980–1999), 2000s (2000–2009), or 2010s & 2020s (2010–2029). Older era values remain supported by the API.
 
-Balanced mix alternates between headliners and a rotation of established, regional, emerging, and underrated artists while both pools have matches. Draws favor fresh selections over IDs from the previous game with the same content type. Exact picks are unique within each game. Head-to-Head can draw one more selection than its matchup count. Album Rankings draws at most one release per artist in the mixed pool and accepts an explicit `artist` from `discographyArtists` for single-artist play. Aux Battle requires Songs and Album Rankings requires Albums.
+Balanced mix alternates between headliners and a rotation of established, regional, emerging, and underrated artists while both pools have matches. Draws favor fresh selections over IDs from the previous game with the same content type. Exact picks are unique within each game. Head-to-Head can draw one more selection than its matchup count. Album Rankings draws at most one release per artist in the mixed pool and accepts an explicit `artist` from `discographyArtists` for single-artist play. Playable Aux Battle requests use Songs, a `challengeCategory`, and 2–6 players. Genre, subgenre, and era frame the challenge. Album Rankings requires Albums.
 
 Errors use the shape `{"error":"message"}`. The API returns `400` for invalid input, `413` for an oversized JSON body, `415` for unsupported content types or encodings, and `422` when valid filters produce no matches.
 
@@ -70,6 +72,14 @@ In **Album Rankings**, choose a pool of different artists or one artist's discog
 
 Open **Player nicknames** in setup to name each player in any playable mode. All turns share the same draw, and each player gets their own placements or matchup history. Nicknames and results are held for the current session.
 
+## Play Aux Battle
+
+Choose a genre, era, challenge category, and round count. Add nicknames for 2–6 players and pass the device at each prompt. Each player submits a song with its artist through catalog search or manual entry. Search covers the full catalog so players can find their picks. The challenge shows any selected genre and era to guide everyone’s choice.
+
+Once everyone has submitted, vote on a shuffled ballot that hides who picked each song. Matching title and artist submissions share a ballot option after normalizing case, accents, and punctuation. Players cannot vote for an option they submitted. Every player whose song has the highest positive vote count earns one point. When everyone submits the same song, the round skips voting and awards no points. With two players and different songs, voting produces a tie because each player has one eligible choice. The final leaderboard names joint champions if the highest score is tied.
+
+`POST /api/results` accepts `submissions`, a player-ordered array of `{ "title": "...", "artist": "..." }`, and `votes`, one entry per player in the same order. Each vote references the zero-based index of the first submission for the selected song. Use `null` only when there is a single shared song and voting is skipped. The shared device keeps all game state in memory.
+
 ## Pending features
 
-Gameplay for Aux Battle, Music Tournament, and Guess the Listener, saved rankings and history, and calculated listener profiles and compatibility statistics are planned for later stages. History and profile panels still show labeled examples. Artist drafting and playable tournaments are optional.
+Gameplay for Music Tournament and Guess the Listener, saved rankings and history, and calculated listener profiles and compatibility statistics are planned for later stages. History and profile panels still show labeled examples. Artist drafting and playable tournaments are optional.
