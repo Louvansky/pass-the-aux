@@ -17,7 +17,7 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T06 | 1 | Select Head-to-Head and preview the default setup. | The setup panel displays sample selections from the server. | | | Pending |
 | T07 | 1 | Change a field after previewing. | The previous preview clears. | | | Pending |
 | T08 | 1 | Use Tab, arrow keys, and Enter to preview a setup. | Focus is visible and keyboard access works. | | | Pending |
-| T09 | 1 | Inspect the history, profile, and gallery panels. | Examples are labeled and gallery copy explains future saved results. | | | Pending |
+| T09 | 1 | Inspect the history, profile, and gallery panels before playing. | Recent Games examples are labeled, the profile invites the player to rank, and gallery copy explains future saved results. | | | Pending |
 | T10 | 2 | POST an empty body and malformed JSON to /api/generate. | Both return 400 with a JSON error message. | | | Pending |
 | T11 | 3 | Complete a blind ranking with valid settings. | The app displays the calculated ranking. | | | Pending |
 | T12 | 4 | Complete a ranking and reload on the same device. | The ranking persists and listener statistics reflect completed selections. | | | Pending |
@@ -109,3 +109,19 @@ Chrome checks passed at 1440, 390, and 320 pixels for genre and subgenre selecti
 Local API checks passed for all 11 challenge categories, 10-round draws, catalog search, six-player scoring, ties, duplicate groups, self-vote rejection, malformed JSON, empty requests, and the 4 KB limit.
 
 Local Chrome checks at 1440, 390, and 320 pixels completed a three-player game with private submissions, anonymous voting, a results retry, a duplicate-only round, the final champion, and both end actions. Blind Rankings, Head-to-Head, and Album Rankings regressions also passed at these widths with the YouTube embed network requests stubbed. Deployed manual checks remain pending.
+
+## Stage 7 manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T52 | Open Profile before completing a ranking, then finish one Blind Rankings game. | The empty state invites gameplay. The first result shows favorites and supported scores, with listener types pending. | Pending |
+| T53 | Finish multiple rankings with comparable song, artist, or album picks and open Profile. | Details show actual favorites, purple bars and evidence counts. Unavailable traits have no percentage. Listener types appear when the evidence threshold is met. | Pending |
+| T54 | Finish a shared ranking challenge with identical orders. | Comparison shows 100%, shared favorites, no major disagreements, and both lists. | Pending |
+| T55 | Finish a second challenge with reverse orders, then use the challenge selector to reopen the first. | The reversed orders show 0% and major disagreements. The first challenge retains its own results. | Pending |
+| T56 | Block the profile request during results, restore the connection, and select Retry Profile. | Profile shows a helpful error and retry displays the rankings analysis. | Pending |
+| T57 | Send duplicated IDs, an unknown ID, a mismatched content type, malformed JSON, and an oversized request to `POST /api/profile`. | Each request is rejected with a JSON error and the appropriate status. | Pending |
+| T58 | View profile and comparison at phone and laptop widths, then reload. | Sections remain readable and the fresh page shows the empty state. | Pending |
+
+## Stage 7 local verification
+
+Local API and Chrome checks passed for deterministic scoring, unavailable traits, artist and album metadata, malformed and oversized requests, retry feedback, player switching, identical and reversed orders, previous shared challenges, and reset on reload. Browser checks passed at 1440, 390, and 320 pixels. Blind Rankings, Head-to-Head, Album Rankings, and Aux Battle regression checks also passed at those widths. Deployed manual checks remain pending.

@@ -25,6 +25,7 @@ Import the GitHub repository into a Vercel **Hobby** project. Use the repository
 | `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
 | `GET /api/songs?q=...` | Song title or artist search, up to 100 characters | Up to 12 matching catalog songs in `songs`. |
 | `POST /api/results` | JSON Aux Battle submissions and votes, up to 4 KB | Grouped songs, their vote counts, and round points by player. |
+| `POST /api/profile` | JSON with 1–10 completed rankings, up to 20 KB | Characteristic scores and evidence counts, listener types when supported, a description, and favorites. |
 
 The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns a preview. Blind Rankings reveals selections one at a time. Head-to-Head, Album Rankings, and Aux Battle use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
 
@@ -80,6 +81,22 @@ Once everyone has submitted, vote on a shuffled ballot that hides who picked eac
 
 `POST /api/results` accepts `submissions`, a player-ordered array of `{ "title": "...", "artist": "..." }`, and `votes`, one entry per player in the same order. Each vote references the zero-based index of the first submission for the selected song. Use `null` only when there is a single shared song and voting is skipped. The shared device keeps all game state in memory.
 
+## Listener profiles and compatibility
+
+Complete Blind Rankings or Album Rankings, then open **Profile**. The app uses each player's latest 10 completed rankings in this browser tab. Pick a player to switch profiles. Under **Music Taste Compatibility**, choose a shared challenge and two players who completed that draw. The session data clears when the page reloads.
+
+For each completed ranking, `POST /api/profile` expects `content` with the value `Artists`, `Songs`, or `Albums`, `presented` with the 2–10 catalog IDs offered in the game, and `ranking` with the same IDs in ranked order. Put these records in a `rankings` array. The server looks up traits in the catalog. Player nicknames stay in the browser.
+
+### Scoring for the final report
+
+1. For each characteristic, compare every tagged pick with every comparable pick without that tag **within the same draw**. The tagged pick earns a win when it ranks higher. A first-place tagged pick beats every comparable pick below it. The score is 100 × wins ÷ eligible pairs across games, rounded to a whole number. For example, if one storytelling song ranks first above three comparable songs, its contribution is 3 wins out of 3 pairs. The same song in third earns 1 of 3.
+2. A draw contributes no evidence for a trait when it offers no comparable pair. Unclassified metadata is excluded where relevant. Storytelling, lyrics, melody, and production use editorial characteristic tags. Emotional depth uses heartbreak and romantic tags, while energy uses turn-up, gym, and party tags. Nostalgia uses the nostalgia tag or a release year before 2000. Mainstream and underrated preferences use the catalog's popularity tiers.
+3. Diversity measures the representation of distinct genres in the top half, relative to the maximum possible with the genres offered. For example, two distinct genres in three top positions where three genres were possible gives (2 − 1) ÷ (3 − 1), or 50%. Single-genre draws provide no diversity evidence.
+4. Listener types require at least two completed rankings and six placements in total. A type can qualify when its score is at least 60% and it had comparable evidence in at least two rankings. Qualifying types are ordered by score, then evidence count. A secondary type is shown only when a second trait qualifies. Favorites come from the upper half of completed rankings and receive more weight the closer they are to first.
+5. Compatibility uses the sum of the absolute differences between the players' positions for each item. For a list of length `n`, the maximum distance is `floor(n² / 2)`. Compatibility is 100 × (1 − distance ÷ maximum), rounded. Identical orders score 100%. For four picks, swapping two adjacent picks produces a distance of 2 out of 8 and a score of 75%. Shared favorites are in both players' top half, capped at three positions. Major disagreements move by at least half the list, rounded up.
+
+These scores describe choices made in the game and reflect the catalog's editorial tags. Listener types are entertainment-based interpretations of music preferences.
+
 ## Pending features
 
-Gameplay for Music Tournament and Guess the Listener, saved rankings and history, and calculated listener profiles and compatibility statistics are planned for later stages. History and profile panels still show labeled examples. Artist drafting and playable tournaments are optional.
+Gameplay for Music Tournament and Guess the Listener, persistent rankings and game history are planned for later stages. The Recent Games panel still shows labeled examples. Artist drafting and playable tournaments are optional.

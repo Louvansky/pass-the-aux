@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('node:path');
 const { categories, validateSettings, generate, searchSongs } = require('./music');
 const { scoreAuxRound } = require('./aux-battle');
+const { analyzeListener } = require('./listener-profile');
 const { normalizeSongText } = require('./public/aux-ballot');
 
 const app = express();
@@ -58,6 +59,12 @@ app.post('/api/results', requireJson, parseJson, (request, response) => {
   response.json(result);
 });
 
+app.post('/api/profile', requireJson, express.json({ limit: '20kb', inflate: false }), (request, response) => {
+  const profile = analyzeListener(request.body);
+  if (profile.error) return response.status(400).json(profile);
+  response.json(profile);
+});
+
 app.use('/api', (_request, response) => {
   response.status(404).json({ error: 'API route not found.' });
 });
@@ -65,7 +72,8 @@ app.use('/api', (_request, response) => {
 app.use('/api', (error, _request, response, next) => {
   if (response.headersSent) return next(error);
   if (error.type === 'entity.too.large') {
-    return response.status(413).json({ error: 'The JSON body must be 4 KB or smaller.' });
+    const limit = error.limit / 1024;
+    return response.status(413).json({ error: `The JSON body must be ${limit} KB or smaller.` });
   }
   if (error.status === 415) {
     return response.status(415).json({ error: 'Send uncompressed JSON with a supported charset.' });

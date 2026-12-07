@@ -485,5 +485,12 @@ function renderResults() {
   });
   const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
     game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
-  showGameContent(title, results, gameEndActions());
+  const actions = gameEndActions();
+  if (game.mode !== headToHeadMode) {
+    recordCompletedRankings(game);
+    const profileLink = textElement('a', 'View Listener Profiles');
+    profileLink.href = '#profile';
+    actions.append(profileLink);
+  }
+  showGameContent(title, results, actions);
 }

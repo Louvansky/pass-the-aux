@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/aux-ballot.js" defer></script>
   <script src="/aux-game.js" defer></script>
+  <script src="/profile.js" defer></script>
   <script src="/script.js" defer></script>
 </head>
 <body>
@@ -118,25 +119,32 @@
         </ul>
       </section>
 
-      <section class="panel" id="profile" aria-labelledby="profile-title">
-        <h2 id="profile-title">Your Listener Profile <small>Example</small></h2>
+      <section class="panel" aria-labelledby="profile-summary-title">
+        <h2 id="profile-summary-title">Your Listener Profile</h2>
         <div class="profile-card">
           <span class="cover cover-violet" aria-hidden="true">♫</span>
-          <div><strong>The Storyteller</strong><p>You gravitate toward emotional music, strong lyrics, and real-life experiences.</p></div>
+          <div id="profile-summary"><p>Complete a ranking to start building your listener profile.</p></div>
         </div>
-        <div class="stats">
-          <label>Storytelling <meter min="0" max="100" value="92">92%</meter><span>92%</span></label>
-          <label>Emotional <meter min="0" max="100" value="86">86%</meter><span>86%</span></label>
-          <label>Melodic <meter min="0" max="100" value="78">78%</meter><span>78%</span></label>
-        </div>
+        <a class="profile-link" href="#profile">View listener profiles</a>
       </section>
 
       <section class="panel" id="rankings" aria-labelledby="rankings-title">
         <h2 id="rankings-title">Compare &amp; Explore</h2>
-        <div class="gallery-row"><span aria-hidden="true">♧</span><div><strong>View Other Rankings</strong><p>Compare rankings saved by friends on this device.</p></div></div>
+        <div class="gallery-row"><span aria-hidden="true">♧</span><div><strong><a href="#compatibility">Compare this session’s rankings</a></strong><p>See how players ranked the same challenge.</p></div></div>
         <div class="gallery-row"><span aria-hidden="true">◇</span><div><strong>Ranking Gallery</strong><p>Saved rankings and results will appear here.</p></div></div>
       </section>
     </div>
+
+    <section class="panel rules profile-panel" id="profile" aria-labelledby="profile-title">
+      <h2 id="profile-title">Listener Profiles</h2>
+      <p>Music preferences from this session, for entertainment.</p>
+      <div id="profile-content" aria-live="polite"><p>Finish Blind Rankings or Album Rankings to see your results here.</p></div>
+    </section>
+
+    <section class="panel rules profile-panel" id="compatibility" aria-labelledby="compatibility-title">
+      <h2 id="compatibility-title">Music Taste Compatibility</h2>
+      <div id="compatibility-content"><p>Complete a shared ranking challenge to compare two players.</p></div>
+    </section>
 
     <section class="panel rules" id="rules">
       <h2>Rules</h2>
