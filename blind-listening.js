@@ -66,7 +66,8 @@ function listeningContextScore(track, settings, challenge, matchesEra) {
   const trait = criterionTraits[settings.category];
   const challengeTrait = criterionTraits[challenge?.criterion];
   return Number(moods.includes(settings.mood)) * 4 +
-    Number(moods.includes(challenge?.mood)) * 3 +
+    Number(moods.includes(challenge?.mood)) * 5 +
+    Number(challenge?.mood === 'Turn-up' && situations.includes('Party')) * 2 +
     Number(situations.includes(settings.situation)) * 2 +
     Number(trait && traits.includes(trait) || false) * 4 +
     Number(challengeTrait && traits.includes(challengeTrait) || false) * 3 +

@@ -43,7 +43,7 @@ function chooseBlindChallenge(settings, shuffle) {
   return shuffle([...options]).sort((a, b) => preference(b) - preference(a))[0];
 }
 
-function competitiveSelections(entries, limit, balance) {
+function competitiveSelections(entries, limit, balance, score = () => 0) {
   if (!entries.length) return entries;
   const anchor = entries[0];
   const similarity = item =>
@@ -52,7 +52,7 @@ function competitiveSelections(entries, limit, balance) {
     Number(item.era === anchor.era) +
     Number(item.characteristics.some(trait => anchor.characteristics.includes(trait)));
   // Search a bounded window of the already balanced, freshness-ordered draw.
-  const similar = entries.slice(0, limit * 3).sort((a, b) => similarity(b) - similarity(a));
+  const similar = entries.slice(0, limit * 3).sort((a, b) => score(b) - score(a) || similarity(b) - similarity(a));
   if (!balance) return similar;
   const headliners = similar.filter(item => item.popularity === 'Very mainstream');
   const other = similar.filter(item => item.popularity !== 'Very mainstream');
@@ -60,4 +60,23 @@ function competitiveSelections(entries, limit, balance) {
     [other[index], headliners[index]]).flat().filter(Boolean);
 }
 
-module.exports = { variants, challenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections };
+function challengeRelevance(item, challenge, related = []) {
+  const criterion = challenge?.criterion;
+  const trait = criterion === 'Lyrical content' ? 'Lyrical ability' : criterion;
+  const evidence = [item, ...related];
+  const mood = challenge?.mood;
+  return Number(Boolean(mood) && item.moods.includes(mood)) * 4 +
+    Number(Boolean(mood) && evidence.some(entry => entry.moods?.includes(mood))) * 3 +
+    Number(mood === 'Turn-up' && evidence.some(entry => entry.situations?.includes('Party'))) * 2 +
+    Number(Boolean(trait) && evidence.some(entry => entry.characteristics?.includes(trait))) * 6 +
+    Number(criterion === 'Features' && evidence.some(entry => /\b(?:feat|ft)\b/i.test(entry.title))) * 5 +
+    Number(challenge?.popularity === item.popularity) * 6;
+}
+
+function contextualOrder(entries, score) {
+  // Jitter lets similarly qualified entries trade places across games.
+  return entries.map(item => ({ item, priority: score(item) + Math.random() * 4 }))
+    .sort((a, b) => b.priority - a.priority).map(({ item }) => item);
+}
+
+module.exports = { variants, challenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder };

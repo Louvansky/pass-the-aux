@@ -14,6 +14,39 @@ const blindAwards = {
   'The Music Snob': 'Two of your first three picks were tagged Production, with other musical characteristics available.',
 };
 
+const awardQuips = [
+  'You were listening before everybody else.', 'The charts never lied to you.',
+  'They don’t make music like they used to.', 'Your loyalty needs to be studied.',
+  'Your aux privileges are under review.', 'Your playlist needs a long talk.',
+  'Nobody’s taking the aux from you.', 'Nobody saw that coming.',
+  'You stand on business.', 'The mix had to be just right.',
+];
+
+function trackBlindAwards(players) {
+  const key = `${blindStorageKey}.awards`;
+  let ledger = {};
+  try {
+    ledger = JSON.parse(localStorage.getItem(key) ?? '{}') ?? {};
+    if (typeof ledger !== 'object' || Array.isArray(ledger)) ledger = {};
+  } catch { /* Start fresh if storage is unavailable. */ }
+  const awardKey = name => JSON.stringify(name.trim().toLowerCase());
+  const historical = new Map();
+  for (const player of readBlindRankings().flatMap(entry => entry.players)) {
+    const nickname = awardKey(player.name);
+    if (!historical.has(nickname)) historical.set(nickname, new Set());
+    for (const award of player.awards) historical.get(nickname).add(award);
+  }
+  for (const player of players) {
+    const nickname = awardKey(player.name);
+    const known = Array.isArray(ledger[nickname]) ? ledger[nickname] : [...(historical.get(nickname) ?? [])];
+    player.newAwards = player.awards.filter(award => !known.includes(award));
+    ledger[nickname] = [...new Set([...known, ...player.awards])];
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify(ledger));
+  } catch { /* The current results still show earned awards. */ }
+}
+
 function earnedBlindAwards(ranking, turn, variant) {
   const top = ranking.slice(0, 3);
   const hasTwo = predicate => top.filter(predicate).length >= 2;
@@ -26,12 +59,12 @@ function earnedBlindAwards(ranking, turn, variant) {
     ranking.length >= 3 && ranking[0].artistId === ranking[1].artistId &&
       ranking.some(item => item.artistId !== ranking[0].artistId),
     variant === 'Against the Clock' && turn.autoPlaced >= Math.ceil(ranking.length / 2),
-    hasTwo(item => item.moods.includes('Heartbreak')) && ranking.some(item => item.moods.some(mood => mood !== 'Heartbreak')),
+    hasTwo(item => item.moods.includes('Heartbreak')) && ranking.some(item => !item.moods.includes('Heartbreak')),
     variant === 'Against the Clock' && ranking.length >= 5 && !turn.autoPlaced,
     turn.powers.length === 3,
     variant === 'Discography Mode',
     hasTwo(item => item.characteristics.includes('Production')) &&
-      ranking.some(item => item.characteristics.some(trait => trait !== 'Production')),
+      ranking.some(item => !item.characteristics.includes('Production')),
   ];
   return Object.keys(blindAwards).filter((_, index) => results[index]);
 }
@@ -77,7 +110,10 @@ function showSavedBlindRankings() {
 function saveBlindRanking(summary) {
   try {
     const saved = readBlindRankings();
-    localStorage.setItem(blindStorageKey, JSON.stringify([summary, ...saved].slice(0, 30)));
+    const existing = saved.findIndex(entry => entry.id === summary.id);
+    if (existing < 0) saved.unshift(summary);
+    else saved[existing] = summary;
+    localStorage.setItem(blindStorageKey, JSON.stringify(saved.slice(0, 30)));
     showSavedBlindRankings();
     return true;
   } catch {
@@ -154,7 +190,7 @@ function blindShareButtons(challenge, players, status) {
   return actions;
 }
 
-function finalizeBlindResults(game, actions) {
+function finalizeBlindResults(game, actions, selectedPlayer = 0) {
   const heading = textElement('h3', game.challenge);
   heading.className = 'blind-question result-challenge';
   const players = game.names.map((name, index) => {
@@ -174,30 +210,48 @@ function finalizeBlindResults(game, actions) {
     return { index, name, powers, awards, regret, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
   });
 
+  if (!game.awardUnlocks) {
+    trackBlindAwards(players);
+    game.awardUnlocks = players.map(player => player.newAwards);
+  }
+  players.forEach(player => { player.newAwards = game.awardUnlocks[player.index]; });
   const shareable = players.map(({ index, ...player }) => ({ ...player, ranking: player.ranking.map(item => item.label) }));
   const saved = saveBlindRanking({
-    variant: game.variant, challenge: game.challenge, players: shareable,
+    id: game.resultId, variant: game.variant, challenge: game.challenge, players: shareable,
   });
   const status = textElement('p', saved ? 'Saved on this device.' : 'This browser could not save the ranking.');
   status.setAttribute('role', 'status');
 
   const presentation = document.createElement('div');
-  let viewed = 0;
+  let viewed = selectedPlayer;
   presentBlindResults(presentation, players[viewed], game);
   const content = [heading];
   if (players.length > 1) {
     content.push(profileSelect('Player results', players.map(player => [String(player.index), player.name]),
-      '0', index => {
+      String(viewed), index => {
         viewed = Number(index);
         presentBlindResults(presentation, players[viewed], game);
+        if (share.open) updateSharePreview();
+        else imagePanel.replaceChildren();
       }));
   }
   content.push(presentation);
 
   const share = document.createElement('details');
   share.className = 'result-share-menu';
-  const download = gameButton('Download Results Image', () => downloadBlindResults(game.challenge, shareable[viewed], status));
-  share.append(textElement('summary', 'Share My Ranking'), download, blindShareButtons(game.challenge, shareable, status));
+  share.append(textElement('summary', 'Share My Ranking'));
+  const imagePanel = document.createElement('div');
+  share.addEventListener('toggle', () => {
+    if (share.open && !imagePanel.hasChildNodes()) updateSharePreview();
+  });
+  function updateSharePreview() {
+    imagePanel.replaceChildren(blindImagePreview(game, shareable[viewed], viewed, status));
+  }
+  share.append(imagePanel, blindShareButtons(game.challenge, shareable, status));
+  content.push(gameButton('Revisit Ranking Regret', () => {
+    const index = viewed;
+    editRankingRegret(index, game.rankings[index], () => renderResults(index));
+  }));
   const returnButton = actions.children[1];
   actions.insertBefore(gameButton('New Challenge', () => {
     returnHome();

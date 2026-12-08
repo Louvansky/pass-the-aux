@@ -1,4 +1,4 @@
-const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections } = require('./blind-ranking');
+const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
 const artists = require('./data/artists.json');
 const songs = require('./data/songs.json');
 const albums = require('./data/albums.json');
@@ -183,16 +183,17 @@ function hasArtistPreview(entry) {
   return artistsWithVideos.has(entry.artistId);
 }
 
-function orderPicks(entries, balanced, featurePreviews = false) {
-  let random = shuffle(entries);
-  if (featurePreviews) {
+function orderPicks(entries, balanced, featurePreviews = false, score) {
+  let random = score ? contextualOrder(entries, score) : shuffle(entries);
+  if (featurePreviews && !score) {
     random = interleave([random.filter(hasArtistPreview), random.filter(entry => !hasArtistPreview(entry))]);
   }
   if (!balanced) return spreadArtists(random);
   const groups = new Map(tiers.map(tier => [tier, []]));
   for (const entry of random) groups.get(entry.popularity).push(entry);
   const others = interleave(shuffle(tiers.slice(1)).map(tier => spreadArtists(groups.get(tier))));
-  return interleave(shuffle([spreadArtists(groups.get(mainTier)), others]));
+  const challengers = score ? spreadArtists(contextualOrder(others, score)) : others;
+  return interleave(shuffle([spreadArtists(groups.get(mainTier)), challengers]));
 }
 
 function spreadArtists(entries) {
@@ -245,14 +246,20 @@ function generate(settings) {
   const fresh = uniqueEntries(matches.filter(entry => !recent.has(entry.id)));
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
   const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
-  let freshDraw = orderPicks(fresh, balanced, artistRound);
-  let repeatDraw = orderPicks(repeats, balanced, artistRound);
-  if (settings.blindVariant === 'Controversial Rankings') {
-    freshDraw = competitiveSelections(freshDraw, limit, balanced);
-    repeatDraw = competitiveSelections(repeatDraw, limit, balanced);
-  }
   const blind = settings.mode === 'Blind Rankings';
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
+  const hasContext = blindChallenge && (blindChallenge.mood || blindChallenge.criterion || blindChallenge.popularity);
+  const relevance = hasContext ? new Map(matches.map(entry => [entry.id,
+    challengeRelevance(entry, blindChallenge, artistRound ? listening.artistTracks(entry.artistId) :
+      settings.content === 'Albums' ? listening.albumTracks(entry.id) : []),
+  ])) : null;
+  const score = relevance ? entry => relevance.get(entry.id) : undefined;
+  let freshDraw = orderPicks(fresh, balanced, artistRound, score);
+  let repeatDraw = orderPicks(repeats, balanced, artistRound, score);
+  if (settings.blindVariant === 'Controversial Rankings') {
+    freshDraw = competitiveSelections(freshDraw, limit, balanced, score);
+    repeatDraw = competitiveSelections(repeatDraw, limit, balanced, score);
+  }
   const draw = [...freshDraw, ...repeatDraw].slice(0, limit).map(entry => {
     if (!blind) return entry;
     if (settings.content === 'Songs') {

@@ -201,12 +201,9 @@
   .result-cinematic .result-hero-copy h3 { animation: results-arrive .35s .72s ease-out both; }
   .result-cinematic .result-hero-copy > p:nth-child(n+3) { animation: results-arrive .3s .93s ease-out both; }
   .result-cinematic .result-reveal { animation: results-arrive .33s 1.12s ease-out both; }
-  .result-cinematic .result-comparison { animation-delay: 1.27s; }
+  .result-cinematic .result-comparison { animation-delay: .62s; }
   .result-cinematic .result-achievement { animation-delay: calc(1.4s + var(--achievement-delay)); }
   .result-cinematic[data-theme="crimson"] .result-gauge > div { animation: regret-wobble .28s .82s ease-out both; }
-  .result-cinematic .result-order-columns.has-ideal section:nth-child(2) li {
-    animation: ideal-slide .28s 1.35s ease-out both;
-  }
   @keyframes results-arrive {
     from { opacity: 0; transform: translateY(12px) scale(.98); }
     to { opacity: 1; transform: translateY(0) scale(1); }
@@ -406,3 +403,36 @@
     100% { transform: scale(1); }
   }
 }
+
+.result-achievement .result-trophy {
+  background: linear-gradient(145deg, hsl(var(--trophy-hue) 85% 84%), hsl(var(--trophy-hue) 62% 45%));
+  box-shadow: 0 7px 22px hsl(var(--trophy-hue) 80% 60% / .25);
+}
+.result-achievement details summary { cursor: pointer; }
+.blind-stage .blind-pick:has(.result-artwork) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(.65rem, 2vw, 1.2rem);
+}
+.blind-stage .blind-pick .result-artwork { width: clamp(64px, 13vw, 130px); grid-row: 1 / span 2; }
+.blind-game .primary:active:not(:disabled) { scale: .98; }
+.result-share-preview { display: grid; gap: .65rem; justify-items: start; }
+.result-share-preview canvas { display: block; width: min(100%, 18rem); height: auto; border-radius: .8rem; }
+.result-share-preview select { min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .result-cinematic .result-order li {
+    animation: results-arrive .23s calc(.77s + var(--row-delay)) both;
+  }
+  .result-cinematic .result-order-columns.has-ideal section:nth-child(2) li {
+    animation-name: ideal-slide;
+  }
+  .result-cinematic .result-hero-copy > .result-reaction {
+    animation-delay: 2.24s;
+  }
+  .result-cinematic .result-achievement.result-reveal {
+    animation-delay: calc(1.6s + var(--achievement-delay));
+  }
+}
+.blind-round-controls .primary[aria-pressed="true"] { border-color: #d2a0ff; color: #f3d7ff; }
+#setup button[aria-busy="true"] { opacity: .72; cursor: progress; }

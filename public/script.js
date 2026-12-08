@@ -201,6 +201,7 @@ document.addEventListener('change', (event) => {
   loadCatalogOptions();
 
   pendingPreview?.abort();
+  setupAction.parentElement.removeAttribute('aria-busy');
   preview.textContent = '';
 });
 
@@ -235,6 +236,7 @@ setup.addEventListener('submit', async (event) => {
   }
   const names = Array.from(nicknameFields.querySelectorAll('input'))
     .slice(0, settings.players).map((input, index) => input.value.trim() || `Player ${index + 1}`);
+  if (settings.mode === blindMode) setupAction.parentElement.setAttribute('aria-busy', 'true');
   preview.textContent = 'Loading catalog selections…';
 
   try {
@@ -285,7 +287,10 @@ setup.addEventListener('submit', async (event) => {
       preview.textContent = 'Could not load the preview. Check your connection and try again.';
     }
   } finally {
-    if (pendingPreview === controller) pendingPreview = undefined;
+    if (pendingPreview === controller) {
+      pendingPreview = undefined;
+      setupAction.parentElement.removeAttribute('aria-busy');
+    }
   }
 });
 
@@ -469,13 +474,8 @@ function renderTurn(focusListening = false) {
       textElement('h3', game.content === 'Artists' ? 'Who’s next?' : 'What’s next?'), reveal);
     current.append(textElement('small', 'Reveal to see your pick and its listening options.'));
   }
-  if (turn.revealed && /^https:\/\/cdn-images\.dzcdn\.net\/images\/(artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/.test(item.artwork ?? '')) {
-    const image = document.createElement('img');
-    image.className = 'blind-artwork';
-    image.src = item.artwork;
-    image.alt = '';
-    image.addEventListener('error', () => image.remove(), { once: true });
-    current.prepend(image);
+  if (turn.revealed) {
+    current.prepend(rankingArtwork(item));
   }
   const stage = document.createElement('div');
   stage.className = 'blind-stage';
@@ -510,7 +510,9 @@ function renderTurn(focusListening = false) {
       metadata.setAttribute('aria-live', 'polite');
       metadata.append(textElement('h4', track.title), textElement('p', track.artist));
       soundtrack.append(metadata);
-      if (!preview) soundtrack.append(textElement('p', 'Open this track on YouTube to listen.'));
+      soundtrack.append(textElement('small', preview
+        ? 'If the preview stays paused, tap play or open it on YouTube.'
+        : 'An in-game preview isn’t available for this track. Find it on YouTube.'));
       controls.append(listeningLink(track));
 
       if (tracks.length > 1) {
@@ -583,8 +585,18 @@ function renderTurn(focusListening = false) {
   clock.className = 'blind-clock';
   clock.setAttribute('role', 'timer');
   clock.hidden = !turn.deadline;
+  const soundSetting = document.querySelector('#blind-sound');
+  const sound = gameButton('Sound effects', () => {
+    soundSetting.checked = !soundSetting.checked;
+    sound.setAttribute('aria-pressed', String(soundSetting.checked));
+    if (soundSetting.checked) playBlindTone('reveal');
+  });
+  sound.setAttribute('aria-pressed', String(soundSetting.checked));
+  const controls = document.createElement('div');
+  controls.className = 'blind-actions blind-round-controls';
+  controls.append(sound, gameButton('Return Home', returnHome));
   showGameContent(`${game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock,
-    layout, ...powers, gameButton('Return Home', returnHome));
+    layout, ...powers, controls);
   if (focusListening) gameContent.querySelector('.blind-another-song')?.focus({ preventScroll: true });
   if (turn.deadline) {
     const tick = () => {
@@ -797,7 +809,7 @@ function gameEndActions(challenge, replayLabel = 'Play Again') {
   return actions;
 }
 
-function renderResults() {
+function renderResults(selectedPlayer = 0) {
   if (game.mode === blindMode) {
     document.body.classList.add('blind-results-mode');
     playBlindTone('finish');
@@ -806,8 +818,11 @@ function renderResults() {
     profileLink.href = '#profile';
     profileLink.addEventListener('click', returnHome);
     actions.append(profileLink);
-    recordCompletedRankings(game);
-    showGameContent('Blind Rankings Results', ...finalizeBlindResults(game, actions), actions);
+    if (!game.resultId) {
+      game.resultId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+      recordCompletedRankings(game);
+    }
+    showGameContent('Blind Rankings Results', ...finalizeBlindResults(game, actions, selectedPlayer), actions);
     return;
   }
   const results = document.createElement('div');

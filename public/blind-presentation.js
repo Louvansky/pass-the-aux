@@ -36,9 +36,8 @@ function rankingArtwork(item) {
   const artwork = document.createElement('span');
   artwork.className = 'result-artwork';
   artwork.setAttribute('aria-hidden', 'true');
-  const source = item.resultArtwork ?? item.artwork ?? '';
-  const deezer = /^https:\/\/cdn-images\.dzcdn\.net\/images\/(?:artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/;
-  if (deezer.test(source)) {
+  const source = rankingArtworkSource(item);
+  if (source) {
     const image = document.createElement('img');
     image.src = source;
     image.alt = '';
@@ -47,6 +46,12 @@ function rankingArtwork(item) {
     artwork.append(image);
   }
   return artwork;
+}
+
+function rankingArtworkSource(item) {
+  const source = item.resultArtwork ?? item.artwork ?? '';
+  const deezer = /^https:\/\/cdn-images\.dzcdn\.net\/images\/(?:artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/;
+  return deezer.test(source) ? source : '';
 }
 
 function resultHeadliner(item, labels, movement) {
@@ -66,14 +71,40 @@ function resultHeadliner(item, labels, movement) {
   return poster;
 }
 
-function originalResultHeadline(variant, turn) {
-  switch (variant) {
+const challengeTitles = {
+  birthday: 'Your Birthday Headliner', party: 'Your Official Aux Captain',
+  story: 'The Master Storyteller', hard: 'Your Emotional Support Artist',
+  breakup: 'Your Breakup Anthem', feature: 'Your Feature MVP',
+  drive: 'Your Midnight Soundtrack', 'road-trip': 'Your Road Trip Soundtrack',
+  'no-skips': 'Your No-Skip Champion', festival: 'Your Festival Headliner',
+  production: 'Your Production Champion', credit: 'Your Hidden Gem',
+  recognition: 'Your Hidden Gem', 'never-skip': 'Your Unskippable Track',
+};
+
+function originalResultHeadline(game, turn) {
+  if (challengeTitles[game.challengeId]) return challengeTitles[game.challengeId];
+  switch (game.variant) {
     case 'Chaos Mode': return turn.powers.length ? 'Chaos Survived' : 'Cool Under Chaos';
     case 'Against the Clock': return turn.autoPlaced ? 'The Clock Had Its Say' : 'Beat the Buzzer';
     case 'Controversial Rankings': return 'The Verdict Is In';
     case 'Hidden Gems': return 'Hidden Gems Take the Stage';
     case 'Discography Mode': return 'Discography Decided';
-    default: return 'Your #1 Takes the Aux';
+    default: return game.content === 'Albums' ? 'Your No-Skip Champion' : 'Your #1 Takes the Aux';
+  }
+}
+
+function rankingReaction(game, ranking) {
+  const [winner, runnerUp] = ranking.map(itemLabel);
+  switch (game.challengeId) {
+    case 'birthday': return `${winner} gets the birthday mic. ${runnerUp} can open the show.`;
+    case 'party': return `${winner} gets the aux. ${runnerUp} is on deck.`;
+    case 'story': return `${winner} gets the last word. ${runnerUp} came closest to taking the mic.`;
+    case 'feature': return `Send ${winner} the open verse. You put ${runnerUp} next in line.`;
+    case 'hard':
+    case 'breakup': return `${winner} gets the first play when it hits. ${runnerUp} is queued up next.`;
+    case 'drive':
+    case 'road-trip': return `${winner} pulls out of the driveway first. ${runnerUp} takes the next stretch.`;
+    default: return `${winner} took your top spot. Even ${runnerUp} had to settle for #2.`;
   }
 }
 
@@ -81,10 +112,10 @@ function reactionForRegret(result) {
   if (!result) return 'You kept your original order.';
   if (!result.score) return 'No regrets. You stood on business.';
   const promoted = result.promotions[0];
-  if (result.score >= 76) return 'The aux is going to need a minute.';
+  if (result.score >= 76) return `${itemLabel(promoted.item)} jumped from #${promoted.from} to #${promoted.to}. The aux is going to need a minute.`;
   if (result.score >= 51) return `You really had ${itemLabel(promoted.item)} at #${promoted.from}?`;
   if (result.score >= 26) return `${itemLabel(promoted.item)} deserved that jump to #${promoted.to}.`;
-  return 'A little reshuffle. You might actually know ball.';
+  return `${itemLabel(promoted.item)} climbed to #${promoted.to}. A little reshuffle never hurt.`;
 }
 
 function resultSpotlights(original, ideal, regret) {
@@ -130,6 +161,7 @@ function resultOrderList(title, ranking, movements) {
   list.setAttribute('role', 'list');
   ranking.forEach((item, index) => {
     const row = document.createElement('li');
+    row.style.setProperty('--row-delay', `${index * 85}ms`);
     const rank = textElement('span', `#${index + 1}`);
     rank.className = 'result-rank';
     const name = textElement('strong', itemLabel(item));
@@ -149,21 +181,27 @@ function resultOrderList(title, ranking, movements) {
 
 const awardSymbols = ['◆', '♛', '◷', '★', '◈', '♥', '✦', '♬', '◉', '✧'];
 
-function resultAchievements(awards) {
+function resultAchievements(awards, newAwards) {
   const section = document.createElement('section');
   section.className = 'result-achievements';
-  section.append(textElement('h3', 'Achievements unlocked'));
+  section.append(textElement('h3', 'Trophy cabinet'));
   const grid = document.createElement('div');
   awards.forEach((award, index) => {
     const card = document.createElement('article');
-    card.className = 'result-achievement result-reveal';
+    const unique = Object.keys(blindAwards).indexOf(award);
+    const unlocked = newAwards.includes(award);
+    card.className = `result-achievement${unlocked ? ' result-reveal' : ''}`;
+    card.style.setProperty('--trophy-hue', String([153, 46, 33, 285, 355, 323, 51, 197, 245, 177][unique]));
     card.style.setProperty('--achievement-delay', `${Math.min(index, 8) * 80}ms`);
-    const icon = textElement('span', awardSymbols[Object.keys(blindAwards).indexOf(award)]);
+    const icon = textElement('span', awardSymbols[unique]);
     icon.setAttribute('aria-hidden', 'true');
     const trophy = document.createElement('div');
     trophy.className = 'result-trophy';
     trophy.append(icon);
-    card.append(trophy, textElement('h4', award), textElement('p', blindAwards[award]));
+    const explanation = document.createElement('details');
+    explanation.append(textElement('summary', 'How it was earned'), textElement('p', blindAwards[award]));
+    card.append(trophy, textElement('small', unlocked ? 'New unlock' : 'Previously earned'),
+      textElement('h4', award), textElement('p', awardQuips[unique]), explanation);
     grid.append(card);
   });
   section.append(grid);
@@ -191,8 +229,9 @@ function presentBlindResults(container, player, game) {
   const copy = document.createElement('div');
   copy.className = 'result-hero-copy';
   copy.append(textElement('p', `${player.name} · ${game.variant}`),
-    textElement('h3', regret?.title ?? originalResultHeadline(game.variant, turn)),
-    textElement('p', reactionForRegret(regret)));
+    textElement('h3', regret?.title ?? originalResultHeadline(game, turn)),
+    textElement('p', regret ? reactionForRegret(regret) : rankingReaction(game, original)));
+  copy.lastElementChild.className = 'result-reaction';
   if (regret) copy.append(textElement('p', `${regret.changedPositions} of ${original.length} picks moved`));
   const gauge = regret ? createRegretGauge() : null;
   if (gauge) {
@@ -219,7 +258,7 @@ function presentBlindResults(container, player, game) {
   scene.append(hero);
   if (spotlights.moves) scene.append(spotlights.moves);
   scene.append(orders);
-  if (player.awards.length) scene.append(resultAchievements(player.awards));
+  if (player.awards.length) scene.append(resultAchievements(player.awards, player.newAwards));
   container.replaceChildren(scene);
 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -246,7 +285,7 @@ function presentBlindResults(container, player, game) {
   }
   scene.classList.add('result-cinematic');
   const start = performance.now();
-  const duration = Math.max(1950, 1750 + Math.min(player.awards.length, 9) * 80);
+  const duration = Math.max(2600, 2040 + player.awards.length * 80);
   function animate(now) {
     if (!scene.isConnected || finished) return;
     const elapsed = now - start;

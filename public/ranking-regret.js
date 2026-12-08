@@ -64,11 +64,11 @@ function showRankingRegret() {
   prompt.className = 'regret-prompt';
   const copy = document.createElement('div');
   copy.className = 'regret-prompt-copy';
-  copy.append(textElement('p', game.challenge), textElement('h3', 'Would you give them the same spots?'), introduction);
-  const keep = gameButton('Keep My Ranking', () => {
+  copy.append(textElement('p', game.challenge), textElement('h3', 'You standing on this ranking?'), introduction);
+  const keep = gameButton('I Stand On It — Keep My Ranking', () => {
     if (keep.isConnected) finishTurn();
   });
-  const fix = gameButton('Fix My Ranking', () => {
+  const fix = gameButton('I Sold Badly — Fix My Ranking', () => {
     if (fix.isConnected) editRankingRegret(player, original);
   });
   fix.classList.add('regret-prompt-cta');
@@ -81,8 +81,8 @@ function showRankingRegret() {
   showGameContent(`Ranking Regret · ${game.names[player]}`, prompt);
 }
 
-function editRankingRegret(player, original) {
-  const ideal = [...original];
+function editRankingRegret(player, original, complete) {
+  const ideal = [...(game.blindTurns[player].regret?.ideal ?? original)];
   let dragged;
   const columns = document.createElement('div');
   columns.className = 'regret-columns regret-editor';
@@ -203,12 +203,12 @@ function editRankingRegret(player, original) {
   const actions = document.createElement('div');
   actions.className = 'blind-actions';
   const save = gameButton('Save Ideal Ranking', () => {
-    if (!save.isConnected || game.player !== player) return;
+    if (!save.isConnected || (!complete && game.player !== player)) return;
     game.blindTurns[player].regret = { ideal: Object.freeze([...ideal]), result: calculateRankingRegret(original, ideal) };
-    finishTurn();
+    (complete ?? finishTurn)();
   });
-  const keep = gameButton('Keep My Ranking', () => {
-    if (keep.isConnected) finishTurn();
+  const keep = gameButton(complete ? 'Back to Results' : 'Keep My Ranking', () => {
+    if (keep.isConnected) (complete ?? finishTurn)();
   });
   actions.append(save, keep);
   update();

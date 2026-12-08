@@ -62,14 +62,14 @@ In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autopl
 
 ## Play Blind Rankings
 
-Choose a content type, variant, ranking size, and challenge. Select a catalog question, use Random challenge, or enter a custom question of up to 160 characters. A random challenge prefers matching genre, mood, and ranking criterion tags when available. Those tags guide the question while the setup filters constrain the actual draw. Choose five, ten, or fifteen picks, with shorter draws explained when a pool runs low.
+Choose a content type, variant, ranking size, and challenge. Select a catalog question, use Random challenge, or enter a custom question of up to 160 characters. A random challenge prefers matching genre, mood, and ranking criterion tags when available. The setup filters determine eligibility. For catalog questions with metadata, the draw favors matching moods, situations, traits, feature credits, and popularity hints within that eligible pool. Artist and album draws can also use evidence from related tracks. The draw still mixes popularity tiers when using Balanced mix and favors fresh entries. Custom questions are displayed as entered and use the selected filters. Choose five, ten, or fifteen picks, with shorter draws explained when a pool runs low.
 
 | Variant | Play |
 | --- | --- |
 | Classic Mode | Reveal one mystery pick at a time and lock it into any open rank. |
 | Chaos Mode | Use up to three different power-ups, then review the completed ranking before finishing. |
 | Against the Clock | Each reveal starts a ten-second timer. At zero the app randomly places that pick in an open slot. Verified previews appear inline and attempt autoplay when visible, leaving the rank buttons available. |
-| Controversial Rankings | The server looks for close matches in a bounded sample using subgenre, genre, era, and shared characteristic tags. |
+| Controversial Rankings | The server looks for close matches in a bounded sample using challenge relevance, subgenre, genre, era, and shared characteristic tags. |
 | Hidden Gems | Draw from low-key mainstream, regional, and underrated entries within the selected filters. |
 | Discography Mode | Draw songs or albums for one artist while applying the genre, era, mood, subgenre, and popularity filters. |
 
@@ -79,7 +79,7 @@ Artist rounds suggest a song from the ranked artist. Album rounds use only track
 
 Blind Rankings considers the challenge tags, selected mood, situation, era, and criterion when ordering suggestions. Ties are shuffled. Verified videos come first. Among playable video options, the next game favors clips absent from the previous game’s listening history in the same content type. Each shared-device player starts with the same suggestion for a pick and can cycle independently.
 
-**Artists with verified videos** limits the draw to artists with at least one linked clip. A fresh verified clip is used when available. If there is only one verified clip, the app keeps that playable preview as the initial suggestion. Another Song still offers the rest of that artist’s catalog, using a YouTube search when needed. The player tries to start a 25-second sample for artist and album rounds. The **Listen before you rank** panel keeps the video and controls on the ranking page. Collapse the panel to stop playback, or reopen it to listen again. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. External YouTube links open in a separate tab. Game sound effects are optional and separate from YouTube sound.
+**Artists with verified videos** limits the draw to artists with at least one linked clip. A fresh verified clip is used when available. If there is only one verified clip, the app keeps that playable preview as the initial suggestion. Another Song still offers the rest of that artist’s catalog, using a YouTube search when needed. The player tries to start a 25-second sample for artist and album rounds. The **Listen before you rank** panel keeps the video and controls on the ranking page. Collapse the panel to stop playback, or reopen it to listen again. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. External YouTube links open in a separate tab. Game sound effects are optional and separate from YouTube sound. Toggle them in setup or during a round.
 
 The listening library has five or more tracks for 338 artists. 464 releases have at least two linked tracks. The supplemental library uses sourced track credits, album relationships, and release years. These tracks add listening options without expanding the ranked song pool or other modes.
 
@@ -89,7 +89,7 @@ Completed Blind Rankings and their awards are saved in the browser’s Ranking G
 
 ### Ranking Regret
 
-At the end of a Blind Rankings turn, choose **Keep My Ranking** to continue, or **Fix My Ranking** to build an ideal order. Drag rows on desktop or use the up and down controls. A shared-device game offers the review privately to each player before the handoff. The highest and lowest regret scores include players who saved an ideal order.
+At the end of a Blind Rankings turn, choose **I Stand On It — Keep My Ranking** to continue, or **I Sold Badly — Fix My Ranking** to build an ideal order. **Revisit Ranking Regret** opens the selected player’s ideal order again from the recap and updates the same saved game. Drag rows on desktop or use the up and down controls. A shared-device game offers the review privately to each player before the handoff. The highest and lowest regret scores include players who saved an ideal order.
 
 Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded to a whole percentage. Here, `n` is the number of ranked items. For five picks, swapping two adjacent entries moves two positions in total, so 2 ÷ 12 rounds to 17%. Reversing a complete order scores 100%. The number of changed positions counts items that moved. The strongest moves are reported by absolute displacement, promotion, and demotion, including ties.
 
@@ -101,11 +101,13 @@ Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded t
 | 51–75% | You Sold the Aux |
 | 76–100% | Generational Fumble |
 
-Blind Rankings opens a dedicated post-game stage for Ranking Regret and the results. The champion spotlight crowns the first-place pick, and the ranking boards distinguish gold, silver, and bronze. The results reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use catalog artwork and combine roles when one pick qualifies for several. Added portraits are linked to verified performer profiles in the artist catalog, with record-style fallback artwork when a photo is missing. Use **Player results** to switch recaps in a shared-device game.
+Blind Rankings opens a dedicated post-game stage for Ranking Regret and the results. The champion spotlight crowns the first-place pick, and the ranking boards distinguish gold, silver, and bronze. The results reveal uses challenge-specific headlines, then brings in ranked picks, newly earned trophies, and a reaction tied to the ranking. If the player saved an ideal order, the reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use catalog artwork and combine roles when one pick qualifies for several. Added portraits are linked to verified performer profiles in the artist catalog, with record-style fallback artwork when a photo is missing. Use **Player results** to switch recaps in a shared-device game.
 
-The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. Under **Share My Ranking**, **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available. **Download Results Image** exports a 1080 × 1920 PNG for the selected player with both available orders and earned achievements. The export draws its record artwork locally and works when remote cover art is unavailable.
+The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. Under **Share My Ranking**, **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available. Choose **Story (9:16)** or **Square (1:1)** to preview a poster, then select **Download Results Image**. The PNG contains the player, challenge, variation, rankings, regret score when available, and earned trophies. If the artwork host blocks export, the poster uses locally drawn record artwork.
 
 ### Blind Rankings awards
+
+Trophy cards explain their unlock conditions. This device remembers new unlocks by nickname and marks repeated awards as previously earned. Players using the same nickname share that trophy history.
 
 | Award | Trigger |
 | --- | --- |
@@ -114,11 +116,11 @@ The Ranking Gallery saves the original order and any ideal order separately with
 | Certified Old Head | At least two of the top three were from before 2010, with newer picks offered. |
 | Professional Glazer | The first two picks share an artist in a mixed-artist draw. |
 | Aux Criminal | The timer automatically placed at least half the picks. |
-| Emotional Damage | At least two of the top three were tagged Heartbreak, with other moods available. |
+| Emotional Damage | At least two of the top three were tagged Heartbreak, with at least one pick without that tag offered. |
 | Certified Aux Master | At least five timed picks completed without an automatic placement. |
 | The Wild Card | Three distinct Chaos powers were used. |
 | The Loyal Fan | A single-artist discography ranking was completed. |
-| The Music Snob | At least two of the top three had the Production tag, with other characteristics available. |
+| The Music Snob | At least two of the top three had the Production tag, with at least one pick without that tag offered. |
 
 ## Play Head-to-Head and Album Rankings
 
