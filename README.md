@@ -75,11 +75,20 @@ Choose a content type, variant, ranking size, and challenge. Select a catalog qu
 
 Chaos gives each player **Second Chance** to undo their latest placement, **Skip** to replace the current pick with the common reserve when available, **The Switch** to trade two locked ranks, **Sneak Peek** to reveal the next pick, and **Double Trouble** to reveal the next pick and choose which member of the pair to place first. Each power is single-use. Shared-device players start with the same draw and reserve. Compatibility applies only when the final selection pools still match.
 
-Artist rounds suggest a song from the ranked artist. Album rounds use only tracks linked to the ranked release and offer a **Listen to Full Album** search. **Another Song** cycles through the current pick’s track list without changing its rank. Song rounds play or search for the exact song being ranked.
+Artist rounds suggest a song from the ranked artist. Album rounds use only tracks linked to the ranked release. **Another Song** cycles through the current pick’s video-backed tracks without repeating until the pool wraps or changing its rank. Song rounds play or search for the exact song being ranked.
 
 Blind Rankings considers the challenge tags, selected mood, situation, era, and criterion when ordering suggestions. Ties are shuffled. Verified videos come first. Among playable video options, the next game favors clips absent from the previous game’s listening history in the same content type. Each shared-device player starts with the same suggestion for a pick and can cycle independently.
 
-**Artists with verified videos** limits the draw to artists with at least one linked clip. A fresh verified clip is used when available. If there is only one verified clip, the app keeps that playable preview as the initial suggestion. Another Song still offers the rest of that artist’s catalog, using a YouTube search when needed. The player tries to start a 25-second sample for artist and album rounds. The **Listen before you rank** panel keeps the video and controls on the ranking page. Collapse the panel to stop playback, or reopen it to listen again. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. External YouTube links open in a separate tab. Game sound effects are optional and separate from YouTube sound. Toggle them in setup or during a round.
+**Artists with verified videos** limits the draw to artists with at least one linked clip. The **Listen before you rank** panel changes songs inside one player and updates the song title and thumbnail. It tries the next clip automatically when YouTube rejects a video. If every clip is unavailable, the panel offers a YouTube link or search in a separate tab. In an album round this fallback also offers **Listen to Full Album**. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. Collapse the panel to stop playback, or reopen it to listen again. The player attempts a 25-second sample for artist and album rounds. Game sound effects are optional and separate from YouTube sound.
+
+The catalog has 52 artists with video-backed tracks, including 41 with at least five distinct clips. Upload titles and embed metadata were checked with YouTube. Region, device, and uploader restrictions can still affect playback. The 330 other artists currently have no linked video in the catalog.
+
+| Linked clips | Artists with limited video coverage |
+| --- | --- |
+| 1 | A Boogie Wit da Hoodie, Akon, Chief Keef, Juice WRLD, Lil Uzi Vert, Pop Smoke, Post Malone |
+| 2 | Lil Durk, Tyla |
+| 3 | Daddy Yankee |
+| 4 | Klass |
 
 The listening library has five or more tracks for 338 artists. 464 releases have at least two linked tracks. The supplemental library uses sourced track credits, album relationships, and release years. These tracks add listening options without expanding the ranked song pool or other modes.
 

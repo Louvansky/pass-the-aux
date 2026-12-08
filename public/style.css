@@ -656,3 +656,10 @@ details.blind-soundtrack > summary { padding: 5px 0; }
   .regret-columns { grid-template-columns: minmax(0, 1fr); }
   .regret-columns > section:nth-child(2) { order: -1; }
 }
+
+.blind-soundtrack .song-preview { aspect-ratio: 16 / 9; min-height: 200px; }
+.blind-soundtrack .song-preview iframe { height: 100%; }
+.blind-track-meta:not([hidden]) { display: flex; align-items: center; gap: .65rem; }
+.blind-track-meta .result-artwork { position: relative; width: 54px; flex: none; }
+.blind-track-meta .result-artwork img:last-child { position: absolute; inset: 0; }
+.blind-track-meta .result-artwork img[hidden] { display: none; }

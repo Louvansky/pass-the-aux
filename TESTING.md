@@ -229,3 +229,12 @@ Local Express and Chrome verification covered all six variants at the API level,
 | T102 | Earn a trophy, then earn it again with the same nickname. Repeat with reduced motion. | The new trophy glows and animates with motion enabled. The previously earned trophy has subdued styling. Reduced motion disables the unlock animation. | Pending |
 
 Local Chrome checks passed at 1440, 390, and 320 pixels for tied promotions and demotions, the unchanged 67% calculation, winner and timer reactions, trophy glow and reduced motion, saved rankings, and replay. Deployed manual checks remain pending.
+
+## Blind Rankings in-player song cycling
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T103 | Reveal Drake, Rylo Rodriguez, or NoCap. Press Another Song several times, then continue until the list wraps. | The same player changes videos and updates the title and thumbnail. Every eligible clip appears once per cycle. Existing ranks and Chaos power-ups stay available. | Pending |
+| T104 | Try an artist or album with limited video coverage. If a clip is blocked, wait for the next one or exhaust the pool. Collapse the panel, advance, or return home. | The player skips blocked clips, offers a YouTube link only after eligible clips run out, and stops playback when the panel closes or the round ends. | Pending |
+
+Local Chrome checks at 1440, 390, and 320 pixels used the YouTube player event fixture with Drake, Rylo Rodriguez, and NoCap. Full cycles, one iframe, thumbnail updates, blocked-clip retries, fallback, rank preservation, and Chaos power availability passed. Public YouTube embed metadata and catalog associations were checked for all 244 added references. Live local Drake embeds returned YouTube error 150 and successfully exhausted the pool before showing the fallback. Confirm normal playback and inline rotation on the deployed site.

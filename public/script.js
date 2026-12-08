@@ -39,6 +39,7 @@ updateNavigation();
 let pendingPreview;
 let game;
 let previewObserver;
+let stopBlindSoundtrack;
 let blindAudio;
 let blindClock;
 let blindReplayChallenge;
@@ -348,6 +349,8 @@ function observeSongPreview(player) {
 
 function showGameContent(title, ...elements) {
   clearInterval(blindClock);
+  stopBlindSoundtrack?.();
+  stopBlindSoundtrack = undefined;
   const sameTurn = title === gameTitle.textContent;
   gameTitle.textContent = title;
   gameContent.replaceChildren(...elements);
@@ -432,7 +435,7 @@ function selectionCard(item, label, showLink = game.content !== 'Artists') {
   return current;
 }
 
-function renderTurn(focusListening = false) {
+function renderTurn() {
   const { selections, player } = game;
   const turn = game.blindTurns[player];
   const pick = turn.history.length;
@@ -446,16 +449,7 @@ function renderTurn(focusListening = false) {
     return;
   }
   const tracks = game.content === 'Songs' ? [item] : item.listeningTracks ?? (item.previewTrack ? [item.previewTrack] : []);
-  const trackIndex = turn.trackIndexes.get(item.id) ?? 0;
-  const track = turn.revealed ? tracks[trackIndex] : undefined;
-  const [preview] = track ? songPreview([track], game.content === 'Songs' ? 0 : 25) : [];
   const timed = game.variant === 'Against the Clock';
-  if (track && game.content !== 'Songs' && track.id) {
-    const { initial, sampled } = game.listeningHistory;
-    if (!initial.has(item.id)) initial.set(item.id, track.id);
-    sampled.add(track.id);
-    recentBlindTracks.set(game.content, game.listeningHistory);
-  }
   const genre = [...new Set([item.genre, item.subgenre].filter(Boolean))].join(' · ');
   const current = turn.revealed
     ? selectionCard(item, genre, false)
@@ -480,81 +474,14 @@ function renderTurn(focusListening = false) {
   const stage = document.createElement('div');
   stage.className = 'blind-stage';
   stage.append(current);
-  if (turn.revealed && (track || game.content === 'Albums')) {
-    const soundtrack = document.createElement('details');
-    soundtrack.className = 'blind-soundtrack';
-    soundtrack.open = !turn.closedListening?.has(item.id);
-    soundtrack.append(textElement('summary', 'Listen before you rank'));
-
-    const controls = document.createElement('div');
-    controls.className = 'blind-listen-actions';
-    if (track) {
-      if (preview) {
-        soundtrack.append(preview);
-        soundtrack.addEventListener('toggle', () => {
-          if (!soundtrack.isConnected) return;
-          const frame = preview.querySelector('iframe');
-          if (soundtrack.open) {
-            turn.closedListening?.delete(item.id);
-            observeSongPreview(frame);
-          } else {
-            (turn.closedListening ??= new Set()).add(item.id);
-            previewObserver?.disconnect();
-            frame.removeAttribute('src');
-          }
-        });
-      }
-
-      const metadata = document.createElement('div');
-      metadata.className = 'blind-track-meta';
-      metadata.setAttribute('aria-live', 'polite');
-      metadata.append(textElement('h4', track.title), textElement('p', track.artist));
-      soundtrack.append(metadata);
-      soundtrack.append(textElement('small', preview
-        ? 'If the preview stays paused, tap play or open it on YouTube.'
-        : 'An in-game preview isn’t available for this track. Find it on YouTube.'));
-      controls.append(listeningLink(track));
-
-      if (tracks.length > 1) {
-        const selectTrack = index => {
-          if (!soundtrack.isConnected || turn.queue[0]?.id !== item.id) return;
-          turn.trackIndexes.set(item.id, index);
-          turn.closedListening?.delete(item.id);
-          renderTurn(true);
-        };
-        const another = gameButton('Another Song', () => selectTrack((trackIndex + 1) % tracks.length));
-        another.classList.add('blind-another-song');
-        controls.prepend(another);
-
-        const trackList = document.createElement('details');
-        trackList.className = 'blind-track-list';
-        trackList.append(textElement('summary', game.content === 'Artists' ? 'Browse Discography' : 'Browse Album Tracks'));
-        const trackButtons = document.createElement('ul');
-        tracks.forEach((entry, index) => {
-          const row = document.createElement('li');
-          const choice = gameButton(entry.title, () => selectTrack(index));
-          if (index === trackIndex) choice.setAttribute('aria-current', 'true');
-          row.append(choice);
-          trackButtons.append(row);
-        });
-        trackList.append(trackButtons);
-        controls.append(trackList);
-      }
-    } else {
-      soundtrack.append(textElement('p', 'No track listing is available for this album.'));
-    }
-    if (game.content === 'Albums') {
-      const full = listeningLink({ title: `${item.title} full album`, artist: item.artist });
-      full.textContent = 'Listen to Full Album (opens in a new tab)';
-      controls.append(full);
-    }
-    soundtrack.append(controls);
-    stage.append(soundtrack);
-  } else if (turn.revealed && game.content === 'Artists') {
-    const missing = textElement('p', 'No catalog songs are available for this artist.');
-    missing.className = 'blind-soundtrack';
-    stage.append(missing);
-  }
+  const soundtrack = turn.revealed ? blindSoundtrack(item, turn, tracks, game.content === 'Songs' ? 0 : 25, track => {
+    if (game.content === 'Songs' || !track.id) return;
+    const { initial, sampled } = game.listeningHistory;
+    if (!initial.has(item.id)) initial.set(item.id, track.id);
+    sampled.add(track.id);
+    recentBlindTracks.set(game.content, game.listeningHistory);
+  }) : null;
+  if (soundtrack) stage.append(soundtrack.panel);
 
   const prefix = game.names.length > 1 ? `${game.names[player]} · ` : '';
   const progress = document.createElement('progress');
@@ -597,7 +524,8 @@ function renderTurn(focusListening = false) {
   controls.append(sound, gameButton('Return Home', returnHome));
   showGameContent(`${game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock,
     layout, ...powers, controls);
-  if (focusListening) gameContent.querySelector('.blind-another-song')?.focus({ preventScroll: true });
+  stopBlindSoundtrack = soundtrack?.stop;
+  soundtrack?.start();
   if (turn.deadline) {
     const tick = () => {
       const remaining = turn.deadline - performance.now();
@@ -789,6 +717,8 @@ function renderAlbumOrder(focusPosition) {
 function returnHome() {
   clearInterval(blindClock);
   previewObserver?.disconnect();
+  stopBlindSoundtrack?.();
+  stopBlindSoundtrack = undefined;
   game = undefined;
   document.body.classList.remove('blind-results-mode');
   gameContent.replaceChildren();
