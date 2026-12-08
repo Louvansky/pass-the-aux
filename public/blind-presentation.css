@@ -436,3 +436,22 @@
 }
 .blind-round-controls .primary[aria-pressed="true"] { border-color: #d2a0ff; color: #f3d7ff; }
 #setup button[aria-busy="true"] { opacity: .72; cursor: progress; }
+
+.result-achievement:not(.result-achievement-new) .result-trophy {
+  filter: saturate(.45);
+  box-shadow: none;
+}
+.result-achievement-new .result-trophy {
+  box-shadow: 0 0 22px hsl(var(--trophy-hue) 85% 65% / .65);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .result-cinematic .result-achievement-new .result-trophy {
+    animation: trophy-unlock .55s calc(1.6s + var(--achievement-delay)) ease-out both;
+  }
+  @keyframes trophy-unlock {
+    35% {
+      transform: translateY(-4px) scale(1.16);
+      box-shadow: 0 0 34px hsl(var(--trophy-hue) 90% 70% / .9);
+    }
+  }
+}

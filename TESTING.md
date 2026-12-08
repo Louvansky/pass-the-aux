@@ -222,3 +222,10 @@ Local Chrome checks passed at 1440, 390, and 320 pixels for the immersive stage,
 | T100 | Toggle sound effects during play and use Run It Back and New Challenge after completion. Send malformed and oversized requests to the generate endpoint. | Sound changes independently of YouTube. Replay keeps the question, New Challenge selects another, and invalid requests return a clear error. | Pending |
 
 Local Express and Chrome verification covered all six variants at the API level, Chaos power-up rules, Classic and Chaos play, timed placement, and saved gallery refresh. At 1440, 390, and 320 pixels, the browser checks covered shared-device results, regret editing and re-entry, trophy history, Story and Square downloads with artwork blocked, and inline listening controls with a YouTube test fixture. A 15-pick phone run exercised New Challenge. Sampled draws improved metadata relevance over an untagged control for party, storytelling, features, heartbreak, late-night drives, production, and album recognition. Empty, malformed, oversized, and unsupported requests returned the expected validation errors. A live YouTube iframe loaded locally, but playback did not reach a confirmed playing state in headless Chrome. Deployed manual cases remain pending.
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T101 | Complete a five-pick ranking. Save the ideal order 3, 4, 1, 2, 5 relative to the original. | The two promotions and two demotions all receive tied spotlights. The new champion can share a spotlight title without a duplicate card. The reaction reflects both groups and the score is 67%. | Pending |
+| T102 | Earn a trophy, then earn it again with the same nickname. Repeat with reduced motion. | The new trophy glows and animates with motion enabled. The previously earned trophy has subdued styling. Reduced motion disables the unlock animation. | Pending |
+
+Local Chrome checks passed at 1440, 390, and 320 pixels for tied promotions and demotions, the unchanged 67% calculation, winner and timer reactions, trophy glow and reduced motion, saved rankings, and replay. Deployed manual checks remain pending.

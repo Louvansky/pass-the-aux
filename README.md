@@ -101,13 +101,13 @@ Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded t
 | 51–75% | You Sold the Aux |
 | 76–100% | Generational Fumble |
 
-Blind Rankings opens a dedicated post-game stage for Ranking Regret and the results. The champion spotlight crowns the first-place pick, and the ranking boards distinguish gold, silver, and bronze. The results reveal uses challenge-specific headlines, then brings in ranked picks, newly earned trophies, and a reaction tied to the ranking. If the player saved an ideal order, the reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use catalog artwork and combine roles when one pick qualifies for several. Added portraits are linked to verified performer profiles in the artist catalog, with record-style fallback artwork when a photo is missing. Use **Player results** to switch recaps in a shared-device game.
+Blind Rankings opens a dedicated post-game stage for Ranking Regret and the results. The champion spotlight crowns the first-place pick, and the ranking boards distinguish gold, silver, and bronze. The results reveal uses challenge-specific headlines, then brings in ranked picks, newly earned trophies, and a reaction tied to the ranking. If the player saved an ideal order, the reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use catalog artwork, mark tied moves for every qualifying pick, and combine roles when one pick qualifies for several. Added portraits are linked to verified performer profiles in the artist catalog, with record-style fallback artwork when a photo is missing. Use **Player results** to switch recaps in a shared-device game.
 
 The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. Under **Share My Ranking**, **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available. Choose **Story (9:16)** or **Square (1:1)** to preview a poster, then select **Download Results Image**. The PNG contains the player, challenge, variation, rankings, regret score when available, and earned trophies. If the artwork host blocks export, the poster uses locally drawn record artwork.
 
 ### Blind Rankings awards
 
-Trophy cards explain their unlock conditions. This device remembers new unlocks by nickname and marks repeated awards as previously earned. Players using the same nickname share that trophy history.
+Trophy cards explain their unlock conditions. This device remembers new unlocks by nickname and marks repeated awards as previously earned. New unlocks glow and animate when motion is enabled. Players using the same nickname share that trophy history.
 
 | Award | Trigger |
 | --- | --- |

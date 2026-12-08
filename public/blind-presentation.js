@@ -93,8 +93,11 @@ function originalResultHeadline(game, turn) {
   }
 }
 
-function rankingReaction(game, ranking) {
-  const [winner, runnerUp] = ranking.map(itemLabel);
+function rankingReaction(game, ranking, turn) {
+  const [winner, runnerUp] = ranking.slice(0, 2).map(itemLabel);
+  if (turn.autoPlaced) {
+    return `The clock filled ${turn.autoPlaced} of ${ranking.length} spots. ${winner} ended up on top.`;
+  }
   switch (game.challengeId) {
     case 'birthday': return `${winner} gets the birthday mic. ${runnerUp} can open the show.`;
     case 'party': return `${winner} gets the aux. ${runnerUp} is on deck.`;
@@ -104,18 +107,57 @@ function rankingReaction(game, ranking) {
     case 'breakup': return `${winner} gets the first play when it hits. ${runnerUp} is queued up next.`;
     case 'drive':
     case 'road-trip': return `${winner} pulls out of the driveway first. ${runnerUp} takes the next stretch.`;
-    default: return `${winner} took your top spot. Even ${runnerUp} had to settle for #2.`;
+    case 'festival': return `${winner} closes the festival. ${runnerUp} warms up the crowd.`;
+    case 'production': return `You handed ${winner} the studio keys and put ${runnerUp} next in line.`;
+    case 'no-skips':
+    case 'never-skip':
+    case 'replay': return `${winner} gets the repeat button. ${runnerUp} can wait one more spin.`;
+    case 'recognition':
+    case 'credit': return `If anyone asks who deserves more credit, your board says ${winner} first.`;
+    default: {
+      const last = ranking.at(-1);
+      if (['Low-key mainstream', 'Regional', 'Underrated'].includes(ranking[0].popularity) &&
+          last.popularity === 'Very mainstream') {
+        return `${winner} took the crown while a headliner, ${itemLabel(last)}, finished last.`;
+      }
+      if (game.variant === 'Discography Mode') {
+        return `You put ${winner} at the top of one discography. ${runnerUp} came closest.`;
+      }
+      return `${winner} took #1. ${itemLabel(last)} finished at the other end of your board.`;
+    }
   }
 }
 
-function reactionForRegret(result) {
-  if (!result) return 'You kept your original order.';
-  if (!result.score) return 'No regrets. You stood on business.';
-  const promoted = result.promotions[0];
-  if (result.score >= 76) return `${itemLabel(promoted.item)} jumped from #${promoted.from} to #${promoted.to}. The aux is going to need a minute.`;
-  if (result.score >= 51) return `You really had ${itemLabel(promoted.item)} at #${promoted.from}?`;
-  if (result.score >= 26) return `${itemLabel(promoted.item)} deserved that jump to #${promoted.to}.`;
-  return `${itemLabel(promoted.item)} climbed to #${promoted.to}. A little reshuffle never hurt.`;
+function reactionForRegret(result, original, ideal) {
+  const winner = itemLabel(ideal[0]);
+  const originalWinner = itemLabel(original[0]);
+  if (!result.score) return `No regrets. You stood on business and kept ${winner} at #1.`;
+
+  const changedWinner = original[0].id !== ideal[0].id;
+  const names = new Intl.ListFormat('en', { type: 'conjunction' });
+  const { promotions, demotions } = result;
+  const promotes = names.format(promotions.map(move => itemLabel(move.item)));
+  const drops = names.format(demotions.map(move => itemLabel(move.item)));
+  const spots = move => `${Math.abs(move.change)} ${Math.abs(move.change) === 1 ? 'spot' : 'spots'}`;
+  if (promotions.length > 1 && demotions.length > 1) {
+    return `${promotes} each climbed ${spots(promotions[0])}. ${drops} each dropped ${spots(demotions[0])}.`;
+  }
+  if (promotions.length > 1) {
+    return `${promotes} each climbed ${spots(promotions[0])}. The queue got a group upgrade.`;
+  }
+  if (demotions.length > 1) {
+    return `${drops} each dropped ${spots(demotions[0])}. That was a crowded exit.`;
+  }
+  if (changedWinner && demotions[0].item.id === original[0].id) {
+    return `${winner} took the crown. ${originalWinner} went from #1 to #${demotions[0].to}.`;
+  }
+  if (changedWinner) return `${originalWinner} had the aux first. ${winner} has it now.`;
+  const promoted = promotions[0];
+  const demoted = demotions[0];
+  if (-demoted.change > promoted.change) {
+    return `${winner} kept the crown, but ${drops} slid from #${demoted.from} to #${demoted.to}.`;
+  }
+  return `${winner} stayed on top. ${promotes} made the biggest climb, from #${promoted.from} to #${promoted.to}.`;
 }
 
 function resultSpotlights(original, ideal, regret) {
@@ -130,10 +172,13 @@ function resultSpotlights(original, ideal, regret) {
     spotlights.get(item.id).labels.push(label);
   }
   const undisputed = regret && original[0].id === final[0].id;
-  add(final[0], undisputed ? 'Undisputed #1' : 'First-place selection', 'gold');
-  add(regret?.promotions[0]?.item, 'Biggest promotion', 'up');
-  add(regret?.demotions[0]?.item, 'Biggest demotion', 'down');
-  add(regret?.biggest[0]?.item, 'Most regretted placement', 'violet');
+  add(final[0], undisputed ? 'Undisputed Champion' : 'Champion', 'gold');
+  for (const [moves, title, tone] of [
+    [regret?.promotions ?? [], 'The Comeback King', 'up'],
+    [regret?.demotions ?? [], 'Biggest Fumble', 'down'],
+  ]) {
+    for (const { item } of moves) add(item, moves.length > 1 ? `${title} (tie)` : title, tone);
+  }
 
   const winner = spotlights.get(final[0].id);
   const crown = resultHeadliner(winner.item, winner.labels, regret?.movements.find(move => move.item.id === winner.item.id));
@@ -190,7 +235,7 @@ function resultAchievements(awards, newAwards) {
     const card = document.createElement('article');
     const unique = Object.keys(blindAwards).indexOf(award);
     const unlocked = newAwards.includes(award);
-    card.className = `result-achievement${unlocked ? ' result-reveal' : ''}`;
+    card.className = `result-achievement${unlocked ? ' result-reveal result-achievement-new' : ''}`;
     card.style.setProperty('--trophy-hue', String([153, 46, 33, 285, 355, 323, 51, 197, 245, 177][unique]));
     card.style.setProperty('--achievement-delay', `${Math.min(index, 8) * 80}ms`);
     const icon = textElement('span', awardSymbols[unique]);
@@ -230,7 +275,7 @@ function presentBlindResults(container, player, game) {
   copy.className = 'result-hero-copy';
   copy.append(textElement('p', `${player.name} · ${game.variant}`),
     textElement('h3', regret?.title ?? originalResultHeadline(game, turn)),
-    textElement('p', regret ? reactionForRegret(regret) : rankingReaction(game, original)));
+    textElement('p', regret ? reactionForRegret(regret, original, ideal) : rankingReaction(game, original, turn)));
   copy.lastElementChild.className = 'result-reaction';
   if (regret) copy.append(textElement('p', `${regret.changedPositions} of ${original.length} picks moved`));
   const gauge = regret ? createRegretGauge() : null;
