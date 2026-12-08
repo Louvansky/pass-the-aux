@@ -87,6 +87,22 @@ Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `cu
 
 Completed Blind Rankings and their awards are saved in the browser’s Ranking Gallery (latest 30 games). Listener profiles still use session rankings. **Copy Ranking** copies the question, ranked picks, and awards. **Play Again** keeps the challenge and requests a fresh draw, and **New Challenge** chooses a different catalog question.
 
+### Ranking Regret
+
+At the end of a Blind Rankings turn, choose **Keep My Ranking** to continue, or **Fix My Ranking** to build an ideal order. Drag rows on desktop or use the up and down controls. A shared-device game offers the review privately to each player before the handoff. The highest and lowest regret scores include players who saved an ideal order.
+
+Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded to a whole percentage. Here, `n` is the number of ranked items. For five picks, swapping two adjacent entries moves two positions in total, so 2 ÷ 12 rounds to 17%. Reversing a complete order scores 100%. The number of changed positions counts items that moved. The strongest moves are reported by absolute displacement, promotion, and demotion, including ties.
+
+| Regret | Title |
+| --- | --- |
+| 0% | No Regrets |
+| 1–25% | Minor Adjustments |
+| 26–50% | Questionable Decisions |
+| 51–75% | You Sold the Aux |
+| 76–100% | Generational Fumble |
+
+The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available.
+
 ### Blind Rankings awards
 
 | Award | Trigger |

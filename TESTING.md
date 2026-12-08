@@ -173,3 +173,16 @@ Local API and turn-state checks passed for all six variants, strict filters, 15 
 Local API checks passed for supplemental track IDs, artist and album relationships, context scoring, repeat avoidance, and exclusion of listening payloads from other modes. Chrome checks passed at 1440, 390, and 320 pixels for artist and album cycling, exact song links, shared-device handoffs, and recap of previously suggested tracks. The existing Blind Rankings variant and power-up checks also passed. YouTube and artwork requests were stubbed locally. Live playback and deployed checks remain pending.
 
 Local Chrome checks also passed at those widths for the inline player, close and reopen controls, track browsing, and timed rank placement.
+
+## Ranking Regret manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T80 | Finish a Blind Rankings turn and choose Keep My Ranking. Repeat in Chaos after selecting Finish ranking. | The original is saved and the ideal review is skipped. Each completed game creates one entry. | Pending |
+| T81 | Fix a five-pick ranking. Swap adjacent picks with the arrows, then drag the original first pick to the bottom. | The locked list stays in its original order. Movement indicators, changed positions, highlights, and the percentage update. A single adjacent swap scores 17%. | Pending |
+| T82 | Save the original order as the ideal, then reverse a full ranking in a separate game. | The unchanged order gets 0% and No Regrets. The reverse order gets 100% and Generational Fumble. | Pending |
+| T83 | Finish a shared-device game. Have both players save different ideal orders, then compare the results. | Each player edits their own ranking. Highest and lowest regret show the correct nicknames. Taste compatibility still compares the original orders. | Pending |
+| T84 | Use Copy Ranking, Share Ideal, and Share Both. Reload and open the saved game in Ranking Gallery. | Each copy includes the selected version. Both orders appear in the same saved game and the profile counts one original ranking per player. | Pending |
+| T85 | Review a long Song or Album ranking at phone width and enable reduced motion. | Up/down buttons remain accessible, the lists fit the screen, and motion is reduced. | Pending |
+
+Local scoring checks passed for 2, 3, 5, 7, 10, and 15 picks, all title boundaries, adjacent swaps, reversed orders, and invalid permutations. Chrome checks passed at 1440, 390, and 320 pixels for drag-and-drop, arrow controls, player handoffs, score comparisons, sharing, storage after reload, and one profile entry per original ranking. Head-to-Head, Album Rankings, and Aux Battle regression checks passed at the same widths. Deployed cases remain pending.

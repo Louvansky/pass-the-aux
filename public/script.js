@@ -431,7 +431,7 @@ function renderTurn(focusListening = false) {
   const item = turn.queue[0];
   if (!item) {
     const complete = gameButton('Finish ranking', () => {
-      if (complete.isConnected && !turn.queue.length) finishTurn();
+      if (complete.isConnected && !turn.queue.length) showRankingRegret();
     });
     showGameContent('Chaos Mode · Review your ranking', textElement('h3', game.challenge),
       renderBlindBoard(turn, player), renderBlindPowers(turn), complete, gameButton('Return Home', returnHome));
@@ -700,7 +700,7 @@ function placeItem(player, itemId, position) {
   playBlindTone('place');
   game.rankings[player] = turn.placements;
   if (turn.queue.length || game.variant === 'Chaos Mode') renderTurn();
-  else finishTurn();
+  else showRankingRegret();
 }
 
 function finishTurn() {

@@ -643,3 +643,37 @@ details.blind-soundtrack > summary { padding: 5px 0; }
   .blind-rank-board .blind-positions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .blind-rank-board .blind-rank-tile { min-height: 70px; padding: 6px; }
 }
+
+.regret-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.regret-columns > section, .regret-metrics, .regret-result {
+  min-width: 0;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid #654082;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.regret-result > summary { cursor: pointer; color: var(--purple); font-weight: 750; }
+.regret-metrics progress { width: 100%; accent-color: #b46de6; }
+.regret-metrics dl, .regret-result dl { display: grid; gap: 4px; margin-bottom: 0; }
+.regret-metrics dt, .regret-result dt { color: #ebc1ff; font-weight: 700; }
+.regret-metrics dd, .regret-result dd { margin: 0 0 6px; }
+.regret-editable li {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  cursor: grab;
+}
+.regret-editable li.regret-drop-target { outline: 2px solid var(--purple); }
+.regret-move-buttons { display: flex; gap: 4px; }
+.regret-move-buttons .primary { min-width: 44px; min-height: 44px; margin: 0; padding: 3px; }
+.regret-move-buttons .primary:disabled { opacity: .4; cursor: default; }
+.regret-movement { display: block; color: var(--muted); margin-top: 3px; }
+.regret-movement[data-direction="up"] { color: #a2f4dc; }
+.regret-movement[data-direction="down"] { color: #ffb1db; }
+@media (max-width: 680px) {
+  .regret-columns { grid-template-columns: minmax(0, 1fr); }
+  .regret-columns > section:nth-child(2) { order: -1; }
+}

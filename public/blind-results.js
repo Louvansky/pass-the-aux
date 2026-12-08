@@ -63,7 +63,13 @@ function showSavedBlindRankings() {
       for (const title of player.ranking) list.append(textElement('li', title));
       gameDetails.append(textElement('h4', player.name), list);
       if (player.awards.length) gameDetails.append(textElement('p', player.awards.join(' · ')));
+      if (hasSavedRegret(player.regret)) gameDetails.append(regretResultCard(player.regret));
     }
+    const status = textElement('p', '');
+    status.setAttribute('role', 'status');
+    gameDetails.append(blindShareButtons(entry.challenge, entry.players.map(player => ({
+      ...player, regret: hasSavedRegret(player.regret) ? player.regret : null,
+    })), status), status);
     gallery.append(gameDetails);
   }
 }
@@ -77,6 +83,75 @@ function saveBlindRanking(summary) {
   } catch {
     return false;
   }
+}
+
+function hasSavedRegret(regret) {
+  return Number.isInteger(regret?.score) && regret.score >= 0 && regret.score <= 100 &&
+    Number.isInteger(regret.changedPositions) && Array.isArray(regret.idealRanking) &&
+    regret.idealRanking.every(label => typeof label === 'string');
+}
+
+function regretResultCard(regret, expanded = false) {
+  const review = document.createElement('details');
+  review.className = 'regret-result';
+  review.open = expanded;
+  review.append(textElement('summary', `${regret.score}% · ${regretTitle(regret.score)}`),
+    textElement('h4', 'Ideal ranking'), textElement('p', `${regret.changedPositions} positions changed`));
+  const ranking = document.createElement('ol');
+  ranking.className = 'rank-cards';
+  ranking.setAttribute('role', 'list');
+  regret.idealRanking.forEach((label, index) => {
+    const movement = Array.isArray(regret.movements) && regret.movements[index];
+    const text = typeof movement === 'string' ? `${label} · ${movement}` : label;
+    ranking.append(textElement('li', text));
+  });
+  review.append(ranking);
+  if (Array.isArray(regret.highlights)) {
+    const highlights = document.createElement('dl');
+    highlights.append(...regretHighlightElements(regret.highlights.filter(pair =>
+      Array.isArray(pair) && pair.length === 2 && pair.every(value => typeof value === 'string'))));
+    review.append(highlights);
+  }
+  return review;
+}
+
+async function copyBlindText(summary, status) {
+  try {
+    await navigator.clipboard.writeText(summary);
+    status.textContent = 'Ranking copied.';
+  } catch {
+    status.replaceChildren(textElement('span', 'Copy this ranking manually.'));
+    const field = document.createElement('textarea');
+    field.readOnly = true;
+    field.value = summary;
+    field.setAttribute('aria-label', 'Ranking to copy');
+    status.append(field);
+    field.select();
+  }
+}
+
+function blindShareButtons(challenge, players, status) {
+  const actions = document.createElement('div');
+  actions.className = 'blind-actions';
+  const formats = players.some(player => player.regret)
+    ? [['Copy Ranking', 'original'], ['Share Ideal', 'ideal'], ['Share Both', 'both']]
+    : [['Copy Ranking', 'original']];
+  const numbered = ranking => ranking.map((label, index) => `${index + 1}. ${label}`);
+  for (const [label, format] of formats) {
+    actions.append(gameButton(label, () => {
+      const lines = [challenge];
+      for (const player of players) {
+        if (format === 'ideal' && !player.regret) continue;
+        lines.push('', player.name);
+        if (format !== 'ideal') lines.push('Original ranking', ...numbered(player.ranking), ...player.awards);
+        if (format !== 'original' && player.regret) {
+          lines.push(`Ideal ranking · ${player.regret.score}% regret`, ...numbered(player.regret.idealRanking));
+        }
+      }
+      copyBlindText(lines.join('\n'), status);
+    }));
+  }
+  return actions;
 }
 
 function finalizeBlindResults(game, results, actions) {
@@ -97,33 +172,26 @@ function finalizeBlindResults(game, results, actions) {
       badge.title = blindAwards[award];
       card.append(badge);
     }
-    return { name, powers, awards, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
+    let regret = null;
+    if (turn.regret) {
+      const { ideal, result } = turn.regret;
+      const moves = new Map(result.movements.map(move => [move.item.id, move]));
+      regret = {
+        score: result.score, changedPositions: result.changedPositions, idealRanking: ideal.map(itemLabel),
+        movements: ideal.map(item => regretMovement(moves.get(item.id))), highlights: regretHighlights(result),
+      };
+      card.append(regretResultCard(regret, game.names.length === 1));
+    }
+    return { name, powers, awards, regret, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
   });
 
+  const shareable = players.map(player => ({ ...player, ranking: player.ranking.map(item => item.label) }));
   const saved = saveBlindRanking({
-    variant: game.variant, challenge: game.challenge,
-    players: players.map(player => ({ ...player, ranking: player.ranking.map(item => item.label) })),
+    variant: game.variant, challenge: game.challenge, players: shareable,
   });
   const status = textElement('p', saved ? 'Saved on this device.' : 'This browser could not save the ranking.');
   status.setAttribute('role', 'status');
-  actions.prepend(gameButton('Copy Ranking', async () => {
-    const summary = [game.challenge, ...players.flatMap(player => [
-      '', player.name, ...player.ranking.map((item, index) => `${index + 1}. ${item.label}`),
-      ...player.awards,
-    ])].join('\n');
-    try {
-      await navigator.clipboard.writeText(summary);
-      status.textContent = 'Ranking copied.';
-    } catch {
-      status.replaceChildren(textElement('span', 'Copy this ranking manually.'));
-      const field = document.createElement('textarea');
-      field.readOnly = true;
-      field.value = summary;
-      field.setAttribute('aria-label', 'Ranking to copy');
-      status.append(field);
-      field.select();
-    }
-  }), gameButton('New Challenge', () => {
+  actions.prepend(...blindShareButtons(game.challenge, shareable, status).children, gameButton('New Challenge', () => {
     returnHome();
     const select = setup.elements.namedItem('blindChallenge');
     select.value = 'random';
@@ -133,6 +201,19 @@ function finalizeBlindResults(game, results, actions) {
   }));
   const content = [heading, results];
   if (players.length > 1) {
+    const reviewed = players.filter(player => player.regret);
+    if (reviewed.length) {
+      const scores = reviewed.map(player => player.regret.score);
+      const label = score => `${reviewed.filter(player => player.regret.score === score)
+        .map(player => player.name).join(', ')} · ${score}%`;
+      const standings = document.createElement('section');
+      standings.className = 'regret-metrics';
+      standings.append(textElement('h3', 'Ranking Regret standings'),
+        textElement('p', `${reviewed.length} of ${players.length} players submitted an ideal ranking.`),
+        textElement('p', `Highest regret · ${label(Math.max(...scores))}`),
+        textElement('p', `Lowest regret · ${label(Math.min(...scores))}`));
+      content.push(standings);
+    }
     const comparison = document.createElement('section');
     comparison.className = 'blind-comparison';
     const details = document.createElement('div');
