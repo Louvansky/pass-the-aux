@@ -5,6 +5,13 @@ const { challengeCategories, drawAuxChallenges } = require('./aux-battle');
 const { normalizeSongText } = require('./public/aux-ballot');
 
 const artistsById = new Map(artists.map(artist => [artist.id, artist]));
+const songsByArtist = new Map();
+for (const song of songs) {
+  if (!songsByArtist.has(song.artistId)) songsByArtist.set(song.artistId, []);
+  songsByArtist.get(song.artistId).push(song);
+}
+const videosByArtist = new Map([...songsByArtist].map(([id, tracks]) =>
+  [id, tracks.filter(track => /^[\w-]{11}$/.test(track.youtubeId ?? ''))]));
 const mainTier = 'Very mainstream';
 const tiers = [mainTier, 'Low-key mainstream', 'Regional', 'Emerging', 'Underrated'];
 const genres = ['Hip-Hop', 'Rap', 'R&B', 'All genres', 'Pop', 'Afrobeats', 'Dancehall', 'Reggae', 'Haitian Kompa', 'Rap Kreyol', 'Latin', 'Gospel', 'Rock', 'Jazz'];
@@ -51,7 +58,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -89,6 +96,10 @@ function validateSettings(settings) {
   if (Object.hasOwn(settings, 'challengeCategory') &&
       (settings.mode !== 'Aux Battle' || !challengeCategories.includes(settings.challengeCategory) || settings.players < 2)) {
     return 'Choose a supported Aux Battle challenge and 2–6 players.';
+  }
+  if (Object.hasOwn(settings, 'previewOnly') &&
+      (typeof settings.previewOnly !== 'boolean' || settings.mode !== 'Blind Rankings' || settings.content !== 'Artists')) {
+    return 'The video preview pool is available for Blind Rankings artists.';
   }
   if (settings.mode === 'Album Rankings' && settings.content !== 'Albums') {
     return 'Album Rankings requires Albums as the content type.';
@@ -149,8 +160,15 @@ function interleave(groups) {
   return result;
 }
 
-function orderPicks(entries, balanced) {
-  const random = shuffle(entries);
+function hasArtistPreview(entry) {
+  return Boolean(videosByArtist.get(entry.artistId)?.length);
+}
+
+function orderPicks(entries, balanced, featurePreviews = false) {
+  let random = shuffle(entries);
+  if (featurePreviews) {
+    random = interleave([random.filter(hasArtistPreview), random.filter(entry => !hasArtistPreview(entry))]);
+  }
   if (!balanced) return spreadArtists(random);
   const groups = new Map(tiers.map(tier => [tier, []]));
   for (const entry of random) groups.get(entry.popularity).push(entry);
@@ -176,9 +194,11 @@ function generate(settings) {
   const legacyTiers = { Mainstream: mainTier, 'Lesser-known': 'Low-key mainstream' };
   const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
   const balanced = popularity === 'Balanced mix';
+  const artistRound = settings.mode === 'Blind Rankings' && settings.content === 'Artists';
   const matches = pools[settings.content].filter(entry => {
     const artist = artistsById.get(entry.artistId);
-    return (!settings.artist || artist.name === settings.artist) &&
+    return (!settings.previewOnly || hasArtistPreview(entry)) &&
+      (!settings.artist || artist.name === settings.artist) &&
       matchesGenre(entry, settings.genre) &&
       (!settings.subgenre || settings.subgenre === 'Any subgenre' || entry.subgenre === settings.subgenre) &&
       matchesEra(settings.era, entry.year) &&
@@ -205,7 +225,14 @@ function generate(settings) {
   const fresh = uniqueEntries(matches.filter(entry => !recent.has(entry.id)));
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
   const limit = settings.rounds + (settings.mode === 'Head-to-Head' ? 1 : 0);
-  const selections = [...orderPicks(fresh, balanced), ...orderPicks(repeats, balanced)].slice(0, limit);
+  const selections = [...orderPicks(fresh, balanced, artistRound), ...orderPicks(repeats, balanced, artistRound)]
+    .slice(0, limit).map(entry => {
+      if (!artistRound) return entry;
+      const tracks = hasArtistPreview(entry) ? videosByArtist.get(entry.artistId) : songsByArtist.get(entry.artistId);
+      if (!tracks?.length) return entry;
+      const { id, title, youtubeId, youtubeStart } = tracks[Math.floor(Math.random() * tracks.length)];
+      return { ...entry, previewTrack: { id, title, artist: entry.artist, youtubeId, youtubeStart } };
+    });
 
   const challenges = settings.mode === 'Aux Battle'
     ? selections.map(entry => {

@@ -45,7 +45,7 @@ Errors use the shape `{"error":"message"}`. The API returns `400` for invalid in
 
 ## Music catalog
 
-The catalog contains 339 artists, 919 songs, and 561 albums and mixtapes as of Stage 5.
+The catalog contains 382 artists, 1,043 songs, and 628 albums and mixtapes.
 
 | File | Records |
 | --- | --- |
@@ -62,6 +62,8 @@ In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autopl
 ## Play Blind Rankings
 
 Choose Artists, Songs, or Albums, adjust the filters, select one to six players, and choose **Start Game**. Each open rank locks as soon as it is picked. Songs and albums link to a verified catalog video when available, with a YouTube search as a fallback. On a shared device, pass it after each turn. Every player gets the same picks in the same order, and results appear together after the last player finishes.
+
+Artist rounds draw a related catalog song once per pick, using verified videos when available. The on-screen player attempts to start a 25-second excerpt when it comes into view. Use Play if the browser blocks autoplay. If the song has no verified video, its title and a YouTube search link are shown. Choose **YouTube previews only** in Artist pool to draw exclusively from artists with verified videos. That option sends `previewOnly: true` to `POST /api/generate` and still applies the selected filters.
 
 If the catalog has fewer matches than requested, the game runs with the available picks when at least two match. **Play Again** fetches a new draw with the same settings. **Return Home** brings back the setup. Rankings are held for the current game.
 

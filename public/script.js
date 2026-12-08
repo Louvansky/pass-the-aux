@@ -15,6 +15,7 @@ const auxMode = 'Aux Battle';
 const playableModes = [blindMode, headToHeadMode, albumMode, auxMode];
 const albumScope = document.querySelector('#album-scope');
 const artistSelect = setup.elements.namedItem('artist');
+const artistPreviewPool = document.querySelector('#artist-preview-pool');
 const nicknameFields = document.querySelector('#nickname-fields');
 let catalogOptions;
 let loadingCatalogOptions;
@@ -58,6 +59,9 @@ function updateSetup(mode) {
   const album = mode === albumMode;
   const aux = mode === auxMode;
   setup.elements.namedItem('content').disabled = album || aux;
+  const artistBlind = mode === blindMode && setup.elements.namedItem('content').value === 'Artists';
+  document.querySelector('#artist-preview-label').hidden = !artistBlind;
+  artistPreviewPool.disabled = !artistBlind;
   const players = setup.elements.namedItem('players');
   players.options[0].disabled = aux;
   if (aux && players.value === '1') players.value = '2';
@@ -144,6 +148,7 @@ setup.addEventListener('submit', async (event) => {
   settings.players = Number(settings.players);
   settings.rounds = Number(settings.rounds);
   if (settings.mode === albumMode) settings.content = 'Albums';
+  if (!artistPreviewPool.disabled && artistPreviewPool.value === 'videos') settings.previewOnly = true;
   if (settings.mode === auxMode) {
     settings.content = 'Songs';
     settings.category = 'Best overall';
@@ -178,7 +183,9 @@ setup.addEventListener('submit', async (event) => {
     }
     if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
-        preview.textContent = `${settings.mode} needs at least two matches. Try broader filters.`;
+        preview.textContent = settings.previewOnly
+          ? 'Only one artist with a verified video matches. Broaden the filters or choose All matching artists.'
+          : `${settings.mode} needs at least two matches. Try broader filters.`;
         return;
       }
       preview.textContent = '';
@@ -248,7 +255,7 @@ function showGameContent(title, ...elements) {
   const player = gameContent.querySelector('.song-preview iframe');
   if (player) {
     previewObserver = new IntersectionObserver(([entry], observer) => {
-      if (entry.intersectionRatio < 0.5) return;
+      if (!player.isConnected || entry.intersectionRatio < 0.5) return;
       player.src = player.dataset.preview;
       observer.disconnect();
     }, { threshold: 0.5 });
@@ -284,10 +291,8 @@ function listeningLink(item) {
   return link;
 }
 
-function songPreview(items) {
-  const tracks = game.content === 'Songs'
-    ? items.filter(item => /^[\w-]{11}$/.test(item.youtubeId ?? ''))
-    : [];
+function songPreview(items, duration = 0) {
+  const tracks = items.filter(item => /^[\w-]{11}$/.test(item.youtubeId ?? ''));
   if (!tracks.length) return [];
 
   const section = document.createElement('section');
@@ -304,7 +309,8 @@ function songPreview(items) {
     const start = Number.isSafeInteger(track.youtubeStart) && track.youtubeStart >= 0
       ? track.youtubeStart : 45;
     const params = new URLSearchParams({ autoplay: '1', start: String(start), playsinline: '1' });
-    player.title = `YouTube preview for ${itemLabel(track)}`;
+    if (duration) params.set('end', String(start + duration));
+    player.title = `YouTube preview for ${track.title} — ${track.artist}`;
     player.dataset.preview = `https://www.youtube-nocookie.com/embed/${track.youtubeId}?${params}`;
   }
 
@@ -336,7 +342,21 @@ function selectionCard(item, label) {
 
 function renderTurn() {
   const { selections, player, pick, rankings } = game;
-  const current = selectionCard(selections[pick], `${game.genre} · ${game.era}`);
+  const item = selections[pick];
+  const current = selectionCard(item, `${game.genre} · ${game.era}`);
+  const stage = document.createElement('div');
+  stage.className = 'blind-stage';
+  stage.append(current);
+  if (game.content === 'Artists' && item.previewTrack) {
+    const soundtrack = document.createElement('div');
+    soundtrack.className = 'blind-soundtrack';
+    const player = songPreview([item.previewTrack], 25);
+    soundtrack.append(textElement('h4', `${player.length ? 'Song preview' : 'Suggested track'} · ${item.previewTrack.title}`),
+      ...player, listeningLink(item.previewTrack));
+    stage.append(soundtrack);
+  } else if (game.content === 'Songs') {
+    stage.append(...songPreview([item]));
+  }
 
   const positions = document.createElement('ol');
   positions.className = 'blind-positions';
@@ -355,10 +375,15 @@ function renderTurn() {
   progress.max = selections.length;
   progress.value = pick;
   progress.setAttribute('aria-label', 'Picks ranked this turn');
-  showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`,
-    progress, current, ...songPreview([selections[pick]]), textElement('p', game.criterion === 'Best overall'
+  const board = document.createElement('section');
+  board.className = 'blind-rank-board';
+  board.append(textElement('h4', 'Your ranking board'), textElement('p', game.criterion === 'Best overall'
       ? 'Choose an open rank. Your pick locks immediately.'
       : `Rank by ${game.criterion.toLowerCase()}. Your pick locks immediately.`), positions);
+  const layout = document.createElement('div');
+  layout.className = 'blind-round';
+  layout.append(stage, board);
+  showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`, progress, layout);
 }
 
 function placeItem(player, pick, position) {
@@ -409,7 +434,8 @@ function renderMatchup() {
     cards.append(card);
   }
   showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`,
-    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards, ...songPreview([incumbent, challenger]));
+    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards,
+    ...(game.content === 'Songs' ? songPreview([incumbent, challenger]) : []));
 }
 
 function renderAlbumOrder(focusPosition) {

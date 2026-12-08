@@ -125,3 +125,13 @@ Local Chrome checks at 1440, 390, and 320 pixels completed a three-player game w
 ## Stage 7 local verification
 
 Local API and Chrome checks passed for deterministic scoring, unavailable traits, artist and album metadata, malformed and oversized requests, retry feedback, player switching, identical and reversed orders, previous shared challenges, and reset on reload. Browser checks passed at 1440, 390, and 320 pixels. Blind Rankings, Head-to-Head, Album Rankings, and Aux Battle regression checks also passed at those widths. Deployed manual checks remain pending.
+
+## Blind artist previews manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T59 | Choose Blind Rankings, Artists, Hip-Hop, and YouTube previews only. Start at phone and laptop widths. | The artist reveal shows one pick and a titled YouTube sample. The player attempts to start partway through the track. Rank slots remain available and placed picks lock. | Pending |
+| T60 | Run a two-player artist game with videos. Compare the clip shown for the same artist on both turns. | Both players see the same track and timestamp. Placing a pick or passing the device removes the old video embed. | Pending |
+| T61 | Select a genre with no verified previews. Try YouTube previews only, then All matching artists. | The video-only pool explains the lack of matches. All matching artists can suggest a related track with a YouTube search link. | Pending |
+
+Local checks passed for catalog relationships, video-only draws in all three decade groups, random track choices, and the identical clip shown to both players. Chrome checks passed at 1440, 390, and 320 pixels with the YouTube requests stubbed. Live audio and deployed behavior remain pending.

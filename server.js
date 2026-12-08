@@ -48,6 +48,9 @@ app.post('/api/generate', requireJson, parseJson, (request, response) => {
 
   const result = generate(request.body);
   if (!result) {
+    if (request.body.previewOnly) {
+      return response.status(422).json({ error: 'No artists with verified videos match these filters. Try All matching artists or broaden the filters.' });
+    }
     return response.status(422).json({ error: 'No catalog items match all selected filters. Try any subgenre, a broader era, or clear the mood, situation, or popularity filter.' });
   }
   response.json(result);
