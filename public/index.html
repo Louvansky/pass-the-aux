@@ -90,6 +90,9 @@
           <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
           <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Artist pool</span><select id="artist-preview-pool"><option value="all" selected>All matching artists</option><option value="videos">Artists with verified videos</option></select></label>
           <label id="blind-sound-label"><span>Game sound effects</span><input id="blind-sound" type="checkbox"></label>
+          <label hidden><span>Head-to-Head variation</span><select name="headVariant" disabled><option>King of the Hill</option><option>Civil War</option><option>Quick Fire</option><option>Cross-Genre Clash</option><option>Heavyweight Battles</option></select></label>
+          <label hidden><span>Championship challenge</span><select name="headChallenge" disabled><option value="">Use ranking criterion</option><option value="custom">Custom question</option></select></label>
+          <label hidden><span>Your championship question</span><input name="headQuestion" maxlength="160" disabled required></label>
           <label id="blind-variant-label"><span>Blind variation</span><select name="blindVariant"><option>Classic Mode</option><option>Chaos Mode</option><option>Against the Clock</option><option>Controversial Rankings</option><option>Hidden Gems</option><option>Discography Mode</option></select></label>
           <label id="blind-challenge-label"><span>Ranking challenge</span><select name="blindChallenge"><option value="random">Random challenge</option><option value="custom">Custom question</option></select></label>
           <label id="blind-question-label" hidden><span>Your question</span><input name="blindQuestion" maxlength="160" disabled required></label>
@@ -110,7 +113,7 @@
           <label><span><i aria-hidden="true">◇</i>Situation</span><select name="situation"><option>Any situation</option><option>Late-night drive</option><option>Gym</option><option>Party</option><option>Date night</option><option>Relaxing</option><option>Reflection</option></select></label>
           <label><span><i aria-hidden="true">☆</i>Artist popularity</span><select name="popularity"><option>Balanced mix</option><option>Very mainstream</option><option>Low-key mainstream</option><option>Regional</option><option>Emerging</option><option>Underrated</option></select></label>
           <label><span><i aria-hidden="true">♧</i>Players</span><select name="players"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-          <label><span><i aria-hidden="true">↻</i><span id="rounds-label">Rounds</span></span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option><option>15</option></select></label>
+          <label><span><i aria-hidden="true">↻</i><span id="rounds-label">Rounds</span></span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option><option>15</option><option>20</option></select></label>
           <label id="album-scope-label" hidden><span>Album pool</span><select id="album-scope"><option value="various">Different artists</option><option value="discography">One artist’s discography</option></select></label>
           <label id="discography-label" hidden><span>Discography artist</span><select name="artist" disabled required><option value="">Choose an artist</option></select></label>
           <details class="nickname-settings">

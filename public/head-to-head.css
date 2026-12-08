@@ -24,3 +24,8 @@
   .head-competitor[data-outcome='winner'] { transform: scale(1.025); }
   @keyframes head-versus-in { from { transform: scale(.65); opacity: 0; } }
 }
+.head-timer { color: #ffe0a0; margin-block: .6rem; font-weight: 900; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .head-timer { animation: head-clock 1s ease-in-out 5; }
+  @keyframes head-clock { 50% { opacity: .58; } }
+}
