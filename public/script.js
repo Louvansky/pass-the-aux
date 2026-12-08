@@ -392,10 +392,23 @@ function renderTurn() {
   positions.className = 'blind-positions';
   rankings[player].forEach((placed, position) => {
     const slot = document.createElement('li');
+    const rank = position + 1;
+    const number = textElement('span', String(rank).padStart(2, '0'));
+    number.className = 'blind-rank-number';
     if (placed) {
-      slot.append(textElement('span', `Rank ${position + 1} · ${itemLabel(placed)} · Locked`));
+      const locked = document.createElement('div');
+      locked.className = 'blind-rank-tile blind-rank-locked';
+      number.setAttribute('aria-label', `Rank ${rank}`);
+      const detail = textElement('strong', itemLabel(placed));
+      detail.append(textElement('small', 'Locked'));
+      locked.append(number, detail);
+      slot.append(locked);
     } else {
-      slot.append(gameButton(`Rank ${position + 1}`, () => placeItem(player, pick, position)));
+      const button = gameButton(`Rank ${rank}`, () => placeItem(player, pick, position));
+      button.classList.add('blind-rank-tile');
+      button.setAttribute('aria-label', `Rank ${rank}`);
+      button.replaceChildren(number, textElement('span', 'Place here'));
+      slot.append(button);
     }
     positions.append(slot);
   });
@@ -407,7 +420,11 @@ function renderTurn() {
   progress.setAttribute('aria-label', 'Picks ranked this turn');
   const board = document.createElement('section');
   board.className = 'blind-rank-board';
-  board.append(textElement('h4', 'Your ranking board'), textElement('p', game.criterion === 'Best overall'
+  const boardHeader = document.createElement('div');
+  boardHeader.className = 'blind-board-header';
+  boardHeader.append(textElement('h4', 'Your ranking board'),
+    textElement('span', `${rankings[player].filter(Boolean).length}/${selections.length} locked`));
+  board.append(boardHeader, textElement('p', game.criterion === 'Best overall'
       ? 'Choose an open rank. Your pick locks immediately.'
       : `Rank by ${game.criterion.toLowerCase()}. Your pick locks immediately.`), positions);
   const layout = document.createElement('div');
@@ -523,6 +540,7 @@ function gameEndActions() {
 function renderResults() {
   const results = document.createElement('div');
   results.className = 'blind-results';
+  if (game.mode === blindMode) results.classList.add('blind-finale');
   game.names.forEach((name, index) => {
     const column = document.createElement('div');
     const list = document.createElement('ol');

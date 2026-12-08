@@ -421,19 +421,91 @@ section:target { border-color: #9b52bf; }
 .blind-soundtrack h4, .blind-rank-board h4 { margin: 0 0 8px; color: #ebc1ff; }
 .blind-soundtrack a { color: var(--purple); }
 .blind-rank-board {
-  padding: 14px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--surface);
+  padding: clamp(10px, 2vw, 18px);
+  border: 1px solid #7953a1;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top right, #44205f, transparent 63%), #1a1227;
+  box-shadow: 0 12px 28px #120a1d66;
 }
-.blind-rank-board p { margin: 0 0 12px; color: var(--muted); }
-.blind-rank-board .blind-positions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.blind-rank-board .blind-positions button {
-  background: linear-gradient(135deg, #7131a9, #3c2158);
-  border-color: #a661d6;
-  box-shadow: inset 0 1px 0 #ffffff22;
+.blind-board-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
-.blind-rank-board .blind-positions button:hover { background: linear-gradient(135deg, #873ebd, #512573); }
+.blind-board-header h4 { font-size: clamp(1rem, 2.5vw, 1.35rem); color: #faf6ff; }
+.blind-board-header > span {
+  padding: 3px 8px;
+  border: 1px solid #a566ca;
+  border-radius: 20px;
+  color: #f1d6ff;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.blind-rank-board p { margin: 4px 0 12px; color: var(--muted); }
+.blind-rank-board .blind-positions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.blind-positions .blind-rank-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 90px;
+  padding: 10px;
+  border-radius: 9px;
+  text-align: left;
+}
+.blind-rank-board .blind-rank-tile.primary {
+  border-color: #b46de6;
+  background: linear-gradient(145deg, #7639b6, #42215e 75%);
+  box-shadow: inset 0 1px 0 #ffffff25, 0 3px 0 #241431;
+}
+.blind-rank-board .blind-rank-tile.primary:hover {
+  border-color: #f2b7ff;
+  background: linear-gradient(145deg, #9750dc, #5e307e 75%);
+  box-shadow: inset 0 1px 0 #ffffff25, 0 3px 0 #241431, 0 0 15px #ae59e652;
+}
+.blind-positions .blind-rank-tile span {
+  display: block;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+.blind-positions .blind-rank-number {
+  font-size: clamp(1.55rem, 3.5vw, 2.3rem);
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.blind-positions .blind-rank-locked {
+  border: 1px solid #458380;
+  background: linear-gradient(145deg, #1c4848, #15262e 75%);
+}
+.blind-rank-locked .blind-rank-number, .blind-rank-locked small { color: #a2f4dc; }
+.blind-rank-locked small { display: block; margin-top: 4px; font-weight: 650; }
+.blind-finale { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.blind-finale > div {
+  background: linear-gradient(140deg, #38214e, #191424 64%);
+  border-color: #765499;
+  padding: clamp(12px, 2vw, 18px);
+}
+.blind-finale h3 { margin-bottom: 10px; font-size: 1.2rem; }
+.blind-finale .rank-cards li { min-height: 50px; }
+.blind-finale .rank-cards li:first-child {
+  background: linear-gradient(105deg, #75422a, #3f293b);
+  border-color: #e5aa69;
+  color: #fff2d8;
+  font-weight: 750;
+}
+.blind-finale .rank-cards li:first-child::before { background: #ffd08a; color: #331f32; }
 @media (max-width: 680px) {
   .blind-round { grid-template-columns: minmax(0, 1fr); }
 }

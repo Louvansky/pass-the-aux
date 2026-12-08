@@ -134,7 +134,10 @@ Local API and Chrome checks passed for deterministic scoring, unavailable traits
 | T60 | Run a two-player artist game with videos. Compare the clip shown for the same artist on both turns. | Both players see the same track and timestamp. Placing a pick or passing the device removes the old video embed. | Pending |
 | T61 | Select a genre with no verified previews. Try YouTube previews only, then All matching artists. | The video-only pool explains the lack of matches. All matching artists can suggest a related track with a YouTube search link. | Pending |
 | T62 | Close a Blind Rankings preview, reopen it with Play song preview, then press Escape or choose Back to ranking. | Audio stops when the popup closes and the rank board is available. No tab is opened by the preview. | Pending |
+| T63 | Play a shared Blind Rankings game at phone and laptop widths. Fill ranks out of order and compare the final lists. | Open and locked slots look distinct, the lock count updates, and each player's first-place pick is highlighted. | Pending |
 
 Local checks passed for catalog relationships, video-only draws in all three decade groups, random track choices, and the identical clip shown to both players. Chrome checks passed at 1440, 390, and 320 pixels with the YouTube requests stubbed. Live audio and deployed behavior remain pending.
 
 Local popup checks verified automatic opening, Back to ranking, Escape, reopening, and removal of the video source when the popup closes.
+
+The updated rank board and two-player results passed local Chrome checks at 1440, 390, and 320 pixels with YouTube requests stubbed. The deployed check remains pending.
