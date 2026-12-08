@@ -740,9 +740,9 @@ function renderMatchup() {
   progress.max = total;
   progress.value = pick + 1;
   progress.setAttribute('aria-label', 'Matchup progress');
-  const streak = history.findLastIndex(round => round.winner?.id !== incumbent.id);
-  const commentary = history.length
-    ? `${incumbent.title} has won ${history.length - streak - 1} straight. Can ${challenger.title} take the crown?`
+  const streak = history.length - history.findLastIndex(round => round.winner?.id !== incumbent.id) - 1;
+  const commentary = streak
+    ? `${incumbent.title} has won ${streak} straight. Can ${challenger.title} take the crown?`
     : `${incumbent.title} and ${challenger.title} open the championship.`;
   const board = document.createElement('div');
   board.className = 'head-versus';
@@ -808,7 +808,8 @@ function renderMatchup() {
     listen.setAttribute('aria-label', `Listen to ${item.title}`);
     listen.setAttribute('aria-expanded', 'false');
     listenButtons.push(listen);
-    card.append(textElement('p', label), rankingArtwork(item), textElement('h3', itemLabel(item)), choose, listen);
+    const strap = streak && side === 'champion' ? `♛ ${label} · ${streak} straight` : label;
+    card.append(textElement('p', strap), rankingArtwork(item), textElement('h3', itemLabel(item)), choose, listen);
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
@@ -892,6 +893,13 @@ function gameEndActions(challenge, replayLabel = 'Play Again') {
 }
 
 function renderResults(selectedPlayer = 0) {
+  if (game.mode === headToHeadMode) {
+    const results = game.histories.map(history => summarizeChampionship(history, game.headVariant));
+    const scenes = results.map((result, i) => championshipResult(game.histories[i], result, game.names[i], result.awards));
+    showGameContent('Head-to-Head Championship', textElement('p', game.challenge), ...scenes,
+      gameEndActions(undefined, 'Run It Back'));
+    return;
+  }
   if (game.mode === blindMode) {
     document.body.classList.add('blind-results-mode');
     playBlindTone('finish');
@@ -915,28 +923,16 @@ function renderResults(selectedPlayer = 0) {
     list.className = 'rank-cards';
     list.setAttribute('role', 'list');
     column.append(textElement('h3', name));
-    if (game.mode === headToHeadMode) {
-      const history = game.histories[index];
-      column.append(textElement('p', `Overall winner: ${history.findLast(round => round.winner)?.winner.title ?? 'No champion selected'}`),
-        textElement('h4', 'Matchup history'));
-      for (const { winner, loser } of history) {
-        list.append(textElement('li', winner ? `${itemLabel(winner)} beat ${itemLabel(loser)}` : 'Skipped matchup'));
-      }
-    } else {
-      if (game.mode === albumMode) column.append(textElement('p', `Criterion: ${game.criterion}`));
-      for (const item of game.rankings[index]) list.append(textElement('li', itemLabel(item)));
-    }
+    column.append(textElement('p', `Criterion: ${game.criterion}`));
+    for (const item of game.rankings[index]) list.append(textElement('li', itemLabel(item)));
     column.append(list);
     results.append(column);
   });
-  const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
-    game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
+  const title = game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
   const actions = gameEndActions();
-  if (game.mode !== headToHeadMode) {
-    recordCompletedRankings(game);
-    const profileLink = textElement('a', 'View Listener Profiles');
-    profileLink.href = '#profile';
-    actions.append(profileLink);
-  }
+  recordCompletedRankings(game);
+  const profileLink = textElement('a', 'View Listener Profiles');
+  profileLink.href = '#profile';
+  actions.append(profileLink);
   showGameContent(title, results, actions);
 }

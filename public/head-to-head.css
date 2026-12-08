@@ -32,3 +32,16 @@
 .head-listening { max-width: 680px; margin: .65rem auto; text-align: left; }
 .head-listening:empty { display: none; }
 .head-competitor .primary[aria-expanded] { background: #171022; border-color: var(--accent); }
+.head-results { max-width: 1120px; margin: 1rem auto; }
+.head-results-hero { background: radial-gradient(at 80% 20%, #7e2047, #391d57 50%, #170f23); }
+.head-breakdown, .head-trophies > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
+.head-breakdown details { padding: 1rem; border: 1px solid #755093; border-radius: .65rem; background: #1a1125; }
+.head-breakdown summary { cursor: pointer; font-weight: 800; color: #e5bbff; }
+.head-breakdown ol { padding-left: 1.4rem; }
+.head-breakdown li { padding-block: .3rem; }
+.head-trophies { margin-block: 1rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .head-results-hero { animation: head-versus-in .5s ease-out both; }
+  .head-results-hero .result-crown { animation: crown-glow 1s .3s ease-out both; }
+  .head-trophy-new { animation: head-versus-in .45s .35s ease-out both; }
+}
