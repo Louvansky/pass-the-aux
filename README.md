@@ -68,7 +68,7 @@ Choose a content type, variant, ranking size, and challenge. Select a catalog qu
 | --- | --- |
 | Classic Mode | Reveal one mystery pick at a time and lock it into any open rank. |
 | Chaos Mode | Use up to three different power-ups, then review the completed ranking before finishing. |
-| Against the Clock | Each reveal starts a ten-second timer. At zero the app randomly places that pick in an open slot. Music previews open on demand in this variant. |
+| Against the Clock | Each reveal starts a ten-second timer. At zero the app randomly places that pick in an open slot. Verified previews appear inline and attempt autoplay when visible, leaving the rank buttons available. |
 | Controversial Rankings | The server looks for close matches in a bounded sample using subgenre, genre, era, and shared characteristic tags. |
 | Hidden Gems | Draw from low-key mainstream, regional, and underrated entries within the selected filters. |
 | Discography Mode | Draw songs or albums for one artist while applying the genre, era, mood, subgenre, and popularity filters. |

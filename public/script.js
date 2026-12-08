@@ -464,7 +464,8 @@ function renderTurn(openListeningPopup = false) {
   const trackIndex = turn.trackIndexes.get(item.id) ?? 0;
   const track = turn.revealed ? tracks[trackIndex] : undefined;
   const [preview] = track ? songPreview([track], game.content === 'Songs' ? 0 : 25) : [];
-  const popup = preview ? songPopup(track, preview) : null;
+  const timed = game.variant === 'Against the Clock';
+  const popup = preview && !timed ? songPopup(track, preview) : null;
   if (track && game.content !== 'Songs' && track.id) {
     const { initial, sampled } = game.listeningHistory;
     if (!initial.has(item.id)) initial.set(item.id, track.id);
@@ -479,7 +480,7 @@ function renderTurn(openListeningPopup = false) {
     const reveal = gameButton('Reveal', () => {
       if (!reveal.isConnected || turn.revealed) return;
       turn.revealed = true;
-      if (game.variant === 'Against the Clock') turn.deadline = performance.now() + 10_000;
+      if (timed) turn.deadline = performance.now() + 10_000;
       playBlindTone('reveal');
       renderTurn();
     });
@@ -508,6 +509,7 @@ function renderTurn(openListeningPopup = false) {
       heading.setAttribute('aria-live', 'polite');
       soundtrack.append(heading);
       if (popup) controls.append(popup.open);
+      else if (preview) soundtrack.append(preview);
       else soundtrack.append(textElement('p', 'No verified in-game video for this track. Use the YouTube search below.'));
       controls.append(listeningLink(track));
       if (tracks.length > 1) {
@@ -515,7 +517,7 @@ function renderTurn(openListeningPopup = false) {
           const button = gameButton('Another Song', () => {
             if (!button.isConnected || game.blindTurns[player] !== turn || turn.queue[0]?.id !== item.id) return;
             turn.trackIndexes.set(item.id, (trackIndex + 1) % tracks.length);
-            renderTurn(inPopup || game.variant !== 'Against the Clock');
+            renderTurn(inPopup || !timed);
           });
           return button;
         };
@@ -546,6 +548,7 @@ function renderTurn(openListeningPopup = false) {
   progress.setAttribute('aria-label', 'Picks ranked this turn');
   const layout = document.createElement('div');
   layout.className = 'blind-round';
+  if (timed) layout.classList.add('blind-timed-round');
   layout.append(stage, renderBlindBoard(turn, player, item));
   const powers = game.variant === 'Chaos Mode' ? [renderBlindPowers(turn)] : [];
   const next = turn.queue[1];
@@ -570,7 +573,7 @@ function renderTurn(openListeningPopup = false) {
     layout, ...powers, gameButton('Return Home', returnHome));
   if (popup) {
     gameContent.append(popup.dialog);
-    if (openListeningPopup || (game.variant !== 'Against the Clock' && !turn.previewed?.has(item.id))) {
+    if (openListeningPopup || !turn.previewed?.has(item.id)) {
       (turn.previewed ??= new Set()).add(item.id);
       popup.show();
     }
