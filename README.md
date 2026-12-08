@@ -101,7 +101,7 @@ Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded t
 | 51–75% | You Sold the Aux |
 | 76–100% | Generational Fumble |
 
-The results reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use available catalog artwork and merge roles when one pick qualifies for several. Use **Player results** to switch recaps in a shared-device game.
+Blind Rankings opens a dedicated post-game stage for Ranking Regret and the results. The champion spotlight crowns the first-place pick, and the ranking boards distinguish gold, silver, and bronze. The results reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use catalog artwork and combine roles when one pick qualifies for several. Added portraits are linked to verified performer profiles in the artist catalog, with record-style fallback artwork when a photo is missing. Use **Player results** to switch recaps in a shared-device game.
 
 The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. Under **Share My Ranking**, **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available. **Download Results Image** exports a 1080 × 1920 PNG for the selected player with both available orders and earned achievements. The export draws its record artwork locally and works when remote cover art is unavailable.
 

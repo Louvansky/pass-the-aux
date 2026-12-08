@@ -197,3 +197,14 @@ Local scoring checks passed for 2, 3, 5, 7, 10, and 15 picks, all title boundari
 | T89 | Enable reduced motion and switch between two players with different regret scores. | Each recap shows its actual theme and score immediately, and the comparison still uses the original rankings. | Pending |
 
 Chrome checks passed at 1440, 390, and 320 pixels for the gauge, skipping animations, reduced motion, distinct spotlights, earned achievements, side-by-side rankings, replay, and the 1080 × 1920 PNG download with artwork requests blocked. The original and ideal orders retained their existing saved structure. Head-to-Head, Album Rankings, and Aux Battle regression checks passed. Deployed manual cases remain pending.
+
+## Blind Rankings awards stage manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T90 | Complete a Blind Rankings turn. Inspect the regret choices and stage at laptop and phone widths, then choose Keep My Ranking. | The homepage slogan and dashboard sections are hidden. Fix My Ranking stands out. The final stage crowns the first-place pick and uses a variation-specific headline. | Pending |
+| T91 | Save an ideal ranking where the top pick was also the biggest promotion. | One winner spotlight shows both roles. The other highlights remain distinct, the first three ranks use gold, silver, and bronze, and the regret gauge is visible. | Pending |
+| T92 | Open the results with artwork blocked, then download an image. Use Run It Back or Return Home. | The stage uses a record-art fallback. Download still succeeds. Leaving results restores the normal dashboard view. | Pending |
+| T93 | Finish Discography Mode and look at the earned award with motion enabled and reduced. | The achievement uses a trophy design. Entrance effects respect reduced motion, and all action buttons remain usable. | Pending |
+
+Local Chrome checks passed at 1440, 390, and 320 pixels for the immersive stage, winner spotlight, player switching, regret gauge and comparison, reduced motion, image fallback, clipboard, and PNG export. The 320-pixel check also covered keeping the original ranking and returning to the Profile section. Local Head-to-Head and Album Rankings regression checks passed. Live artwork rendering and deployed manual cases remain pending.

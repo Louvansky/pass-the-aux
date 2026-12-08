@@ -84,7 +84,7 @@ function downloadBlindResults(challenge, player, status) {
     line(`${regret.score}%`, 64, 515, 142, '#fff0be');
     line(regretTitle(regret.score), 64, 570, 43);
   } else {
-    line('RANKING LOCKED', 64, 515, 76, '#fff0be');
+    line('THE AUX IS YOURS', 64, 515, 76, '#fff0be');
   }
 
   const hasIdeal = Boolean(regret);

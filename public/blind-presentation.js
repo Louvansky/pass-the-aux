@@ -36,9 +36,11 @@ function rankingArtwork(item) {
   const artwork = document.createElement('span');
   artwork.className = 'result-artwork';
   artwork.setAttribute('aria-hidden', 'true');
-  if (/^https:\/\/cdn-images\.dzcdn\.net\/images\/(?:artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/.test(item.artwork ?? '')) {
+  const source = item.resultArtwork ?? item.artwork ?? '';
+  const deezer = /^https:\/\/cdn-images\.dzcdn\.net\/images\/(?:artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/;
+  if (deezer.test(source)) {
     const image = document.createElement('img');
-    image.src = item.artwork;
+    image.src = source;
     image.alt = '';
     image.loading = 'lazy';
     image.addEventListener('error', () => image.remove(), { once: true });
@@ -47,8 +49,36 @@ function rankingArtwork(item) {
   return artwork;
 }
 
+function resultHeadliner(item, labels, movement) {
+  const poster = document.createElement('figure');
+  poster.className = 'result-headliner';
+  const crown = document.createElement('span');
+  crown.className = 'result-crown';
+  crown.setAttribute('aria-hidden', 'true');
+  const picture = rankingArtwork(item);
+  picture.classList.add('result-headliner-art');
+  const info = document.createElement('figcaption');
+  info.append(textElement('p', labels.join(' · ')), textElement('h3', itemLabel(item)));
+  if (movement?.change) {
+    info.append(textElement('p', `#${movement.from} → #${movement.to} · ${regretMovement(movement)}`));
+  }
+  poster.append(picture, crown, info);
+  return poster;
+}
+
+function originalResultHeadline(variant, turn) {
+  switch (variant) {
+    case 'Chaos Mode': return turn.powers.length ? 'Chaos Survived' : 'Cool Under Chaos';
+    case 'Against the Clock': return turn.autoPlaced ? 'The Clock Had Its Say' : 'Beat the Buzzer';
+    case 'Controversial Rankings': return 'The Verdict Is In';
+    case 'Hidden Gems': return 'Hidden Gems Take the Stage';
+    case 'Discography Mode': return 'Discography Decided';
+    default: return 'Your #1 Takes the Aux';
+  }
+}
+
 function reactionForRegret(result) {
-  if (!result) return 'Your blind picks stand.';
+  if (!result) return 'You kept your original order.';
   if (!result.score) return 'No regrets. You stood on business.';
   const promoted = result.promotions[0];
   if (result.score >= 76) return 'The aux is going to need a minute.';
@@ -74,6 +104,10 @@ function resultSpotlights(original, ideal, regret) {
   add(regret?.demotions[0]?.item, 'Biggest demotion', 'down');
   add(regret?.biggest[0]?.item, 'Most regretted placement', 'violet');
 
+  const winner = spotlights.get(final[0].id);
+  const crown = resultHeadliner(winner.item, winner.labels, regret?.movements.find(move => move.item.id === winner.item.id));
+  spotlights.delete(final[0].id);
+
   for (const { item, labels, tone } of spotlights.values()) {
     const card = document.createElement('article');
     card.className = 'result-spotlight';
@@ -85,8 +119,8 @@ function resultSpotlights(original, ideal, regret) {
     if (movement?.change) card.append(textElement('span', regretMovement(movement)));
     grid.append(card);
   }
-  section.append(textElement('h3', 'Spotlight'), grid);
-  return section;
+  section.append(textElement('h3', 'Biggest moves'), grid);
+  return { crown, moves: spotlights.size ? section : null };
 }
 
 function resultOrderList(title, ranking, movements) {
@@ -126,7 +160,10 @@ function resultAchievements(awards) {
     card.style.setProperty('--achievement-delay', `${Math.min(index, 8) * 80}ms`);
     const icon = textElement('span', awardSymbols[Object.keys(blindAwards).indexOf(award)]);
     icon.setAttribute('aria-hidden', 'true');
-    card.append(icon, textElement('h4', award), textElement('p', blindAwards[award]));
+    const trophy = document.createElement('div');
+    trophy.className = 'result-trophy';
+    trophy.append(icon);
+    card.append(trophy, textElement('h4', award), textElement('p', blindAwards[award]));
     grid.append(card);
   });
   section.append(grid);
@@ -153,17 +190,17 @@ function presentBlindResults(container, player, game) {
   }
   const copy = document.createElement('div');
   copy.className = 'result-hero-copy';
-  copy.append(textElement('p', `${player.name} · ${game.variant}`), textElement('h3', regret?.title ?? 'Ranking Locked'),
+  copy.append(textElement('p', `${player.name} · ${game.variant}`),
+    textElement('h3', regret?.title ?? originalResultHeadline(game.variant, turn)),
     textElement('p', reactionForRegret(regret)));
   if (regret) copy.append(textElement('p', `${regret.changedPositions} of ${original.length} picks moved`));
   const gauge = regret ? createRegretGauge() : null;
   if (gauge) {
     gauge.score(regret.score);
-    hero.append(gauge.element);
-  } else {
-    hero.append(rankingArtwork(original[0]));
+    copy.append(gauge.element);
   }
-  hero.append(copy, waveform);
+  const spotlights = resultSpotlights(original, ideal, regret);
+  hero.append(copy, spotlights.crown, waveform);
   const orders = document.createElement('section');
   orders.className = 'result-comparison result-reveal';
   const lists = document.createElement('div');
@@ -179,7 +216,9 @@ function presentBlindResults(container, player, game) {
   ]) {
     if (condition) orders.append(textElement('p', label));
   }
-  scene.append(hero, resultSpotlights(original, ideal, regret), orders);
+  scene.append(hero);
+  if (spotlights.moves) scene.append(spotlights.moves);
+  scene.append(orders);
   if (player.awards.length) scene.append(resultAchievements(player.awards));
   container.replaceChildren(scene);
 

@@ -55,23 +55,29 @@ function regretHighlightElements(highlights) {
 }
 
 function showRankingRegret() {
+  document.body.classList.add('blind-results-mode');
   const player = game.player;
   const original = Object.freeze([...game.rankings[player]]);
   game.rankings[player] = original;
   const introduction = textElement('p', 'Keep your locked order, or build the order you would choose after seeing every pick.');
   const prompt = document.createElement('section');
   prompt.className = 'regret-prompt';
-  prompt.append(textElement('h3', game.challenge), introduction);
+  const copy = document.createElement('div');
+  copy.className = 'regret-prompt-copy';
+  copy.append(textElement('p', game.challenge), textElement('h3', 'Would you give them the same spots?'), introduction);
   const keep = gameButton('Keep My Ranking', () => {
     if (keep.isConnected) finishTurn();
   });
   const fix = gameButton('Fix My Ranking', () => {
     if (fix.isConnected) editRankingRegret(player, original);
   });
+  fix.classList.add('regret-prompt-cta');
+  keep.classList.add('regret-prompt-keep');
   const actions = document.createElement('div');
   actions.className = 'blind-actions';
-  actions.append(keep, fix);
-  prompt.append(actions);
+  actions.append(fix, keep);
+  copy.append(actions);
+  prompt.append(copy, resultHeadliner(original[0], ['Your blind #1']));
   showGameContent(`Ranking Regret · ${game.names[player]}`, prompt);
 }
 

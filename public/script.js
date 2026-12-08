@@ -181,9 +181,11 @@ function loadCatalogOptions() {
 updateSetup(setup.elements.namedItem('mode').value);
 loadCatalogOptions();
 showSavedBlindRankings();
-document.querySelector('nav a[href="#home"]').addEventListener('click', () => {
-  if (game?.mode === blindMode) returnHome();
-});
+for (const link of document.querySelectorAll('.site-header a[href="#home"]')) {
+  link.addEventListener('click', () => {
+    if (game?.mode === blindMode) returnHome();
+  });
+}
 
 document.addEventListener('change', (event) => {
   if (event.target.form !== setup) return;
@@ -322,6 +324,7 @@ function showGamePanel() {
 }
 
 function renderPlayerTurn() {
+  document.body.classList.remove('blind-results-mode');
   if (game.mode === headToHeadMode) renderMatchup();
   else if (game.mode === albumMode) renderAlbumOrder();
   else renderTurn();
@@ -775,6 +778,7 @@ function returnHome() {
   clearInterval(blindClock);
   previewObserver?.disconnect();
   game = undefined;
+  document.body.classList.remove('blind-results-mode');
   gameContent.replaceChildren();
   gamePanel.hidden = true;
   setupGrid.hidden = false;
@@ -795,10 +799,12 @@ function gameEndActions(challenge, replayLabel = 'Play Again') {
 
 function renderResults() {
   if (game.mode === blindMode) {
+    document.body.classList.add('blind-results-mode');
     playBlindTone('finish');
     const actions = gameEndActions(game.challengeId, 'Run It Back');
     const profileLink = textElement('a', 'View Listener Profiles');
     profileLink.href = '#profile';
+    profileLink.addEventListener('click', returnHome);
     actions.append(profileLink);
     recordCompletedRankings(game);
     showGameContent('Blind Rankings Results', ...finalizeBlindResults(game, actions), actions);
