@@ -45,3 +45,6 @@
   .head-results-hero .result-crown { animation: crown-glow 1s .3s ease-out both; }
   .head-trophy-new { animation: head-versus-in .45s .35s ease-out both; }
 }
+.head-breakdown-compare { margin-block: 1rem; border: 1px solid #6a4589; border-radius: .7rem; padding: 1rem; }
+#championship-history details { margin-block: .45rem; }
+#championship-history summary { cursor: pointer; color: #e7b8ff; }

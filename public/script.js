@@ -279,9 +279,10 @@ function loadCatalogOptions() {
 updateSetup(setup.elements.namedItem('mode').value);
 loadCatalogOptions();
 showSavedBlindRankings();
+renderChampionshipHistory();
 for (const link of document.querySelectorAll('.site-header a[href="#home"]')) {
   link.addEventListener('click', () => {
-    if (game?.mode === blindMode) returnHome();
+    if (game && [blindMode, headToHeadMode].includes(game.mode)) returnHome();
   });
 }
 
@@ -894,10 +895,7 @@ function gameEndActions(challenge, replayLabel = 'Play Again') {
 
 function renderResults(selectedPlayer = 0) {
   if (game.mode === headToHeadMode) {
-    const results = game.histories.map(history => summarizeChampionship(history, game.headVariant));
-    const scenes = results.map((result, i) => championshipResult(game.histories[i], result, game.names[i], result.awards));
-    showGameContent('Head-to-Head Championship', textElement('p', game.challenge), ...scenes,
-      gameEndActions(undefined, 'Run It Back'));
+    renderHeadResults(game);
     return;
   }
   if (game.mode === blindMode) {
