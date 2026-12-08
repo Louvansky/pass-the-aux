@@ -282,3 +282,9 @@ The Another Song regression also passed at all three widths with Drake, Rylo Rod
 The playback report uses distinct artist/video pairs from the catalog. Public YouTube embed metadata was checked for newly linked uploads. The local Chrome regression used a player fixture and passed for Drake, Rylo Rodriguez, and NoCap at 1440, 390, and 320 pixels, including blocked-video retries, rank preservation, and fallback. Deployed playback remains pending.
 
 The final audit checked 1,287 new links against cached public YouTube embed responses and confirmed all previously linked artist videos remain in the catalog. Preview-only generation returned video-backed picks across six sampled genres. The 1,100 catalog simulations passed after the update.
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T111 | Reveal a pick whose linked clips are rejected by YouTube. Let the retries finish, then select Retry Preview. | The preview area stays the same size and shows an explanation and a YouTube link. Retrying uses one player and leaves the ranking intact. | Pending |
+
+Local Chrome fixture checks passed at 1440, 390, and 320 pixels for the stable fallback area, retrying with one player, and preserving locked ranks and Chaos power availability.

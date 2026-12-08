@@ -703,3 +703,18 @@ details.blind-soundtrack > summary { padding: 5px 0; }
 @media (max-width: 480px) {
   .genre-chips span, .genre-picker-toolbar button { min-height: 44px; }
 }
+
+.blind-preview-unavailable:not([hidden]) {
+  height: 100%;
+  min-height: 200px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .5rem;
+  padding: 1rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.blind-preview-unavailable p { margin: 0; color: var(--muted); }

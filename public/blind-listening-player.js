@@ -36,6 +36,20 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
   const preview = document.createElement('section');
   preview.className = 'song-preview';
   preview.setAttribute('aria-label', 'Song preview');
+  const unavailable = document.createElement('div');
+  unavailable.className = 'blind-preview-unavailable';
+  unavailable.hidden = true;
+  const retry = gameButton('Retry Preview', () => {
+    state.failed.clear();
+    state.seen.clear();
+    if (!hasYouTubeVideo(state.track)) state.track = playable[0];
+    update();
+    play();
+    frame?.focus({ preventScroll: true });
+  });
+  unavailable.append(textElement('strong', 'Preview unavailable'),
+    textElement('p', 'YouTube couldn’t play these clips here. You can retry or keep ranking.'), retry);
+  preview.append(unavailable);
   const metadata = document.createElement('div');
   metadata.className = 'blind-track-meta';
   metadata.setAttribute('aria-live', 'polite');
@@ -91,11 +105,13 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
     const track = state.track;
     const remaining = available().length;
     const inline = remaining > 0;
+    const exhausted = playable.length > 0 && !inline;
     metadata.hidden = !track;
-    preview.hidden = !inline;
+    preview.hidden = !inline && !exhausted;
+    unavailable.hidden = !exhausted;
     title.textContent = track?.title ?? '';
     artist.textContent = track?.artist ?? '';
-    if (hasYouTubeVideo(track) && inline) {
+    if (hasYouTubeVideo(track)) {
       thumbnail.hidden = false;
       thumbnail.src = `https://i.ytimg.com/vi/${track.youtubeId}/mqdefault.jpg`;
     } else {
@@ -103,7 +119,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
       thumbnail.removeAttribute('src');
     }
     feedback.textContent = inline ? 'If autoplay is blocked, tap play in the video.' :
-      track ? 'No playable in-game previews are available.' : 'No catalog tracks are available for this pick.';
+      exhausted ? 'All previews failed to play.' : track ? 'No in-game preview is linked for this pick.' : 'No catalog tracks are available for this pick.';
     another.hidden = remaining < 2;
     browse.hidden = remaining < 2 && (inline || tracks.length < 2);
     for (const { track: option, button } of choices) {
@@ -127,6 +143,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
     if (!candidates.length) {
       stop();
       update();
+      if (document.activeElement === another) retry.focus({ preventScroll: true });
       return;
     }
     if (candidates.every(track => state.seen.has(track.youtubeId))) state.seen.clear();
@@ -144,7 +161,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
   }
 
   function play() {
-    if (!panel.isConnected || !panel.open || preview.hidden) return;
+    if (!panel.isConnected || !panel.open || !available().length) return;
     const track = state.track;
     state.seen.add(track.youtubeId);
     remember(track);
@@ -167,10 +184,18 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
         if (!api || frame !== activeFrame || !panel.isConnected || !panel.open) return;
         player = new api.Player(activeFrame, { events: {
           onReady: () => { if (frame === activeFrame) ready = true; },
+          onStateChange: event => {
+            if (frame === activeFrame && event.data === 1) feedback.textContent = '';
+          },
+          onAutoplayBlocked: () => {
+            if (frame === activeFrame) feedback.textContent = 'Autoplay was blocked. Tap play in the video.';
+          },
           onError: () => {
             if (frame !== activeFrame || !panel.isConnected || !panel.open) return;
             state.failed.add(state.track.youtubeId);
             nextTrack();
+            if (!unavailable.hidden) return;
+            feedback.textContent = 'That clip was unavailable. Trying another preview…';
           },
         } });
       });
@@ -181,7 +206,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
   }
 
   function observe() {
-    if (preview.hidden || frame) return;
+    if (!available().length || frame) return;
     observer?.disconnect();
     observer = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio < .5) return;
