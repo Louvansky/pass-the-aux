@@ -130,15 +130,15 @@ Local API and Chrome checks passed for deterministic scoring, unavailable traits
 
 | ID | Manual steps | Expected result | Status |
 | --- | --- | --- | --- |
-| T59 | Choose Blind Rankings, Artists, Hip-Hop, and Artists with verified videos. Start at phone and laptop widths. | One artist is revealed and its titled video opens in a popup on the same page. The player attempts to start partway through the track. Back to ranking returns to the rank slots. | Pending |
+| T59 | Choose Blind Rankings, Artists, Hip-Hop, and Artists with verified videos. Start at phone and laptop widths. | One artist is revealed and its titled video appears in the inline listening panel. The player attempts to start partway through the track and the rank board remains available. | Pending |
 | T60 | Run a two-player artist game with videos. Compare the clip shown for the same artist on both turns. | Both players see the same track and timestamp. Placing a pick or passing the device removes the old video embed. | Pending |
 | T61 | Select a genre with no verified previews. Try Artists with verified videos, then All matching artists. | The video-only pool explains the lack of matches. All matching artists can suggest a related track with a YouTube search link. | Pending |
-| T62 | Close a Blind Rankings preview, reopen it with Play song preview, then press Escape or choose Back to ranking. | Audio stops when the popup closes and the rank board is available. No tab is opened by the preview. | Pending |
+| T62 | Collapse Listen before you rank, check the rank board, then reopen the panel. | Closing removes the old player source. Reopening restores the player without opening a tab. | Pending |
 | T63 | Play a shared Blind Rankings game at phone and laptop widths. Fill ranks out of order and compare the final lists. | Open and locked slots look distinct, the lock count updates, and each player's first-place pick is highlighted. | Pending |
 
 Local checks passed for catalog relationships, video-only draws in all three decade groups, random track choices, and the identical clip shown to both players. Chrome checks passed at 1440, 390, and 320 pixels with the YouTube requests stubbed. Live audio and deployed behavior remain pending.
 
-Local popup checks verified automatic opening, Back to ranking, Escape, reopening, and removal of the video source when the popup closes.
+Previous local checks covered the earlier modal preview. The inline arrangement is covered by the manual cases above.
 
 The updated rank board and two-player results passed local Chrome checks at 1440, 390, and 320 pixels with YouTube requests stubbed. The deployed check remains pending.
 
@@ -153,7 +153,7 @@ The updated rank board and two-player results passed local Chrome checks at 1440
 | T68 | Select a named, custom, and random question. Compare Play Again and New Challenge. | The chosen or custom text is displayed safely. Replay keeps the question and New Challenge draws a different catalog question. | Pending |
 | T69 | Request 15 filtered picks and try Controversial Rankings, Hidden Gems, and Drake or Kendrick Lamar discography albums. | Each draw respects the selected filters, avoids duplicate picks, and explains shortages. | Pending |
 | T70 | Finish a game, inspect the awards, use Copy Ranking, and reload the Ranking Gallery. | Awards reflect decisions or metadata. Copy includes rankings and awards. The saved entry survives reload on the same device. | Pending |
-| T71 | Try a video-backed pick with game sounds toggled, then try a missing artwork source and reduced motion. | The popup and lock controls work, audio effects follow their setting, and the record fallback remains legible. | Pending |
+| T71 | Try a video-backed pick with game sounds toggled, then try a missing artwork source and reduced motion. | The listening panel and lock controls work, audio effects follow their setting, and the record fallback remains legible. | Pending |
 
 Local API and turn-state checks passed for all six variants, strict filters, 15 picks, validated prompts, the reserve, and all five power-up rules. Chrome checks passed at 1440, 390, and 320 pixels for Classic reveals, the Chaos handoff, different-pool comparisons, timer expiry and cleanup, and saving across reloads. A 320-pixel browser also completed 15 picks, copied the ranking, started a different challenge, and earned the discography award. Album Rankings, Head-to-Head, Aux Battle, and listener profile regressions passed. Video and artwork requests were stubbed during local browser checks. Deployed cases remain pending.
 
@@ -161,12 +161,15 @@ Local API and turn-state checks passed for all six variants, strict filters, 15 
 
 | ID | Manual steps | Expected result | Status |
 | --- | --- | --- | --- |
-| T72 | Reveal an artist with several songs. Use Another Song from the ranking card and from the player when a verified video opens. | The suggested title and link change while the revealed artist and available ranks stay the same. | Pending |
+| T72 | Reveal an artist with several songs. Use Another Song, then select a specific track from Browse Discography. | The suggested title and link change while the revealed artist and available ranks stay the same. | Pending |
 | T73 | In a shared artist game, cycle away from the first suggestion as player one. Reveal the same artist as player two. | Both receive the same starting song. Each player can cycle separately. Suggestions remain hidden before Reveal. | Pending |
 | T74 | Replay an artist game with a narrow pool and compare initial suggestions for returning artists. | A returning artist gets a fresh verified clip when one exists. A single verified clip stays playable on replay, with search-only alternatives available through Another Song. | Pending |
 | T75 | Reveal DAMN. or another album with several linked tracks. Cycle and select Listen to Full Album. | All suggestions belong to that album. The full album search opens separately and the ranking remains in progress. | Pending |
 | T76 | Reveal a ranked song with and without a verified video. | Both options use the exact song and artist. A verified video uses its watch URL, and the fallback searches YouTube in a separate tab. | Pending |
 | T77 | Play Chaos and Against the Clock with listening controls. | Changing the suggested song leaves the current pick, power-up counters, and countdown intact. | Pending |
 | T78 | Reveal a video-backed pick in Against the Clock. | The video appears inline and requests autoplay when visible while the timer runs. Rank buttons stay available and advancing removes the old player. | Pending |
+| T79 | Reveal a video-backed artist, open Browse Discography, choose a track, then collapse and reopen the listening panel. | The artist, video, song title, and rank board share one screen. Selecting a different track keeps the same ranking pick. Closing stops playback. | Pending |
 
 Local API checks passed for supplemental track IDs, artist and album relationships, context scoring, repeat avoidance, and exclusion of listening payloads from other modes. Chrome checks passed at 1440, 390, and 320 pixels for artist and album cycling, exact song links, shared-device handoffs, and recap of previously suggested tracks. The existing Blind Rankings variant and power-up checks also passed. YouTube and artwork requests were stubbed locally. Live playback and deployed checks remain pending.
+
+Local Chrome checks also passed at those widths for the inline player, close and reopen controls, track browsing, and timed rank placement.

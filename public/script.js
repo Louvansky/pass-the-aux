@@ -327,21 +327,24 @@ function renderPlayerTurn() {
   else renderTurn();
 }
 
+function observeSongPreview(player) {
+  previewObserver?.disconnect();
+  if (!player || player.hasAttribute('src')) return;
+  previewObserver = new IntersectionObserver(([entry], observer) => {
+    if (!player.isConnected || entry.intersectionRatio < 0.5) return;
+    player.src = player.dataset.preview;
+    observer.disconnect();
+  }, { threshold: 0.5 });
+  previewObserver.observe(player);
+}
+
 function showGameContent(title, ...elements) {
   clearInterval(blindClock);
-  previewObserver?.disconnect();
+  const sameTurn = title === gameTitle.textContent;
   gameTitle.textContent = title;
   gameContent.replaceChildren(...elements);
-  gameTitle.focus();
-  const player = gameContent.querySelector('.song-preview iframe');
-  if (player) {
-    previewObserver = new IntersectionObserver(([entry], observer) => {
-      if (!player.isConnected || entry.intersectionRatio < 0.5) return;
-      player.src = player.dataset.preview;
-      observer.disconnect();
-    }, { threshold: 0.5 });
-    previewObserver.observe(player);
-  }
+  gameTitle.focus({ preventScroll: sameTurn });
+  observeSongPreview(gameContent.querySelector('.song-preview iframe'));
 }
 
 function textElement(tag, text) {
@@ -421,33 +424,7 @@ function selectionCard(item, label, showLink = game.content !== 'Artists') {
   return current;
 }
 
-function songPopup(track, preview) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'song-popup';
-  dialog.setAttribute('aria-labelledby', 'song-popup-title');
-  const title = textElement('h3', `${track.title} — ${track.artist}`);
-  title.id = 'song-popup-title';
-  const frame = preview.querySelector('iframe');
-  const show = () => {
-    dialog.showModal();
-    frame.src = frame.dataset.preview;
-  };
-  const open = gameButton('Play song preview', show);
-  const close = gameButton('Back to ranking', () => dialog.close());
-  close.autofocus = true;
-  dialog.addEventListener('close', () => {
-    if (!dialog.open) {
-      frame.removeAttribute('src');
-      open.focus();
-    }
-  });
-  const fallback = listeningLink(track);
-  fallback.textContent = 'Open on YouTube if playback is unavailable';
-  dialog.append(title, preview, close, fallback);
-  return { dialog, open, show };
-}
-
-function renderTurn(openListeningPopup = false) {
+function renderTurn(focusListening = false) {
   const { selections, player } = game;
   const turn = game.blindTurns[player];
   const pick = turn.history.length;
@@ -465,16 +442,17 @@ function renderTurn(openListeningPopup = false) {
   const track = turn.revealed ? tracks[trackIndex] : undefined;
   const [preview] = track ? songPreview([track], game.content === 'Songs' ? 0 : 25) : [];
   const timed = game.variant === 'Against the Clock';
-  const popup = preview && !timed ? songPopup(track, preview) : null;
   if (track && game.content !== 'Songs' && track.id) {
     const { initial, sampled } = game.listeningHistory;
     if (!initial.has(item.id)) initial.set(item.id, track.id);
     sampled.add(track.id);
     recentBlindTracks.set(game.content, game.listeningHistory);
   }
+  const genre = [...new Set([item.genre, item.subgenre].filter(Boolean))].join(' · ');
   const current = turn.revealed
-    ? selectionCard(item, `${game.genre} · ${game.era}`, false)
+    ? selectionCard(item, genre, false)
     : document.createElement('div');
+  if (turn.revealed) current.prepend(current.querySelector('h3'));
   if (!turn.revealed) {
     current.className = 'blind-pick blind-mystery';
     const reveal = gameButton('Reveal', () => {
@@ -500,29 +478,62 @@ function renderTurn(openListeningPopup = false) {
   stage.className = 'blind-stage';
   stage.append(current);
   if (turn.revealed && (track || game.content === 'Albums')) {
-    const soundtrack = document.createElement('div');
+    const soundtrack = document.createElement('details');
     soundtrack.className = 'blind-soundtrack';
+    soundtrack.open = !turn.closedListening?.has(item.id);
+    soundtrack.append(textElement('summary', 'Listen before you rank'));
+
     const controls = document.createElement('div');
     controls.className = 'blind-listen-actions';
     if (track) {
-      const heading = textElement('h4', `${game.content === 'Songs' ? 'Listening' : 'Suggested song'} · ${track.title} — ${track.artist}`);
-      heading.setAttribute('aria-live', 'polite');
-      soundtrack.append(heading);
-      if (popup) controls.append(popup.open);
-      else if (preview) soundtrack.append(preview);
-      else soundtrack.append(textElement('p', 'No verified in-game video for this track. Use the YouTube search below.'));
+      if (preview) {
+        soundtrack.append(preview);
+        soundtrack.addEventListener('toggle', () => {
+          if (!soundtrack.isConnected) return;
+          const frame = preview.querySelector('iframe');
+          if (soundtrack.open) {
+            turn.closedListening?.delete(item.id);
+            observeSongPreview(frame);
+          } else {
+            (turn.closedListening ??= new Set()).add(item.id);
+            previewObserver?.disconnect();
+            frame.removeAttribute('src');
+          }
+        });
+      }
+
+      const metadata = document.createElement('div');
+      metadata.className = 'blind-track-meta';
+      metadata.setAttribute('aria-live', 'polite');
+      metadata.append(textElement('h4', track.title), textElement('p', track.artist));
+      soundtrack.append(metadata);
+      if (!preview) soundtrack.append(textElement('p', 'Open this track on YouTube to listen.'));
       controls.append(listeningLink(track));
+
       if (tracks.length > 1) {
-        const anotherSong = inPopup => {
-          const button = gameButton('Another Song', () => {
-            if (!button.isConnected || game.blindTurns[player] !== turn || turn.queue[0]?.id !== item.id) return;
-            turn.trackIndexes.set(item.id, (trackIndex + 1) % tracks.length);
-            renderTurn(inPopup || !timed);
-          });
-          return button;
+        const selectTrack = index => {
+          if (!soundtrack.isConnected || turn.queue[0]?.id !== item.id) return;
+          turn.trackIndexes.set(item.id, index);
+          turn.closedListening?.delete(item.id);
+          renderTurn(true);
         };
-        controls.append(anotherSong(false));
-        if (popup) popup.dialog.append(anotherSong(true));
+        const another = gameButton('Another Song', () => selectTrack((trackIndex + 1) % tracks.length));
+        another.classList.add('blind-another-song');
+        controls.prepend(another);
+
+        const trackList = document.createElement('details');
+        trackList.className = 'blind-track-list';
+        trackList.append(textElement('summary', game.content === 'Artists' ? 'Browse Discography' : 'Browse Album Tracks'));
+        const trackButtons = document.createElement('ul');
+        tracks.forEach((entry, index) => {
+          const row = document.createElement('li');
+          const choice = gameButton(entry.title, () => selectTrack(index));
+          if (index === trackIndex) choice.setAttribute('aria-current', 'true');
+          row.append(choice);
+          trackButtons.append(row);
+        });
+        trackList.append(trackButtons);
+        controls.append(trackList);
       }
     } else {
       soundtrack.append(textElement('p', 'No track listing is available for this album.'));
@@ -571,13 +582,7 @@ function renderTurn(openListeningPopup = false) {
   clock.hidden = !turn.deadline;
   showGameContent(`${game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock,
     layout, ...powers, gameButton('Return Home', returnHome));
-  if (popup) {
-    gameContent.append(popup.dialog);
-    if (openListeningPopup || !turn.previewed?.has(item.id)) {
-      (turn.previewed ??= new Set()).add(item.id);
-      popup.show();
-    }
-  }
+  if (focusListening) gameContent.querySelector('.blind-another-song')?.focus({ preventScroll: true });
   if (turn.deadline) {
     const tick = () => {
       const remaining = turn.deadline - performance.now();
