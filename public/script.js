@@ -485,6 +485,7 @@ function renderTurn(openListeningPopup = false) {
     });
     current.append(textElement('p', `${selections.length - pick} picks left`),
       textElement('h3', game.content === 'Artists' ? 'Who’s next?' : 'What’s next?'), reveal);
+    current.append(textElement('small', 'Reveal to see your pick and its listening options.'));
   }
   if (turn.revealed && /^https:\/\/cdn-images\.dzcdn\.net\/images\/(artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/.test(item.artwork ?? '')) {
     const image = document.createElement('img');
@@ -507,6 +508,7 @@ function renderTurn(openListeningPopup = false) {
       heading.setAttribute('aria-live', 'polite');
       soundtrack.append(heading);
       if (popup) controls.append(popup.open);
+      else soundtrack.append(textElement('p', 'No verified in-game video for this track. Use the YouTube search below.'));
       controls.append(listeningLink(track));
       if (tracks.length > 1) {
         const anotherSong = inPopup => {

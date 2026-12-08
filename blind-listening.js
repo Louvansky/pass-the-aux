@@ -72,21 +72,16 @@ function listeningContextScore(track, settings, challenge, matchesEra) {
     Number(challengeTrait && traits.includes(challengeTrait) || false) * 3 +
     Number((settings.category === 'Features' || challenge?.criterion === 'Features') &&
       /\b(?:feat|ft)\b/i.test(track.title)) * 3 +
-    Number(matchesEra(settings.era, track.year) && !['All Time', 'All eras'].includes(settings.era)) * 2 +
-    Number(verified(track));
+    Number(matchesEra(settings.era, track.year) && !['All Time', 'All eras'].includes(settings.era)) * 2;
 }
 
 function orderListeningTracks(tracks, entry, settings, challenge, matchesEra, shuffle) {
   const recent = new Set(settings.recentTrackIds);
   const trackOrder = shuffle([...tracks]).sort((a, b) =>
+    Number(verified(b)) - Number(verified(a)) ||
     Number(recent.has(a.id)) - Number(recent.has(b.id)) ||
     listeningContextScore(b, settings, challenge, matchesEra) -
       listeningContextScore(a, settings, challenge, matchesEra));
-  if (settings.previewOnly) {
-    const fresh = trackOrder.some(track => !recent.has(track.id));
-    const firstVerified = trackOrder.findIndex(track => verified(track) && (!fresh || !recent.has(track.id)));
-    if (firstVerified > 0) trackOrder.unshift(trackOrder.splice(firstVerified, 1)[0]);
-  }
   return trackOrder.map(({ id, title, youtubeId, youtubeStart }) =>
     ({ id, title, artist: entry.artist, youtubeId, youtubeStart }));
 }

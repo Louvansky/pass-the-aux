@@ -163,7 +163,7 @@ Local API and turn-state checks passed for all six variants, strict filters, 15 
 | --- | --- | --- | --- |
 | T72 | Reveal an artist with several songs. Use Another Song from the ranking card and from the player when a verified video opens. | The suggested title and link change while the revealed artist and available ranks stay the same. | Pending |
 | T73 | In a shared artist game, cycle away from the first suggestion as player one. Reveal the same artist as player two. | Both receive the same starting song. Each player can cycle separately. Suggestions remain hidden before Reveal. | Pending |
-| T74 | Replay an artist game with a narrow pool and compare initial suggestions for returning artists. | A returning artist gets a fresh option when one exists. Artists with a single known song or no songs are handled gracefully. | Pending |
+| T74 | Replay an artist game with a narrow pool and compare initial suggestions for returning artists. | A returning artist gets a fresh verified clip when one exists. A single verified clip stays playable on replay, with search-only alternatives available through Another Song. | Pending |
 | T75 | Reveal DAMN. or another album with several linked tracks. Cycle and select Listen to Full Album. | All suggestions belong to that album. The full album search opens separately and the ranking remains in progress. | Pending |
 | T76 | Reveal a ranked song with and without a verified video. | Both options use the exact song and artist. A verified video uses its watch URL, and the fallback searches YouTube in a separate tab. | Pending |
 | T77 | Play Chaos and Against the Clock with listening controls. | Changing the suggested song leaves the current pick, power-up counters, and countdown intact. | Pending |
