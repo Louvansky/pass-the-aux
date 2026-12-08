@@ -1,3 +1,4 @@
+const { selectedGenres, genreNames } = require('./music-genres');
 const { normalizeSongText, groupAuxSubmissions } = require('./public/aux-ballot');
 
 const prompts = {
@@ -131,7 +132,7 @@ function drawAuxChallenges(settings, shuffle) {
   const unique = shuffle([...choices]);
   const category = settings.challengeCategory;
   const context = [
-    settings.genre !== 'All genres' && settings.genre,
+    selectedGenres(settings).length !== genreNames.length && selectedGenres(settings).join(' / '),
     settings.subgenre && settings.subgenre !== 'Any subgenre' && settings.subgenre,
     settings.era !== 'All Time' && settings.era !== 'All eras' && settings.era,
   ].filter(Boolean).join(' · ');

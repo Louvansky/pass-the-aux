@@ -87,14 +87,22 @@
         <h2 id="setup-title">Game Setup</h2>
         <form id="setup">
           <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
-          <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Artist pool</span><select id="artist-preview-pool"><option value="all">All matching artists</option><option value="videos" selected>Artists with verified videos</option></select></label>
+          <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Artist pool</span><select id="artist-preview-pool"><option value="all" selected>All matching artists</option><option value="videos">Artists with verified videos</option></select></label>
           <label id="blind-sound-label"><span>Game sound effects</span><input id="blind-sound" type="checkbox"></label>
           <label id="blind-variant-label"><span>Blind variation</span><select name="blindVariant"><option>Classic Mode</option><option>Chaos Mode</option><option>Against the Clock</option><option>Controversial Rankings</option><option>Hidden Gems</option><option>Discography Mode</option></select></label>
           <label id="blind-challenge-label"><span>Ranking challenge</span><select name="blindChallenge"><option value="random">Random challenge</option><option value="custom">Custom question</option></select></label>
           <label id="blind-question-label" hidden><span>Your question</span><input name="blindQuestion" maxlength="160" disabled required></label>
-          <label><span><i aria-hidden="true">≋</i>Genre</span><select name="genre"><option>Hip-Hop</option><option>Rap</option><option>R&amp;B</option><option>All genres</option><option>Pop</option><option>Afrobeats</option><option>Dancehall</option><option>Reggae</option><option>Haitian Kompa</option><option>Rap Kreyol</option><option>Latin</option><option>Gospel</option><option>Rock</option><option>Jazz</option></select></label>
+          <fieldset class="genre-picker" aria-describedby="genre-summary">
+            <legend>Genres</legend>
+            <div class="genre-picker-toolbar">
+              <button id="genre-all" type="button">Select All</button>
+              <button id="genre-clear" type="button">Clear All</button>
+            </div>
+            <div id="genre-chips" class="genre-chips"></div>
+            <p id="genre-summary" aria-live="polite">Loading genres…</p>
+          </fieldset>
           <label><span><i aria-hidden="true">≋</i>Subgenre</span><select name="subgenre"><option>Any subgenre</option></select></label>
-          <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All Time</option><option>80s &amp; 90s</option><option>2000s</option><option>2010s &amp; 2020s</option></select></label>
+          <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All Time</option><option>Before 1980</option><option>80s &amp; 90s</option><option>2000s</option><option>2010s &amp; 2020s</option></select></label>
           <label hidden><span><i aria-hidden="true">♫</i>Challenge category</span><select name="challengeCategory" disabled><option>Freestyle situations</option></select></label>
           <label><span><i aria-hidden="true">◇</i>Ranking criterion</span><select name="category"><option>Best overall</option><option>Production</option><option>Lyrical content</option><option>Replay value</option><option>Features</option><option>Lyrical ability</option><option>Storytelling</option><option>Vocals</option><option>Overall quality</option></select></label>
           <label><span><i aria-hidden="true">♫</i>Mood</span><select name="mood"><option>Any mood</option><option>Heartbreak</option><option>Turn-up</option><option>Motivation</option><option>Nostalgia</option><option>Romantic</option><option>Chill</option><option>Late-night drive</option></select></label>

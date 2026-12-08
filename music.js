@@ -1,3 +1,4 @@
+const { genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
 const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
 const artists = require('./data/artists.json');
 const songs = require('./data/songs.json');
@@ -13,12 +14,8 @@ const artistsWithVideos = new Set(artists.filter(artist => listening.artistTrack
   .map(artist => artist.id));
 const mainTier = 'Very mainstream';
 const tiers = [mainTier, 'Low-key mainstream', 'Regional', 'Emerging', 'Underrated'];
-const genres = ['Hip-Hop', 'Rap', 'R&B', 'All genres', 'Pop', 'Afrobeats', 'Dancehall', 'Reggae', 'Haitian Kompa', 'Rap Kreyol', 'Latin', 'Gospel', 'Rock', 'Jazz'];
-
-function matchesGenre(entry, genre) {
-  return genre === 'All genres' || entry.genre === genre || (genre === 'Rap' && entry.rap);
-}
-
+const genres = [...genreNames, allGenres];
+const genreTags = [...artists, ...songs, ...albums].flatMap(genreEntries);
 const categories = {
   challengeCategories,
   blindVariants: variants,
@@ -26,10 +23,10 @@ const categories = {
   blindDiscography: { Songs: [], Albums: [] },
   genres,
   subgenres: Object.fromEntries(genres.map(genre => [
-    genre, [...new Set([...artists, ...songs, ...albums].filter(entry => matchesGenre(entry, genre))
-      .map(entry => entry.subgenre))].sort(),
+    genre, [...new Set(genreTags.filter(tag => genre === allGenres || tag.genre === genre)
+      .map(tag => tag.subgenre))].sort(),
   ])),
-  eras: ['All Time', '80s & 90s', '2000s', '2010s & 2020s'],
+  eras: ['All Time', 'Before 1980', '80s & 90s', '2000s', '2010s & 2020s'],
   contentTypes: ['Artists', 'Songs', 'Albums'],
   moods: ['Heartbreak', 'Turn-up', 'Motivation', 'Nostalgia', 'Romantic', 'Chill', 'Late-night drive'],
   situations: ['Late-night drive', 'Gym', 'Party', 'Date night', 'Relaxing', 'Reflection'],
@@ -52,7 +49,6 @@ for (const [content, entries] of [['Songs', songs], ['Albums', albums]]) {
 const allowedSettings = {
   mode: categories.modes,
   content: categories.contentTypes,
-  genre: categories.genres,
   era: [...categories.eras, 'Old School', 'New School', 'All eras', 'Before 1990', '1990s', '2010s', '2020s'],
   category: [...categories.rankingCriteria, ...categories.moods],
   popularity: [...categories.artistPopularity, 'Mainstream', 'Lesser-known'],
@@ -67,7 +63,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -88,9 +84,17 @@ function validateSettings(settings) {
       (!moods.includes(settings.mood) || !categories.rankingCriteria.includes(settings.category))) {
     return 'Choose a supported mood and a separate ranking criterion.';
   }
+  const genreError = validateGenres(settings);
+  if (genreError) return genreError;
   if (Object.hasOwn(settings, 'subgenre') && settings.subgenre !== 'Any subgenre' &&
-      !categories.subgenres[settings.genre].includes(settings.subgenre)) {
-    return 'Choose a subgenre available for the selected genre.';
+      !selectedGenres(settings).some(genre => categories.subgenres[genre].includes(settings.subgenre))) {
+    return 'Choose a subgenre available for the selected genres.';
+  }
+  if (Object.hasOwn(settings, 'recentArtistIds') &&
+      (settings.content !== 'Artists' || !Array.isArray(settings.recentArtistIds) ||
+        settings.recentArtistIds.length > 32 || new Set(settings.recentArtistIds).size !== settings.recentArtistIds.length ||
+        !settings.recentArtistIds.every(id => typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id)))) {
+    return 'Send up to 32 distinct recent artist IDs for artist rankings.';
   }
   if (Object.hasOwn(settings, 'situation') && !situations.includes(settings.situation)) {
     return 'Choose a supported situation.';
@@ -139,12 +143,18 @@ function shuffle(items) {
 
 function matchesEra(era, year) {
   if (era === 'All Time' || era === 'All eras') return true;
+  if (era === 'Before 1980') return year < 1980;
   if (era === '80s & 90s') return year >= 1980 && year < 2000;
   if (era === '2010s & 2020s') return year >= 2010 && year < 2030;
   if (era === 'Old School') return year < 2010;
   if (era === 'New School') return year >= 2010;
   const decade = year < 1990 ? 'Before 1990' : `${Math.floor(year / 10) * 10}s`;
   return era === decade;
+}
+
+function matchesEntryEra(entry, era) {
+  if (entry.id !== entry.artistId || !entry.activeDecades?.length) return matchesEra(era, entry.year);
+  return entry.activeDecades.some(decade => matchesEra(era, decade));
 }
 
 const pools = {
@@ -183,17 +193,18 @@ function hasArtistPreview(entry) {
   return artistsWithVideos.has(entry.artistId);
 }
 
-function orderPicks(entries, balanced, featurePreviews = false, score) {
-  let random = score ? contextualOrder(entries, score) : shuffle(entries);
-  if (featurePreviews && !score) {
-    random = interleave([random.filter(hasArtistPreview), random.filter(entry => !hasArtistPreview(entry))]);
-  }
+function orderPicks(entries, balanced, score) {
+  const random = score ? contextualOrder(entries, score) : shuffle(entries);
   if (!balanced) return spreadArtists(random);
-  const groups = new Map(tiers.map(tier => [tier, []]));
+  const groups = new Map(shuffle([...tiers]).map(tier => [tier, []]));
   for (const entry of random) groups.get(entry.popularity).push(entry);
-  const others = interleave(shuffle(tiers.slice(1)).map(tier => spreadArtists(groups.get(tier))));
-  const challengers = score ? spreadArtists(contextualOrder(others, score)) : others;
-  return interleave(shuffle([spreadArtists(groups.get(mainTier)), challengers]));
+  const buckets = [...groups.values()].map(spreadArtists);
+  if (!score) return interleave(buckets);
+  // Give each tier a turn among relevant picks, with the rest still eligible.
+  return [
+    ...interleave(buckets.map(bucket => bucket.filter(item => score(item) > 0))),
+    ...interleave(buckets.map(bucket => bucket.filter(item => score(item) <= 0))),
+  ];
 }
 
 function spreadArtists(entries) {
@@ -203,6 +214,33 @@ function spreadArtists(entries) {
     groups.get(entry.artistId).push(entry);
   }
   return interleave([...groups.values()]);
+}
+
+function balanceGenres(candidates, membership, selected, limit, recent) {
+  if (selected.length === 1) return candidates.slice(0, limit);
+  const draw = [];
+  const counts = new Map(shuffle([...selected]).map(genre => [genre, 0]));
+  const used = new Set();
+  const entries = new Map([...counts.keys()].map(genre => [genre, []]));
+  for (const item of candidates) {
+    for (const genre of membership.get(item.id)) entries.get(genre).push(item);
+  }
+  const offsets = new Map([...counts.keys()].map(genre => [genre, 0]));
+  const next = genre => entries.get(genre)[offsets.get(genre)];
+  while (draw.length < limit) {
+    const available = [...counts.keys()].filter(genre => {
+      while (used.has(next(genre)?.id)) offsets.set(genre, offsets.get(genre) + 1);
+      return Boolean(next(genre));
+    });
+    const genre = available.sort((a, b) => counts.get(a) - counts.get(b) ||
+      Number(recent.has(next(a).id)) - Number(recent.has(next(b).id)))[0];
+    if (!genre) break;
+    const item = next(genre);
+    draw.push({ ...item, drawGenre: genre });
+    used.add(item.id);
+    counts.set(genre, counts.get(genre) + 1);
+  }
+  return draw;
 }
 
 function generate(settings) {
@@ -215,14 +253,20 @@ function generate(settings) {
   const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
   const balanced = popularity === 'Balanced mix';
   const artistRound = settings.mode === 'Blind Rankings' && settings.content === 'Artists';
+  const selected = selectedGenres(settings);
+  const subgenre = settings.genre === 'Rap Kreyol' && (!settings.subgenre || settings.subgenre === 'Any subgenre')
+    ? 'Haitian Hip-Hop' : settings.subgenre;
+  const matchedGenres = new Map();
   const matches = pools[settings.content].filter(entry => {
+    const eligibleGenres = entryGenres(entry, selected, subgenre);
+    if (!eligibleGenres.length) return false;
+    matchedGenres.set(entry.id, eligibleGenres);
     const artist = artistsById.get(entry.artistId);
     return (settings.blindVariant !== 'Hidden Gems' || hiddenTiers.includes(artist.popularity)) &&
       (!settings.previewOnly || hasArtistPreview(entry)) &&
       (!settings.artist || artist.name === settings.artist) &&
-      matchesGenre(entry, settings.genre) &&
-      (!settings.subgenre || settings.subgenre === 'Any subgenre' || entry.subgenre === settings.subgenre) &&
-      matchesEra(settings.era, entry.year) &&
+      (settings.genre !== 'Rap' || entry.rap) &&
+      matchesEntryEra(entry, settings.era) &&
       (balanced || artist.popularity === popularity) &&
       (mood === 'Any mood' || entry.moods.includes(mood)) &&
       (situation === 'Any situation' || entry.situations.includes(situation));
@@ -233,7 +277,7 @@ function generate(settings) {
 
   if (!matches.length) return null;
 
-  const recent = new Set(settings.recentIds);
+  const recent = new Set([...(settings.recentIds ?? []), ...(settings.recentArtistIds ?? [])]);
   const crossArtistAlbums = settings.mode === 'Album Rankings' && !settings.artist;
   const seen = new Set();
   const uniqueEntries = entries => shuffle(entries).filter(entry => {
@@ -248,19 +292,33 @@ function generate(settings) {
   const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
   const blind = settings.mode === 'Blind Rankings';
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
-  const hasContext = blindChallenge && (blindChallenge.mood || blindChallenge.criterion || blindChallenge.popularity);
+  const context = blindChallenge && { ...blindChallenge, criterion: blindChallenge.criterion ??
+    (['Best overall', 'Overall quality'].includes(settings.category) ? undefined : settings.category) };
+  const hasContext = context && (context.mood || context.criterion || context.popularity);
   const relevance = hasContext ? new Map(matches.map(entry => [entry.id,
-    challengeRelevance(entry, blindChallenge, artistRound ? listening.artistTracks(entry.artistId) :
+    challengeRelevance(entry, context, artistRound ? listening.artistTracks(entry.artistId) :
       settings.content === 'Albums' ? listening.albumTracks(entry.id) : []),
   ])) : null;
   const score = relevance ? entry => relevance.get(entry.id) : undefined;
-  let freshDraw = orderPicks(fresh, balanced, artistRound, score);
-  let repeatDraw = orderPicks(repeats, balanced, artistRound, score);
-  if (settings.blindVariant === 'Controversial Rankings') {
-    freshDraw = competitiveSelections(freshDraw, limit, balanced, score);
-    repeatDraw = competitiveSelections(repeatDraw, limit, balanced, score);
+  const orderSingleGenre = pool => {
+    const ordered = orderPicks(pool, balanced, score);
+    return settings.blindVariant === 'Controversial Rankings'
+      ? competitiveSelections(ordered, limit, balanced, score) : ordered;
+  };
+  const order = pool => {
+    if (selected.length === 1) return orderSingleGenre(pool);
+    const ordered = shuffle([...selected]).map(genre =>
+      orderSingleGenre(pool.filter(entry => matchedGenres.get(entry.id).includes(genre))));
+    return [...new Map(interleave(ordered).map(entry => [entry.id, entry])).values()];
+  };
+  const freshDraw = order(fresh);
+  const repeatDraw = order(repeats);
+  if (settings.recentArtistIds?.length) {
+    const recency = new Map(settings.recentArtistIds.map((id, index) => [id, index]));
+    repeatDraw.sort((a, b) => (recency.get(b.id) ?? -1) - (recency.get(a.id) ?? -1));
   }
-  const draw = [...freshDraw, ...repeatDraw].slice(0, limit).map(entry => {
+  const candidates = [...freshDraw, ...repeatDraw];
+  const draw = balanceGenres(candidates, matchedGenres, selected, limit, recent).map(entry => {
     if (!blind) return entry;
     if (settings.content === 'Songs') {
       const artwork = albumsById.get(entry.albumId)?.artwork;

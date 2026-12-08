@@ -1,16 +1,34 @@
 {
   "Artists": [
     {
+      "id": "after-hours",
+      "text": "Who would you book for an after-hours set?",
+      "mood": "Chill",
+      "genres": ["Jazz", "Reggae", "R&B"]
+    },
+    {
+      "id": "live-vocals",
+      "text": "Whose live vocals would you pay to hear from the front row?",
+      "criterion": "Vocals",
+      "genres": ["Gospel", "R&B", "Pop", "Rock"]
+    },
+    {
+      "id": "dance-floor",
+      "text": "Who would you trust to keep the dance floor full?",
+      "mood": "Turn-up",
+      "genres": ["Haitian Kompa", "Dancehall", "Latin", "Afrobeats"]
+    },
+    {
       "id": "party",
       "text": "Who are you trusting with the aux at a party?",
       "mood": "Turn-up",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "Pop",
         "Dancehall",
         "Afrobeats",
-        "Latin"
+        "Latin",
+        "Haitian Kompa"
       ]
     },
     {
@@ -23,8 +41,7 @@
       "text": "Who would you trust to save a bad song with a feature?",
       "criterion": "Features",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "R&B"
       ]
     },
@@ -52,8 +69,7 @@
       "text": "Who is the best storyteller?",
       "criterion": "Storytelling",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "R&B"
       ]
     },
@@ -66,12 +82,12 @@
       "text": "Who would you want to perform at your birthday party?",
       "mood": "Turn-up",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "Pop",
         "Dancehall",
         "Afrobeats",
-        "Latin"
+        "Latin",
+        "Haitian Kompa"
       ]
     },
     {
@@ -83,12 +99,12 @@
       "text": "Who would you choose to headline your dream festival?",
       "mood": "Turn-up",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "Pop",
         "Dancehall",
         "Afrobeats",
-        "Latin"
+        "Latin",
+        "Haitian Kompa"
       ]
     }
   ],
@@ -108,12 +124,12 @@
       "text": "What song is getting the entire party moving?",
       "mood": "Turn-up",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "Pop",
         "Dancehall",
         "Afrobeats",
-        "Latin"
+        "Latin",
+        "Haitian Kompa"
       ]
     },
     {
@@ -161,8 +177,7 @@
       "text": "Which album has the best storytelling?",
       "criterion": "Storytelling",
       "genres": [
-        "Hip-Hop",
-        "Rap",
+        "Hip-Hop/Rap",
         "R&B"
       ]
     },

@@ -20,6 +20,86 @@ const nicknameFields = document.querySelector('#nickname-fields');
 let catalogOptions;
 let loadingCatalogOptions;
 const recentDraws = new Map();
+const genreChips = document.querySelector('#genre-chips');
+const genreSummary = document.querySelector('#genre-summary');
+const genreStorageKey = 'pass-the-aux.genre-preferences.v1';
+const artistHistoryKey = 'pass-the-aux.artist-history.v1';
+
+function readSavedList(key) {
+  try {
+    const items = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(items) ? items.filter(item => typeof item === 'string') : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveList(key, values) {
+  try {
+    localStorage.setItem(key, JSON.stringify(values));
+  } catch {
+    // The game still works if browser storage is disabled or full.
+  }
+}
+
+let encounteredArtists = [...new Set(readSavedList(artistHistoryKey) ?? [])]
+  .filter(id => /^[a-z0-9-]{1,80}$/.test(id)).slice(0, 32);
+
+function rememberEncounteredArtists(...items) {
+  if (game.content !== 'Artists') return;
+  const next = [...new Set([...items.map(item => item.artistId), ...encounteredArtists])].slice(0, 32);
+  if (next.every((id, index) => encounteredArtists[index] === id)) return;
+  encounteredArtists = next;
+  saveList(artistHistoryKey, next);
+}
+
+function chosenGenres() {
+  return Array.from(genreChips.querySelectorAll('input:checked'), input => input.value);
+}
+
+function updateGenrePicker() {
+  const selected = chosenGenres();
+  const total = genreChips.children.length;
+  genreSummary.textContent = selected.length === total && total ? `All Genres · ${total} selected`
+    : selected.length ? `${selected.length} selected · ${selected.join(', ')}` : 'Choose at least one genre.';
+  updateSubgenres();
+}
+
+function populateGenres(genres) {
+  const supported = genres.filter(genre => genre !== 'All genres');
+  const saved = readSavedList(genreStorageKey);
+  const aliases = { 'Hip-Hop': 'Hip-Hop/Rap', Rap: 'Hip-Hop/Rap', 'Rap Kreyol': 'Hip-Hop/Rap' };
+  const selected = saved?.length
+    ? saved.map(genre => Object.hasOwn(aliases, genre) ? aliases[genre] : genre) : saved ?? ['Hip-Hop/Rap'];
+  const restored = selected.includes('All genres') ? supported :
+    selected.length && !supported.some(genre => selected.includes(genre)) ? ['Hip-Hop/Rap'] : selected;
+  for (const genre of supported) {
+    const chip = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = genre;
+    input.checked = restored.includes(genre);
+    chip.append(input, textElement('span', genre));
+    genreChips.append(chip);
+  }
+  updateGenrePicker();
+}
+
+function changeGenres() {
+  saveList(genreStorageKey, chosenGenres());
+  updateGenrePicker();
+  pendingPreview?.abort();
+  setupAction.parentElement.removeAttribute('aria-busy');
+  preview.textContent = '';
+}
+
+genreChips.addEventListener('change', changeGenres);
+for (const [selector, checked] of [['#genre-all', true], ['#genre-clear', false]]) {
+  document.querySelector(selector).addEventListener('click', () => {
+    for (const chip of genreChips.querySelectorAll('input')) chip.checked = checked;
+    changeGenres();
+  });
+}
 const recentBlindTracks = new Map();
 
 function updateNavigation() {
@@ -148,11 +228,13 @@ function refreshBlindOptions(discography) {
   if ([...select.options].some(option => option.value === choice)) select.value = choice;
 }
 
-function updateSubgenres(reset = false) {
+function updateSubgenres() {
   const select = setup.elements.namedItem('subgenre');
-  const previous = reset ? 'Any subgenre' : select.value;
-  const genre = setup.elements.namedItem('genre').value;
-  const options = ['Any subgenre', ...(catalogOptions?.subgenres?.[genre] ?? [])];
+  const previous = select.value;
+  const selected = chosenGenres();
+  const options = ['Any subgenre', ...new Set(
+    selected.flatMap(genre => catalogOptions?.subgenres?.[genre] ?? []).sort(),
+  )];
   select.replaceChildren(...options.map(option => new Option(option)));
   if (options.includes(previous)) select.value = previous;
 }
@@ -168,7 +250,7 @@ function loadCatalogOptions() {
       challenge.append(...(catalogOptions.challengeCategories ?? [])
         .filter(category => category !== challenge.options[0].value).map(category => new Option(category)));
       updateSetup(setup.elements.namedItem('mode').value);
-      updateSubgenres();
+      populateGenres(catalogOptions.genres);
     } catch {
       if (!artistSelect.disabled) {
         preview.textContent = 'Could not load discographies. Switch album pool and try again.';
@@ -189,7 +271,7 @@ for (const link of document.querySelectorAll('.site-header a[href="#home"]')) {
 }
 
 document.addEventListener('change', (event) => {
-  if (event.target.form !== setup) return;
+  if (event.target.form !== setup || genreChips.contains(event.target)) return;
 
   const mode = setup.elements.namedItem('mode').value;
   if (event.target.name === 'mode') {
@@ -198,7 +280,6 @@ document.addEventListener('change', (event) => {
     if (mode === albumMode) contentType.value = 'Albums';
   }
   updateSetup(mode);
-  updateSubgenres(event.target.name === 'genre');
   loadCatalogOptions();
 
   pendingPreview?.abort();
@@ -209,10 +290,18 @@ document.addEventListener('change', (event) => {
 setup.addEventListener('submit', async (event) => {
   event.preventDefault();
   pendingPreview?.abort();
+  const genres = chosenGenres();
+  if (!genres.length) {
+    setupAction.parentElement.removeAttribute('aria-busy');
+    preview.textContent = catalogOptions ? 'Choose at least one genre before starting.' : 'Genres are loading. Try again in a moment.';
+    (genreChips.querySelector('input') ?? document.querySelector('#genre-all')).focus();
+    loadCatalogOptions();
+    return;
+  }
   const controller = new AbortController();
   pendingPreview = controller;
 
-  const settings = Object.fromEntries(new FormData(setup));
+  const settings = { ...Object.fromEntries(new FormData(setup)), genres };
   if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge) {
     settings.blindChallenge = blindReplayChallenge;
   } else if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindPreviousChallenge) {
@@ -230,7 +319,8 @@ setup.addEventListener('submit', async (event) => {
     settings.popularity = 'Balanced mix';
   }
   const recent = recentDraws.get(settings.content);
-  if (recent && settings.mode !== auxMode) settings.recentIds = recent;
+  if (settings.content === 'Artists' && encounteredArtists.length) settings.recentArtistIds = encounteredArtists;
+  if (recent && settings.content !== 'Artists' && settings.mode !== auxMode) settings.recentIds = recent;
   const recentTracks = recentBlindTracks.get(settings.content);
   if (settings.mode === blindMode && recentTracks?.initial.size) {
     settings.recentTrackIds = [...new Set([...recentTracks.initial.values(), ...recentTracks.sampled])].slice(0, 16);
@@ -302,7 +392,8 @@ function startGame(selections, settings, names, reserve, challenge) {
     criterion: settings.category,
     names,
     content: settings.content,
-    genre: settings.genre,
+    genres: settings.genres,
+    subgenre: settings.subgenre,
     era: settings.era,
     player: 0,
     pick: 0,
@@ -450,7 +541,10 @@ function renderTurn() {
   }
   const tracks = game.content === 'Songs' ? [item] : item.listeningTracks ?? (item.previewTrack ? [item.previewTrack] : []);
   const timed = game.variant === 'Against the Clock';
-  const genre = [...new Set([item.genre, item.subgenre].filter(Boolean))].join(' · ');
+  const styles = [{ genre: item.genre, subgenre: item.subgenre }, ...(item.otherGenres ?? [])];
+  const style = styles.find(tag => (item.drawGenre ? item.drawGenre === tag.genre : game.genres.includes(tag.genre)) &&
+    (!game.subgenre || game.subgenre === 'Any subgenre' || tag.subgenre === game.subgenre)) ?? styles[0];
+  const genre = [...new Set([style.genre, style.subgenre].filter(Boolean))].join(' · ');
   const current = turn.revealed
     ? selectionCard(item, genre, false)
     : document.createElement('div');
@@ -469,6 +563,7 @@ function renderTurn() {
     current.append(textElement('small', 'Reveal to see your pick and its listening options.'));
   }
   if (turn.revealed) {
+    rememberEncounteredArtists(item);
     current.prepend(rankingArtwork(item));
   }
   const stage = document.createElement('div');
@@ -496,6 +591,7 @@ function renderTurn() {
   const powers = game.variant === 'Chaos Mode' ? [renderBlindPowers(turn)] : [];
   const next = turn.queue[1];
   if (next && turn.peeked.has(next.id)) {
+    rememberEncounteredArtists(next);
     const nextLabel = textElement('p', `Up next · ${itemLabel(next)}`);
     nextLabel.className = 'blind-next';
     if (turn.pair) nextLabel.append(gameButton('Place this pick first', () => {
@@ -665,6 +761,7 @@ function renderMatchup() {
   const history = histories[player];
   const challenger = selections[pick + 1];
   const incumbent = history.at(-1)?.winner ?? selections[0];
+  rememberEncounteredArtists(incumbent, challenger);
   const cards = document.createElement('div');
   cards.className = 'matchup';
   for (const [item, label, opponent] of [

@@ -1,3 +1,4 @@
+const { selectedGenres } = require('./music-genres');
 const challenges = require('./data/blind-challenges.json');
 const variants = ['Classic Mode', 'Chaos Mode', 'Against the Clock', 'Controversial Rankings', 'Hidden Gems', 'Discography Mode'];
 const hiddenTiers = ['Low-key mainstream', 'Regional', 'Underrated'];
@@ -37,9 +38,10 @@ function chooseBlindChallenge(settings, shuffle) {
   if (settings.blindChallenge && settings.blindChallenge !== 'random') {
     return options.find(challenge => challenge.id === settings.blindChallenge);
   }
+  const selected = selectedGenres(settings);
   const preference = challenge => Number(Boolean(settings.mood) && challenge.mood === settings.mood) * 3 +
     Number(challenge.criterion === settings.category) * 3 +
-    Number(challenge.genres?.includes(settings.genre) ?? false);
+    ((challenge.genres?.filter(genre => selected.includes(genre)).length ?? 0) / selected.length);
   return shuffle([...options]).sort((a, b) => preference(b) - preference(a))[0];
 }
 

@@ -32,35 +32,39 @@ The setup form sends its selected mode and filters as JSON via `fetch()`. The se
 ```sh
 curl -sS http://localhost:3000/api/generate \
   -H 'Content-Type: application/json' \
-  --data '{"mode":"Blind Rankings","content":"Artists","genre":"Hip-Hop","era":"All Time","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
+  --data '{"mode":"Blind Rankings","content":"Artists","genres":["Hip-Hop/Rap","R&B"],"era":"All Time","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
 ```
 
-The eight fields in the example are required. Optional fields are `subgenre`, `mood`, `situation`, `artist` for a discography, and `recentIds` for selection IDs from the previous draw (up to 16 IDs). Use `Any subgenre`, `Any mood`, or `Any situation` to leave those filters open. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers.
+Send `genres` as a nonempty array of distinct supported genre names. To select all genres, send all eleven names. Older requests can send the single `genre` field instead, including `All genres`, `Hip-Hop`, `Rap`, or `Rap Kreyol`. The last two retain their older Rap-only and Haitian hip-hop scopes. Send `players` and `rounds` as JSON numbers.
 
-Genre, subgenre, era, mood, situation, and popularity narrow the draw together. The ranking criterion tells players how to judge the selections. Hip-Hop includes vocal and instrumental entries, while Rap selects vocal Rap entries within Hip-Hop. Choose All Time, 80s & 90s (1980–1999), 2000s (2000–2009), or 2010s & 2020s (2010–2029). Older era values remain supported by the API.
+The optional `subgenre` must belong to at least one chosen genre, and each pick must match both on the same genre tag. Mood, situation, era, and artist popularity further limit eligibility. The ranking criterion and challenge favor relevant metadata when available. Use `Any subgenre`, `Any mood`, or `Any situation` to leave those filters open. Artist rounds use documented active decades. Song and album rounds use the release year. The era picker includes Before 1980, 80s & 90s, 2000s, 2010s & 2020s, and All Time.
 
-Balanced mix alternates between headliners and a rotation of established, regional, emerging, and underrated artists while both pools have matches. Draws favor fresh selections over IDs from the previous game with the same content type. Exact picks are unique within each game. Head-to-Head can draw one more selection than its matchup count. Album Rankings draws at most one release per artist in the mixed pool and accepts an explicit `artist` from `discographyArtists` for single-artist play. Playable Aux Battle requests use Songs, a `challengeCategory`, and 2–6 players. Genre, subgenre, and era frame the challenge. Album Rankings requires Albums.
+Multi-genre draws spread picks across eligible genre pools and report the assigned `drawGenre` for each selection. Balanced mix rotates through the available popularity tiers, prioritizing challenge-relevant picks. The browser remembers the last 32 encountered artist IDs across reloads and sends them as `recentArtistIds`. The generator uses fresh artists first within each genre and draws from older encounters when a pool is small. The existing `recentIds` field supports up to 16 recent song, album, or legacy selection IDs.
+
+Head-to-Head can draw one more selection than its matchup count. Mixed Album Rankings draws at most one release per artist, and discography requests can send an explicit `artist`. Playable Aux Battle requests use Songs, a `challengeCategory`, and 2–6 players. Its selected genres frame the challenge while song search remains available across the catalog.
 
 Errors use the shape `{"error":"message"}`. The API returns `400` for invalid input, `413` for an oversized JSON body, `415` for unsupported content types or encodings, and `422` when valid filters produce no matches.
 
 ## Music catalog
 
-The catalog contains 382 artists, 1,043 songs, and 637 albums and mixtapes.
+The catalog contains **1,510 unique artists and groups**, 1,043 rankable songs, 637 albums and mixtapes, and 7,061 supplemental listening records.
 
 | File | Records |
 | --- | --- |
-| [artists.json](data/artists.json) | Stable artist IDs, names, genre and subgenre, popularity tier, and the artist year used for filtering |
+| [artists.json](data/artists.json) | Stable IDs, primary and secondary genre/subgenre pairs, editorial popularity, region, release eras, styles, moods, challenge tags, and representative track IDs |
 | [songs.json](data/songs.json) | Stable song IDs, artist IDs, release metadata, and an album ID when the linked release is in the catalog |
 | [albums.json](data/albums.json) | Stable release IDs, artist IDs, release metadata, and format |
 | [listening-tracks.json](data/listening-tracks.json) | Sourced supplemental tracks and verified video cues for Blind Rankings listening |
 
-Keep IDs unique and stable when editing. Each song or album must reference an existing artist, and a song's optional `albumId` must reference a release by that artist. Keep `year` and `era` in sync. For a newly imported artist, the year is the earliest verified date in the releases reviewed for the catalog. It can differ from a career debut.
+Keep IDs unique and stable when editing. Each song or album must reference an existing artist, and a song's optional `albumId` must reference a release by that artist. Keep `year` and `era` in sync, and use `otherGenres` for a crossover artist on the same record. Each secondary tag contains a `genre` and its own `subgenre`. The artist year is a year supported by the reviewed catalog or discography. `activeDecades` records documented eras and can be incomplete when a storefront has limited editions. Reissues may affect inferred dates, especially for legacy acts. Prefer documented discographies when refining those records.
 
-Imported names, titles, and release dates are sourced from public Deezer and Apple Music catalog metadata. Imported records carry source URLs. A date can describe the catalog edition instead of the earliest recording or original pressing. Mood, situation, characteristics, subgenre, and popularity are editorial tags. Empty tag lists indicate unclassified entries. Add a direct video only after verifying it and store its ID as `youtubeId`. For songs, set `youtubeStart` to the preview start time in seconds. The default is 45 seconds. The app builds a YouTube search from artist and title as a fallback. Gameplay reads the local JSON and makes no music-service API calls.
+Imported names, titles, and release dates are sourced from public Deezer and Apple Music catalog metadata. Imported records carry source URLs. A date can describe the catalog edition instead of the earliest recording or original pressing. Region describes the associated music scene and can span countries. Mood, situation, characteristics, subgenre, and popularity are editorial tags. Popularity reflects reach within the genre as well as broader recognition. Empty tag lists indicate unclassified entries. Add a direct video only after verifying it and store its ID as `youtubeId`. For songs, set `youtubeStart` to the preview start time in seconds. The default is 45 seconds. The app builds a YouTube search from artist and title as a fallback. Gameplay reads the local JSON and makes no music-service API calls.
 
 In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autoplay when a verified song preview comes into view. Use the player’s Play control if the browser blocks autoplay. Head-to-Head uses one player with buttons to switch between verified tracks. The external YouTube link remains available if embedding is restricted.
 
 ## Play Blind Rankings
+
+Choose one or more genre chips. **Select All** enables every genre, and **Clear All** lets you build a new combination. The available subgenres follow the selected genres, and the browser saves your genre preferences on this device.
 
 Choose a content type, variant, ranking size, and challenge. Select a catalog question, use Random challenge, or enter a custom question of up to 160 characters. A random challenge prefers matching genre, mood, and ranking criterion tags when available. The setup filters determine eligibility. For catalog questions with metadata, the draw favors matching moods, situations, traits, feature credits, and popularity hints within that eligible pool. Artist and album draws can also use evidence from related tracks. The draw still mixes popularity tiers when using Balanced mix and favors fresh entries. Custom questions are displayed as entered and use the selected filters. Choose five, ten, or fifteen picks, with shorter draws explained when a pool runs low.
 
@@ -81,16 +85,9 @@ Blind Rankings considers the challenge tags, selected mood, situation, era, and 
 
 **Artists with verified videos** limits the draw to artists with at least one linked clip. The **Listen before you rank** panel changes songs inside one player and updates the song title and thumbnail. It tries the next clip automatically when YouTube rejects a video. If every clip is unavailable, the panel offers a YouTube link or search in a separate tab. In an album round this fallback also offers **Listen to Full Album**. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. Collapse the panel to stop playback, or reopen it to listen again. The player attempts a 25-second sample for artist and album rounds. Game sound effects are optional and separate from YouTube sound.
 
-The catalog has 52 artists with video-backed tracks, including 41 with at least five distinct clips. Upload titles and embed metadata were checked with YouTube. Region, device, and uploader restrictions can still affect playback. The 330 other artists currently have no linked video in the catalog.
+All 1,510 artists have at least two credited listening tracks. Of those, 78 have at least one linked YouTube video and 57 have at least five distinct linked videos. Upload titles and embed metadata were checked with YouTube for 149 newly added links. Region, device, autoplay, and uploader restrictions can still affect playback. For artists without a linked video, the player offers a song-specific YouTube search. Use **Artists with verified videos** when you want to start with an inline-preview pool.
 
-| Linked clips | Artists with limited video coverage |
-| --- | --- |
-| 1 | A Boogie Wit da Hoodie, Akon, Chief Keef, Juice WRLD, Lil Uzi Vert, Pop Smoke, Post Malone |
-| 2 | Lil Durk, Tyla |
-| 3 | Daddy Yankee |
-| 4 | Klass |
-
-The listening library has five or more tracks for 338 artists. 464 releases have at least two linked tracks. The supplemental library uses sourced track credits, album relationships, and release years. These tracks add listening options without expanding the ranked song pool or other modes.
+Supplemental tracks support listening and song discovery. They do not affect the rankable song and album totals. Run `npm run check:catalog` to reproduce the 100-game simulation for every genre and check the multi-genre and legacy request paths. See [TESTING.md](TESTING.md) for the results.
 
 Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `custom`), and `blindQuestion` for custom challenges. A random redraw can exclude the previous catalog question using `blindExclude`. Discography Mode uses `artist`; artist preview pools use `previewOnly`. Blind artist and album draws can send up to 16 `recentTrackIds` from the prior game. The API returns a challenge and up to one reserve for Chaos. Older Blind Rankings requests keep Classic behavior.
 
@@ -141,7 +138,7 @@ Open **Player nicknames** in setup to name each player in any playable mode. All
 
 ## Play Aux Battle
 
-Choose a genre, era, challenge category, and round count. Add nicknames for 2–6 players and pass the device at each prompt. Each player submits a song with its artist through catalog search or manual entry. Search covers the full catalog so players can find their picks. The challenge shows any selected genre and era to guide everyone’s choice.
+Choose genres, an era, a challenge category, and a round count. Add nicknames for 2–6 players and pass the device at each prompt. Each player submits a song with its artist through catalog search or manual entry. Search covers the full catalog so players can find their picks. The challenge shows the selected genres and era to guide everyone’s choice.
 
 Once everyone has submitted, vote on a shuffled ballot that hides who picked each song. Matching title and artist submissions share a ballot option after normalizing case, accents, and punctuation. Players cannot vote for an option they submitted. Every player whose song has the highest positive vote count earns one point. When everyone submits the same song, the round skips voting and awards no points. With two players and different songs, voting produces a tie because each player has one eligible choice. The final leaderboard names joint champions if the highest score is tied.
 

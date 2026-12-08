@@ -238,3 +238,36 @@ Local Chrome checks passed at 1440, 390, and 320 pixels for tied promotions and 
 | T104 | Try an artist or album with limited video coverage. If a clip is blocked, wait for the next one or exhaust the pool. Collapse the panel, advance, or return home. | The player skips blocked clips, offers a YouTube link only after eligible clips run out, and stops playback when the panel closes or the round ends. | Pending |
 
 Local Chrome checks at 1440, 390, and 320 pixels used the YouTube player event fixture with Drake, Rylo Rodriguez, and NoCap. Full cycles, one iframe, thumbnail updates, blocked-clip retries, fallback, rank preservation, and Chaos power availability passed. Public YouTube embed metadata and catalog associations were checked for all 244 added references. Live local Drake embeds returned YouTube error 150 and successfully exhausted the pool before showing the fallback. Confirm normal playback and inline rotation on the deployed site.
+
+## Expanded catalog and multi-genre setup
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T105 | Select Jazz, add Rock, remove Jazz, then use Select All and Clear All on a phone. | Count and subgenre choices follow the chips. A valid setup starts play, and an empty setup displays an error before sending a request. | Pending |
+| T106 | Pick two genres and reload. Reveal an artist, exit the game, reload again, and start a new draw. | The selected chips persist. The artist history carries over and the new draw favors eligible artists the device has not encountered recently. | Pending |
+| T107 | Start a mixed-genre game with a crossover artist eligible in both genres. View a ranking saved before the migration. | Each artist appears at most once. Existing saved rankings still appear in the gallery. | Pending |
+| T108 | Try Another Song with T-Vice, Tekno, or Fireboy DML, then reveal an artist without linked videos. | Linked clips cycle in one player when embedding is allowed. Picks without a linked clip show a song-specific YouTube search. | Pending |
+
+### Local simulation results
+
+`npm run check:catalog` runs 100 seeded seven-artist Blind Rankings draws per genre. The sample uses All Time, Balanced mix, and a catalog challenge suited to each genre. Eligible counts include explicit crossover tags. Video columns count eligible artists with at least one or at least five linked videos. A challenge match means catalog metadata supplied positive relevance evidence.
+
+| Genre | Primary | Eligible | Unique seen | Challenge matches / 700 | Artists with ≥1 / ≥5 videos | Popularity counts |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Hip-Hop/Rap | 350 | 351 | 162 | 448 | 38 / 31 | 217 / 244 / 62 / 58 / 119 |
+| R&B | 200 | 205 | 189 | 700 | 10 / 9 | 240 / 228 / 0 / 0 / 232 |
+| Pop | 175 | 190 | 102 | 700 | 6 / 3 | 231 / 242 / 0 / 68 / 159 |
+| Afrobeats | 100 | 100 | 95 | 700 | 8 / 6 | 151 / 154 / 157 / 86 / 152 |
+| Dancehall | 75 | 81 | 77 | 700 | 4 / 3 | 174 / 183 / 174 / 0 / 169 |
+| Reggae | 75 | 82 | 74 | 700 | 2 / 1 | 156 / 178 / 184 / 0 / 182 |
+| Haitian Kompa | 60 | 60 | 60 | 700 | 4 / 2 | 192 / 0 / 259 / 0 / 249 |
+| Latin | 150 | 150 | 70 | 700 | 4 / 2 | 258 / 249 / 193 / 0 / 0 |
+| Gospel | 100 | 103 | 102 | 700 | 3 / 3 | 173 / 185 / 175 / 0 / 167 |
+| Rock | 150 | 157 | 144 | 358 | 3 / 1 | 415 / 140 / 17 / 18 / 110 |
+| Jazz | 75 | 78 | 73 | 700 | 4 / 2 | 231 / 241 / 0 / 0 / 228 |
+
+Popularity counts are Very mainstream, Low-key mainstream, Regional, Emerging, and Underrated, in that order. All 1,100 draws filled seven slots with zero within-game duplicates, out-of-genre selections, or repeats in consecutive games with the 32-artist history enabled. Rock vocals and hip-hop storytelling had thinner relevant metadata, and narrower filters can shorten a draw. Per-genre video counts include crossover artists, so the columns can count the same artist in more than one genre.
+
+Local Chrome checks at 1440, 390, and 320 pixels covered all picker states, the subgenre list, preference and artist history persistence, and legacy gallery entries. Local Express checks covered legacy requests, invalid genre input, and the shared Head-to-Head, Album Rankings, and Aux Battle routes. YouTube embed metadata was checked for the added links. Deployed manual playback and picker checks remain pending.
+
+The Another Song regression also passed at all three widths with Drake, Rylo Rodriguez, and NoCap using the player event fixture. Existing artist, song, and album IDs were checked against the previous catalog and all were preserved.
