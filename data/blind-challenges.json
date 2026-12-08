@@ -1,0 +1,175 @@
+{
+  "Artists": [
+    {
+      "id": "party",
+      "text": "Who are you trusting with the aux at a party?",
+      "mood": "Turn-up",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "Pop",
+        "Dancehall",
+        "Afrobeats",
+        "Latin"
+      ]
+    },
+    {
+      "id": "hard",
+      "text": "Who makes the best music when life gets hard?",
+      "mood": "Heartbreak"
+    },
+    {
+      "id": "feature",
+      "text": "Who would you trust to save a bad song with a feature?",
+      "criterion": "Features",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "R&B"
+      ]
+    },
+    {
+      "id": "forever",
+      "text": "Whose discography could you listen to forever?",
+      "criterion": "Replay value"
+    },
+    {
+      "id": "potential",
+      "text": "Who has the most wasted potential?"
+    },
+    {
+      "id": "future",
+      "text": "Who will people still listen to in 20 years?",
+      "mood": "Nostalgia"
+    },
+    {
+      "id": "credit",
+      "text": "Which artist deserves more recognition?",
+      "popularity": "Underrated"
+    },
+    {
+      "id": "story",
+      "text": "Who is the best storyteller?",
+      "criterion": "Storytelling",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "R&B"
+      ]
+    },
+    {
+      "id": "defend",
+      "text": "Which artist are you defending no matter what?"
+    },
+    {
+      "id": "birthday",
+      "text": "Who would you want to perform at your birthday party?",
+      "mood": "Turn-up",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "Pop",
+        "Dancehall",
+        "Afrobeats",
+        "Latin"
+      ]
+    },
+    {
+      "id": "unreleased",
+      "text": "Who has the best unreleased music?"
+    },
+    {
+      "id": "festival",
+      "text": "Who would you choose to headline your dream festival?",
+      "mood": "Turn-up",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "Pop",
+        "Dancehall",
+        "Afrobeats",
+        "Latin"
+      ]
+    }
+  ],
+  "Songs": [
+    {
+      "id": "drive",
+      "text": "What are you playing on a late-night drive?",
+      "mood": "Late-night drive"
+    },
+    {
+      "id": "breakup",
+      "text": "What song are you playing after a breakup?",
+      "mood": "Heartbreak"
+    },
+    {
+      "id": "party",
+      "text": "What song is getting the entire party moving?",
+      "mood": "Turn-up",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "Pop",
+        "Dancehall",
+        "Afrobeats",
+        "Latin"
+      ]
+    },
+    {
+      "id": "motivate",
+      "text": "What song motivates you when everything is going wrong?",
+      "mood": "Motivation"
+    },
+    {
+      "id": "never-skip",
+      "text": "What song are you never skipping?",
+      "criterion": "Replay value"
+    },
+    {
+      "id": "taste",
+      "text": "What song would you play to introduce someone to your music taste?"
+    }
+  ],
+  "Albums": [
+    {
+      "id": "first-listen",
+      "text": "Which album would you erase from your memory to experience again?"
+    },
+    {
+      "id": "road-trip",
+      "text": "Which album are you taking on a six-hour road trip?",
+      "mood": "Late-night drive"
+    },
+    {
+      "id": "production",
+      "text": "Which album has the best production?",
+      "criterion": "Production"
+    },
+    {
+      "id": "no-skips",
+      "text": "Which album has the fewest skips?",
+      "criterion": "Replay value"
+    },
+    {
+      "id": "recognition",
+      "text": "Which album deserves more recognition?",
+      "popularity": "Underrated"
+    },
+    {
+      "id": "story",
+      "text": "Which album has the best storytelling?",
+      "criterion": "Storytelling",
+      "genres": [
+        "Hip-Hop",
+        "Rap",
+        "R&B"
+      ]
+    },
+    {
+      "id": "replay",
+      "text": "Which album has the greatest replay value?",
+      "criterion": "Replay value"
+    }
+  ]
+}

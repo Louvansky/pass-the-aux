@@ -141,3 +141,18 @@ Local checks passed for catalog relationships, video-only draws in all three dec
 Local popup checks verified automatic opening, Back to ranking, Escape, reopening, and removal of the video source when the popup closes.
 
 The updated rank board and two-player results passed local Chrome checks at 1440, 390, and 320 pixels with YouTube requests stubbed. The deployed check remains pending.
+
+## Blind Rankings upgrade manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T64 | Play a Classic game at phone and laptop widths. Before each reveal, inspect the card and rank buttons. | Only the mystery card is visible. Reveal enables open slots, a placement locks, and the next pick is hidden again. | Pending |
+| T65 | In Chaos, use Second Chance after placing a pick, then The Switch after two placements. | The latest pick returns once. The swap trades two valid locked ranks. The power budget decreases once per successful use. | Pending |
+| T66 | In Chaos, use Sneak Peek and Double Trouble on a two-player game, then use Skip for only one player. | Only permitted upcoming picks appear. The reserve replaces exactly one pick, both boards are complete, and different pools show an explanation instead of a compatibility percentage. | Pending |
+| T67 | Reveal a timed pick and wait ten seconds. Leave another timed turn using Return Home. | One free slot is chosen automatically. Leaving clears the timer. | Pending |
+| T68 | Select a named, custom, and random question. Compare Play Again and New Challenge. | The chosen or custom text is displayed safely. Replay keeps the question and New Challenge draws a different catalog question. | Pending |
+| T69 | Request 15 filtered picks and try Controversial Rankings, Hidden Gems, and Drake or Kendrick Lamar discography albums. | Each draw respects the selected filters, avoids duplicate picks, and explains shortages. | Pending |
+| T70 | Finish a game, inspect the awards, use Copy Ranking, and reload the Ranking Gallery. | Awards reflect decisions or metadata. Copy includes rankings and awards. The saved entry survives reload on the same device. | Pending |
+| T71 | Try a video-backed pick with game sounds toggled, then try a missing artwork source and reduced motion. | The popup and lock controls work, audio effects follow their setting, and the record fallback remains legible. | Pending |
+
+Local API and turn-state checks passed for all six variants, strict filters, 15 picks, validated prompts, the reserve, and all five power-up rules. Chrome checks passed at 1440, 390, and 320 pixels for Classic reveals, the Chaos handoff, different-pool comparisons, timer expiry and cleanup, and saving across reloads. A 320-pixel browser also completed 15 picks, copied the ranking, started a different challenge, and earned the discography award. Album Rankings, Head-to-Head, Aux Battle, and listener profile regressions passed. Video and artwork requests were stubbed during local browser checks. Deployed cases remain pending.

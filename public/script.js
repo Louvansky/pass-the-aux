@@ -38,6 +38,32 @@ updateNavigation();
 let pendingPreview;
 let game;
 let previewObserver;
+let blindAudio;
+let blindClock;
+let blindReplayChallenge;
+let blindPreviousChallenge;
+
+function playBlindTone(kind) {
+  if (!document.querySelector('#blind-sound').checked || !window.AudioContext) return;
+  try {
+    blindAudio ??= new AudioContext();
+    if (blindAudio.state === 'suspended') blindAudio.resume().catch(() => {});
+    const frequencies = { reveal: [392, 587], place: [523, 659], finish: [523, 659, 784, 1047] };
+    frequencies[kind].forEach((frequency, index) => {
+      const tone = blindAudio.createOscillator();
+      const volume = blindAudio.createGain();
+      const start = blindAudio.currentTime + .075 * index;
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(.055, start);
+      volume.gain.exponentialRampToValueAtTime(.001, start + .15);
+      tone.connect(volume).connect(blindAudio.destination);
+      tone.start(start);
+      tone.stop(start + .15);
+    });
+  } catch {
+    // Audio is optional.
+  }
+}
 
 function updateNicknameFields() {
   const count = Number(setup.elements.namedItem('players').value);
@@ -56,6 +82,22 @@ function updateNicknameFields() {
 }
 
 function updateSetup(mode) {
+  const blind = mode === blindMode;
+  const variant = setup.elements.namedItem('blindVariant');
+  const challenge = setup.elements.namedItem('blindChallenge');
+  const question = setup.elements.namedItem('blindQuestion');
+  const clock = blind && variant.value === 'Against the Clock';
+  document.querySelector('#blind-sound-label').hidden = !blind;
+  for (const [field, visible] of [[variant, blind], [challenge, blind], [question, blind && challenge.value === 'custom']]) {
+    field.disabled = !visible;
+    field.closest('label').hidden = !visible;
+  }
+  const rounds = setup.elements.namedItem('rounds');
+  rounds.options[rounds.options.length - 1].disabled = !blind;
+  if (!blind && rounds.value === '15') rounds.value = '10';
+  const blindDiscography = blind && variant.value === 'Discography Mode';
+  if (blindDiscography && setup.elements.content.value === 'Artists') setup.elements.content.value = 'Songs';
+  setup.elements.content.options[0].disabled = blindDiscography;
   const album = mode === albumMode;
   const aux = mode === auxMode;
   setup.elements.namedItem('content').disabled = album || aux;
@@ -73,18 +115,35 @@ function updateSetup(mode) {
     field.closest('label').hidden = !visible;
   }
   document.querySelector('#album-scope-label').hidden = !album;
-  const discography = album && albumScope.value === 'discography';
+  const discography = (album && albumScope.value === 'discography') || blindDiscography;
   document.querySelector('#discography-label').hidden = !discography;
   artistSelect.disabled = !discography;
-  document.querySelector('#rounds-label').textContent = album ? 'Albums' : 'Rounds';
+  refreshBlindOptions(blindDiscography);
+  document.querySelector('#rounds-label').textContent = blind ? 'Ranking size' : album ? 'Albums' : 'Rounds';
   setupAction.textContent = playableModes.includes(mode) ? 'Start Game' : 'Preview Setup';
   const notes = {
-    [blindMode]: 'Rank each pick before seeing the next.',
+    [blindMode]: clock ? 'After a reveal, you have ten seconds to place the pick.' : 'Reveal each pick, then choose its rank.',
     [headToHeadMode]: 'Choose a winner to face the next challenger.',
     [albumMode]: 'Arrange the albums before submitting your ranking.',
     [auxMode]: 'Submit songs privately, then vote with 2–6 players.',
   };
   setupNote.textContent = notes[mode] ?? 'Sample catalog preview · Gameplay in development';
+}
+
+function refreshBlindOptions(discography) {
+  const content = setup.elements.content.value;
+  const source = discography ? (catalogOptions?.blindDiscography?.[content] ?? []) :
+    (catalogOptions?.discographyArtists ?? []);
+  const artist = artistSelect.value;
+  artistSelect.replaceChildren(new Option('Choose an artist', ''), ...source.map(name => new Option(name)));
+  if (source.includes(artist)) artistSelect.value = artist;
+
+  const select = setup.elements.namedItem('blindChallenge');
+  const choice = select.value;
+  const options = catalogOptions?.blindChallenges?.[content] ?? [];
+  select.replaceChildren(new Option('Random challenge', 'random'), new Option('Custom question', 'custom'),
+    ...options.map(option => new Option(option.text, option.id)));
+  if ([...select.options].some(option => option.value === choice)) select.value = choice;
 }
 
 function updateSubgenres(reset = false) {
@@ -106,7 +165,7 @@ function loadCatalogOptions() {
       const challenge = setup.elements.namedItem('challengeCategory');
       challenge.append(...(catalogOptions.challengeCategories ?? [])
         .filter(category => category !== challenge.options[0].value).map(category => new Option(category)));
-      artistSelect.append(...catalogOptions.discographyArtists.map(artist => new Option(artist)));
+      updateSetup(setup.elements.namedItem('mode').value);
       updateSubgenres();
     } catch {
       if (!artistSelect.disabled) {
@@ -120,6 +179,10 @@ function loadCatalogOptions() {
 
 updateSetup(setup.elements.namedItem('mode').value);
 loadCatalogOptions();
+showSavedBlindRankings();
+document.querySelector('nav a[href="#home"]').addEventListener('click', () => {
+  if (game?.mode === blindMode) returnHome();
+});
 
 document.addEventListener('change', (event) => {
   if (event.target.form !== setup) return;
@@ -145,6 +208,13 @@ setup.addEventListener('submit', async (event) => {
   pendingPreview = controller;
 
   const settings = Object.fromEntries(new FormData(setup));
+  if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge) {
+    settings.blindChallenge = blindReplayChallenge;
+  } else if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindPreviousChallenge) {
+    settings.blindExclude = blindPreviousChallenge;
+  }
+  blindReplayChallenge = undefined;
+  blindPreviousChallenge = undefined;
   settings.players = Number(settings.players);
   settings.rounds = Number(settings.rounds);
   if (settings.mode === albumMode) settings.content = 'Albums';
@@ -189,8 +259,8 @@ setup.addEventListener('submit', async (event) => {
         return;
       }
       preview.textContent = '';
-      recentDraws.set(settings.content, result.selections.map(entry => entry.id));
-      startGame(result.selections, settings, names);
+      recentDraws.set(settings.content, [...result.selections, ...(result.reserve ? [result.reserve] : [])].map(entry => entry.id));
+      startGame(result.selections, settings, names, result.reserve, result.blindChallenge);
       return;
     }
 
@@ -212,7 +282,7 @@ setup.addEventListener('submit', async (event) => {
   }
 });
 
-function startGame(selections, settings, names) {
+function startGame(selections, settings, names, reserve, challenge) {
   game = {
     selections,
     mode: settings.mode,
@@ -223,6 +293,10 @@ function startGame(selections, settings, names) {
     era: settings.era,
     player: 0,
     pick: 0,
+    variant: settings.blindVariant ?? 'Classic Mode',
+    challenge: challenge?.text ?? 'Which pick gets the aux?',
+    challengeId: challenge?.id,
+    blindTurns: settings.mode === blindMode ? names.map(() => createBlindTurn(selections, reserve)) : [],
     rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
     histories: names.map(() => []),
   };
@@ -248,6 +322,7 @@ function renderPlayerTurn() {
 }
 
 function showGameContent(title, ...elements) {
+  clearInterval(blindClock);
   previewObserver?.disconnect();
   gameTitle.textContent = title;
   gameContent.replaceChildren(...elements);
@@ -367,12 +442,44 @@ function songPopup(track, preview) {
 }
 
 function renderTurn() {
-  const { selections, player, pick, rankings } = game;
-  const item = selections[pick];
+  const { selections, player } = game;
+  const turn = game.blindTurns[player];
+  const pick = turn.history.length;
+  const item = turn.queue[0];
+  if (!item) {
+    const complete = gameButton('Finish ranking', () => {
+      if (complete.isConnected && !turn.queue.length) finishTurn();
+    });
+    showGameContent('Chaos Mode · Review your ranking', textElement('h3', game.challenge),
+      renderBlindBoard(turn, player), renderBlindPowers(turn), complete, gameButton('Return Home', returnHome));
+    return;
+  }
   const track = game.content === 'Artists' ? item.previewTrack : game.content === 'Songs' ? item : null;
-  const [preview] = track ? songPreview([track], game.content === 'Artists' ? 25 : 0) : [];
+  const [preview] = track && turn.revealed ? songPreview([track], game.content === 'Artists' ? 25 : 0) : [];
   const popup = preview ? songPopup(track, preview) : null;
-  const current = selectionCard(item, `${game.genre} · ${game.era}`, !popup && game.content !== 'Artists');
+  const current = turn.revealed
+    ? selectionCard(item, `${game.genre} · ${game.era}`, !popup && game.content !== 'Artists')
+    : document.createElement('div');
+  if (!turn.revealed) {
+    current.className = 'blind-pick blind-mystery';
+    const reveal = gameButton('Reveal', () => {
+      if (!reveal.isConnected || turn.revealed) return;
+      turn.revealed = true;
+      if (game.variant === 'Against the Clock') turn.deadline = performance.now() + 10_000;
+      playBlindTone('reveal');
+      renderTurn();
+    });
+    current.append(textElement('p', `${selections.length - pick} picks left`),
+      textElement('h3', game.content === 'Artists' ? 'Who’s next?' : 'What’s next?'), reveal);
+  }
+  if (turn.revealed && /^https:\/\/cdn-images\.dzcdn\.net\/images\/(artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/.test(item.artwork ?? '')) {
+    const image = document.createElement('img');
+    image.className = 'blind-artwork';
+    image.src = item.artwork;
+    image.alt = '';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    current.prepend(image);
+  }
   const stage = document.createElement('div');
   stage.className = 'blind-stage';
   stage.append(current);
@@ -381,16 +488,65 @@ function renderTurn() {
     soundtrack.className = 'blind-soundtrack';
     soundtrack.append(textElement('h4', `Song preview · ${track.title}`), popup.open);
     stage.append(soundtrack);
-  } else if (game.content === 'Artists' && track) {
+  } else if (turn.revealed && game.content === 'Artists' && track) {
     const soundtrack = document.createElement('div');
     soundtrack.className = 'blind-soundtrack';
     soundtrack.append(textElement('h4', `Suggested track · ${track.title}`), listeningLink(track));
     stage.append(soundtrack);
   }
 
+  const prefix = game.names.length > 1 ? `${game.names[player]} · ` : '';
+  const progress = document.createElement('progress');
+  progress.className = 'blind-progress';
+  progress.max = selections.length;
+  progress.value = pick;
+  progress.setAttribute('aria-label', 'Picks ranked this turn');
+  const layout = document.createElement('div');
+  layout.className = 'blind-round';
+  layout.append(stage, renderBlindBoard(turn, player, item));
+  const powers = game.variant === 'Chaos Mode' ? [renderBlindPowers(turn)] : [];
+  const next = turn.queue[1];
+  if (next && turn.peeked.has(next.id)) {
+    const nextLabel = textElement('p', `Up next · ${itemLabel(next)}`);
+    nextLabel.className = 'blind-next';
+    if (turn.pair) nextLabel.append(gameButton('Place this pick first', () => {
+      if (!nextLabel.isConnected) return;
+      [turn.queue[0], turn.queue[1]] = [turn.queue[1], turn.queue[0]];
+      turn.peeked.add(turn.queue[1].id);
+      renderTurn();
+    }));
+    stage.append(nextLabel);
+  }
+  const question = textElement('h3', game.challenge);
+  question.className = 'blind-question';
+  const clock = textElement('p', '');
+  clock.className = 'blind-clock';
+  clock.setAttribute('role', 'timer');
+  clock.hidden = !turn.deadline;
+  showGameContent(`${game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock,
+    layout, ...powers, gameButton('Return Home', returnHome));
+  if (popup) {
+    gameContent.append(popup.dialog);
+    if (game.variant !== 'Against the Clock' && !turn.previewed?.has(item.id)) {
+      (turn.previewed ??= new Set()).add(item.id);
+      popup.show();
+    }
+  }
+  if (turn.deadline) {
+    const tick = () => {
+      const remaining = turn.deadline - performance.now();
+      clock.textContent = `${Math.max(0, Math.ceil(remaining / 1000))}s to place`;
+      if (remaining <= 0) placeItem(player, item.id);
+    };
+    blindClock = setInterval(tick, 100);
+    tick();
+  }
+}
+
+function renderBlindBoard(turn, player, item) {
   const positions = document.createElement('ol');
   positions.className = 'blind-positions';
-  rankings[player].forEach((placed, position) => {
+  turn.placements.forEach((placed, position) => {
     const slot = document.createElement('li');
     const rank = position + 1;
     const number = textElement('span', String(rank).padStart(2, '0'));
@@ -400,53 +556,100 @@ function renderTurn() {
       locked.className = 'blind-rank-tile blind-rank-locked';
       number.setAttribute('aria-label', `Rank ${rank}`);
       const detail = textElement('strong', itemLabel(placed));
-      detail.append(textElement('small', 'Locked'));
+      const lockedLabel = textElement('small', 'Locked');
+      const lock = textElement('span', '🔒 ');
+      lock.setAttribute('aria-hidden', 'true');
+      lockedLabel.prepend(lock);
+      detail.append(lockedLabel);
       locked.append(number, detail);
       slot.append(locked);
     } else {
-      const button = gameButton(`Rank ${rank}`, () => placeItem(player, pick, position));
+      const button = gameButton(`Rank ${rank}`, () => placeItem(player, item.id, position));
       button.classList.add('blind-rank-tile');
+      button.disabled = !turn.revealed;
       button.setAttribute('aria-label', `Rank ${rank}`);
       button.replaceChildren(number, textElement('span', 'Place here'));
       slot.append(button);
     }
     positions.append(slot);
   });
-  const prefix = rankings.length > 1 ? `${game.names[player]} · ` : '';
-  const progress = document.createElement('progress');
-  progress.className = 'blind-progress';
-  progress.max = selections.length;
-  progress.value = pick;
-  progress.setAttribute('aria-label', 'Picks ranked this turn');
   const board = document.createElement('section');
   board.className = 'blind-rank-board';
   const boardHeader = document.createElement('div');
   boardHeader.className = 'blind-board-header';
   boardHeader.append(textElement('h4', 'Your ranking board'),
-    textElement('span', `${rankings[player].filter(Boolean).length}/${selections.length} locked`));
+    textElement('span', `${turn.placements.filter(Boolean).length}/${turn.placements.length} locked`));
   board.append(boardHeader, textElement('p', game.criterion === 'Best overall'
       ? 'Choose an open rank. Your pick locks immediately.'
       : `Rank by ${game.criterion.toLowerCase()}. Your pick locks immediately.`), positions);
-  const layout = document.createElement('div');
-  layout.className = 'blind-round';
-  layout.append(stage, board);
-  showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`, progress, layout);
-  if (popup) {
-    gameContent.append(popup.dialog);
-    popup.show();
-  }
+  return board;
 }
 
-function placeItem(player, pick, position) {
-  if (!game || game.player !== player || game.pick !== pick || game.rankings[player][position] !== null) return;
-
-  game.rankings[player][position] = game.selections[pick];
-  game.pick++;
-  if (game.pick < game.selections.length) {
-    renderTurn();
-  } else {
-    finishTurn();
+function renderBlindPowers(turn) {
+  const controls = document.createElement('details');
+  controls.className = 'blind-powers';
+  controls.open = true;
+  controls.append(textElement('summary', `Power-ups · ${3 - turn.powers.length} uses left`));
+  const grid = document.createElement('div');
+  for (const [power, name, description] of blindPowers) {
+    const card = document.createElement('div');
+    const button = gameButton(turn.powers.includes(power) ? `${name} · Used` : name, () => {
+      if (!controls.isConnected) return;
+      if (power === 'switch') {
+        showBlindSwap(turn, card);
+      } else if (useBlindPower(turn, power)) {
+        renderTurn();
+      }
+    });
+    const icon = textElement('span', { second: '↶', skip: '⏭', switch: '⇄', peek: '◉', double: '▣' }[power]);
+    icon.setAttribute('aria-hidden', 'true');
+    button.prepend(icon);
+    button.disabled = !canUseBlindPower(turn, power);
+    card.append(button, textElement('small', power === 'skip' && !turn.reserve && !turn.powers.includes(power)
+      ? 'No spare pick matches this draw.' : description));
+    grid.append(card);
   }
+  controls.append(grid);
+  return controls;
+}
+
+function showBlindSwap(turn, card) {
+  if (card.querySelector('select')) return;
+  const fields = ['First locked rank', 'Second locked rank'].map((caption, index) => {
+    const label = textElement('label', caption);
+    const select = document.createElement('select');
+    turn.placements.forEach((item, slot) => {
+      if (item) select.add(new Option(`Rank ${slot + 1} · ${itemLabel(item)}`, slot));
+    });
+    select.selectedIndex = index;
+    label.append(select);
+    card.append(label);
+    return select;
+  });
+  const status = textElement('small', '');
+  status.setAttribute('role', 'status');
+  card.append(gameButton('Swap ranks', () => {
+    if (useBlindPower(turn, 'switch', fields.map(select => Number(select.value)))) renderTurn();
+    else status.textContent = 'Choose two different locked ranks.';
+  }), status);
+  fields[0].focus();
+}
+
+function placeItem(player, itemId, position) {
+  if (!game || game.player !== player) return;
+  const turn = game.blindTurns[player];
+  const expired = turn.deadline && performance.now() >= turn.deadline;
+  if (expired) {
+    const open = turn.placements.flatMap((item, index) => item ? [] : [index]);
+    position = open[Math.floor(Math.random() * open.length)];
+  }
+  if (!placeBlindPick(turn, position, itemId)) return;
+  if (expired) turn.autoPlaced++;
+  turn.deadline = undefined;
+  playBlindTone('place');
+  game.rankings[player] = turn.placements;
+  if (turn.queue.length || game.variant === 'Chaos Mode') renderTurn();
+  else finishTurn();
 }
 
 function finishTurn() {
@@ -518,6 +721,7 @@ function renderAlbumOrder(focusPosition) {
 }
 
 function returnHome() {
+  clearInterval(blindClock);
   previewObserver?.disconnect();
   game = undefined;
   gameContent.replaceChildren();
@@ -527,11 +731,12 @@ function returnHome() {
   setup.querySelector('button[type="submit"]').focus();
 }
 
-function gameEndActions() {
+function gameEndActions(challenge) {
   const actions = document.createElement('div');
   actions.className = 'blind-actions';
   actions.append(gameButton('Play Again', () => {
     returnHome();
+    blindReplayChallenge = challenge;
     setup.requestSubmit();
   }), gameButton('Return Home', returnHome));
   return actions;
@@ -541,6 +746,7 @@ function renderResults() {
   const results = document.createElement('div');
   results.className = 'blind-results';
   if (game.mode === blindMode) results.classList.add('blind-finale');
+  if (game.mode === blindMode) playBlindTone('finish');
   game.names.forEach((name, index) => {
     const column = document.createElement('div');
     const list = document.createElement('ol');
@@ -563,12 +769,17 @@ function renderResults() {
   });
   const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
     game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
-  const actions = gameEndActions();
+  const actions = gameEndActions(game.mode === blindMode ? game.challengeId : undefined);
   if (game.mode !== headToHeadMode) {
     recordCompletedRankings(game);
     const profileLink = textElement('a', 'View Listener Profiles');
     profileLink.href = '#profile';
     actions.append(profileLink);
   }
-  showGameContent(title, results, actions);
+  if (game.mode === blindMode) {
+    const extra = finalizeBlindResults(game, results, actions);
+    showGameContent(title, ...extra, actions);
+  } else {
+    showGameContent(title, results, actions);
+  }
 }

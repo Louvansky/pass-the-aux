@@ -12,7 +12,6 @@ let selectedPair = '0:1';
 let challengeNumber = 0;
 
 function recordCompletedRankings(game) {
-  const presented = game.selections.map(item => item.id);
   const namesSeen = new Map();
   const players = game.names.map((name, index) => {
     const normalized = name.toLowerCase();
@@ -24,7 +23,10 @@ function recordCompletedRankings(game) {
 
     const player = listenerSessions.get(key) ?? { rankings: [], version: 0 };
     player.name = label;
-    player.rankings = [...player.rankings, { content: game.content, presented,
+    const presented = game.mode === 'Blind Rankings'
+      ? game.blindTurns[index].reveals.map(item => item.id).filter(id => game.rankings[index].some(item => item.id === id))
+      : game.selections.map(item => item.id);
+    player.rankings = [...player.rankings, { content: game.content, presented: [...new Set(presented)],
       ranking: game.rankings[index].map(item => item.id) }].slice(-profileWindow);
     listenerSessions.set(key, player);
     loadListenerProfile(player);
@@ -164,6 +166,7 @@ function renderFavorites(favorites) {
 
 function compareOrders(first, second) {
   const positions = new Map(second.map((item, index) => [item.id, index]));
+  if (first.length !== second.length || first.some(item => !positions.has(item.id))) return null;
   const movement = first.map((item, index) => ({
     label: item.label, first: index + 1, second: positions.get(item.id) + 1,
   }));
@@ -172,7 +175,9 @@ function compareOrders(first, second) {
   const top = Math.min(3, Math.floor(first.length / 2));
   const favorites = movement.filter(item => item.first <= top && item.second <= top);
   const disagreements = movement.filter(item => Math.abs(item.first - item.second) >= Math.ceil(first.length / 2));
-  return { score: Math.round((1 - distance / maximum) * 100), favorites, disagreements };
+  const biggest = movement.filter(item => item.first !== item.second)
+    .sort((a, b) => Math.abs(b.first - b.second) - Math.abs(a.first - a.second)).slice(0, 3);
+  return { score: Math.round((1 - distance / maximum) * 100), favorites, disagreements, biggest };
 }
 
 function renderCompatibility() {
@@ -204,9 +209,16 @@ function renderCompatibility() {
     card.append(textElement('h3', player.name), list);
     rankings.append(card);
   }
-  comparisonContent.replaceChildren(challengeField, pairField,
+  comparisonContent.replaceChildren(challengeField, pairField, ...comparisonDetails(comparison), rankings);
+}
+
+function comparisonDetails(comparison) {
+  if (!comparison) return [textElement('p', 'Skip changed the selection pool. These rankings can be viewed side by side.')];
+  const differences = comparison.disagreements.length ? comparison.disagreements : comparison.biggest;
+  const label = !comparison.disagreements.length && differences.length ? 'Biggest differences' : 'Major disagreements';
+  return [
     textElement('h3', `${comparison.score}% compatibility`),
     textElement('p', `Shared favorites · ${comparison.favorites.map(item => item.label).join(', ') || 'None in both players’ top picks'}`),
-    textElement('p', `Major disagreements · ${comparison.disagreements.map(item =>
-      `${item.label} (#${item.first} vs #${item.second})`).join(', ') || 'None'}`), rankings);
+    textElement('p', `${label} · ${differences.map(item =>
+      `${item.label} (#${item.first} vs #${item.second})`).join(', ') || 'None'}`)];
 }

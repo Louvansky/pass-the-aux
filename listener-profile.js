@@ -33,9 +33,9 @@ function parseRankings(body) {
   for (const game of body.rankings) {
     const catalog = catalogs.get(game?.content);
     if (!catalog || Object.keys(game).length !== 3 || !Array.isArray(game.presented) ||
-        !Array.isArray(game.ranking) || game.presented.length < 2 || game.presented.length > 10 ||
+        !Array.isArray(game.ranking) || game.presented.length < 2 || game.presented.length > 15 ||
         game.ranking.length !== game.presented.length) {
-      return { error: 'Each ranking must include its content type, 2–10 presented IDs, and a complete ranked order.' };
+      return { error: 'Each ranking must include its content type, 2–15 presented IDs, and a complete ranked order.' };
     }
     const presented = new Set(game.presented);
     const ordered = new Set(game.ranking);

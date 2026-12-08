@@ -62,7 +62,7 @@ app.post('/api/results', requireJson, parseJson, (request, response) => {
   response.json(result);
 });
 
-app.post('/api/profile', requireJson, express.json({ limit: '20kb', inflate: false }), (request, response) => {
+app.post('/api/profile', requireJson, express.json({ limit: '28kb', inflate: false }), (request, response) => {
   const profile = analyzeListener(request.body);
   if (profile.error) return response.status(400).json(profile);
   response.json(profile);

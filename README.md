@@ -21,11 +21,11 @@ Import the GitHub repository into a Vercel **Hobby** project. Use the repository
 
 | Route | Input | Success response |
 | --- | --- | --- |
-| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, and `challengeCategories`. |
+| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, `challengeCategories`, `blindVariants`, `blindChallenges`, and `blindDiscography`. |
 | `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
 | `GET /api/songs?q=...` | Song title or artist search, up to 100 characters | Up to 12 matching catalog songs in `songs`. |
 | `POST /api/results` | JSON Aux Battle submissions and votes, up to 4 KB | Grouped songs, their vote counts, and round points by player. |
-| `POST /api/profile` | JSON with 1–10 completed rankings, up to 20 KB | Characteristic scores and evidence counts, listener types when supported, a description, and favorites. |
+| `POST /api/profile` | JSON with 1–10 completed rankings, up to 28 KB | Characteristic scores and evidence counts, listener types when supported, a description, and favorites. |
 
 The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns a preview. Blind Rankings reveals selections one at a time. Head-to-Head, Album Rankings, and Aux Battle use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
 
@@ -35,7 +35,7 @@ curl -sS http://localhost:3000/api/generate \
   --data '{"mode":"Blind Rankings","content":"Artists","genre":"Hip-Hop","era":"All Time","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
 ```
 
-The eight fields in the example are required. Optional fields are `subgenre`, `mood`, `situation`, `artist` for a discography, and `recentIds` for up to 11 selection IDs from the previous draw. Use `Any subgenre`, `Any mood`, or `Any situation` to leave those filters open. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers.
+The eight fields in the example are required. Optional fields are `subgenre`, `mood`, `situation`, `artist` for a discography, and `recentIds` for selection IDs from the previous draw (up to 16 IDs). Use `Any subgenre`, `Any mood`, or `Any situation` to leave those filters open. Older requests may omit `mood` and send a mood in `category`. Send `players` and `rounds` as JSON numbers.
 
 Genre, subgenre, era, mood, situation, and popularity narrow the draw together. The ranking criterion tells players how to judge the selections. Hip-Hop includes vocal and instrumental entries, while Rap selects vocal Rap entries within Hip-Hop. Choose All Time, 80s & 90s (1980–1999), 2000s (2000–2009), or 2010s & 2020s (2010–2029). Older era values remain supported by the API.
 
@@ -45,7 +45,7 @@ Errors use the shape `{"error":"message"}`. The API returns `400` for invalid in
 
 ## Music catalog
 
-The catalog contains 382 artists, 1,043 songs, and 628 albums and mixtapes.
+The catalog contains 382 artists, 1,043 songs, and 637 albums and mixtapes.
 
 | File | Records |
 | --- | --- |
@@ -61,11 +61,39 @@ In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autopl
 
 ## Play Blind Rankings
 
-Choose Artists, Songs, or Albums, adjust the filters, select one to six players, and choose **Start Game**. Each open rank locks as soon as it is picked. Songs and albums link to a verified catalog video when available, with a YouTube search as a fallback. On a shared device, pass it after each turn. Every player gets the same picks in the same order, and results appear together after the last player finishes.
+Choose a content type, variant, ranking size, and challenge. Select a catalog question, use Random challenge, or enter a custom question of up to 160 characters. A random challenge prefers matching genre, mood, and ranking criterion tags when available. Those tags guide the question while the setup filters constrain the actual draw. Choose five, ten, or fifteen picks, with shorter draws explained when a pool runs low.
 
-Artist rounds draw a related catalog song once per pick, using verified videos when available. When a verified video is available, it opens in a player on the game page. Artist clips attempt to start partway into the song and play for 25 seconds. Use the player’s Play control if the browser blocks autoplay. Choose **Back to ranking** to close the player or **Play song preview** to open it again. Artist pool defaults to **YouTube previews only**. Choose **All matching artists** for a wider pool, including songs with a YouTube search fallback. That option sends `previewOnly: true` to `POST /api/generate` and still applies the selected filters.
+| Variant | Play |
+| --- | --- |
+| Classic Mode | Reveal one mystery pick at a time and lock it into any open rank. |
+| Chaos Mode | Use up to three different power-ups, then review the completed ranking before finishing. |
+| Against the Clock | Each reveal starts a ten-second timer. At zero the app randomly places that pick in an open slot. Music previews open on demand in this variant. |
+| Controversial Rankings | The server looks for close matches in a bounded sample using subgenre, genre, era, and shared characteristic tags. |
+| Hidden Gems | Draw from low-key mainstream, regional, and underrated entries within the selected filters. |
+| Discography Mode | Draw songs or albums for one artist while applying the genre, era, mood, subgenre, and popularity filters. |
 
-If the catalog has fewer matches than requested, the game runs with the available picks when at least two match. **Play Again** fetches a new draw with the same settings. **Return Home** brings back the setup. Rankings are held for the current game.
+Chaos gives each player **Second Chance** to undo their latest placement, **Skip** to replace the current pick with the common reserve when available, **The Switch** to trade two locked ranks, **Sneak Peek** to reveal the next pick, and **Double Trouble** to reveal the next pick and choose which member of the pair to place first. Each power is single-use. Shared-device players start with the same draw and reserve. Compatibility applies only when the final selection pools still match.
+
+Artist rounds draw a related catalog song once per pick. Verified videos open on the game page and try to play a 25-second artist sample. Use the player’s Play control if autoplay is blocked. **Back to ranking** closes playback and **Play song preview** reopens it. Artist pool defaults to **YouTube previews only**. Choose **All matching artists** to include artists whose song has only a search link. Game sound effects are optional and separate from YouTube sound.
+
+Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `custom`), and `blindQuestion` for custom challenges. A random redraw can exclude the previous catalog question using `blindExclude`. Discography Mode uses `artist`; artist preview pools use `previewOnly`. The API returns a challenge and up to one reserve for Chaos. Older Blind Rankings requests keep Classic behavior.
+
+Completed Blind Rankings and their awards are saved in the browser’s Ranking Gallery (latest 30 games). Listener profiles still use session rankings. **Copy Ranking** copies the question, ranked picks, and awards. **Play Again** keeps the challenge and requests a fresh draw, and **New Challenge** chooses a different catalog question.
+
+### Blind Rankings awards
+
+| Award | Trigger |
+| --- | --- |
+| Underground Ambassador | At least two of the top three were low-key, regional, or underrated, with a headliner offered. |
+| Mainstream Merchant | At least two of the top three were headliners, with an alternative tier offered. |
+| Certified Old Head | At least two of the top three were from before 2010, with newer picks offered. |
+| Professional Glazer | The first two picks share an artist in a mixed-artist draw. |
+| Aux Criminal | The timer automatically placed at least half the picks. |
+| Emotional Damage | At least two of the top three were tagged Heartbreak, with other moods available. |
+| Certified Aux Master | At least five timed picks completed without an automatic placement. |
+| The Wild Card | Three distinct Chaos powers were used. |
+| The Loyal Fan | A single-artist discography ranking was completed. |
+| The Music Snob | At least two of the top three had the Production tag, with other characteristics available. |
 
 ## Play Head-to-Head and Album Rankings
 
@@ -87,7 +115,7 @@ Once everyone has submitted, vote on a shuffled ballot that hides who picked eac
 
 Complete Blind Rankings or Album Rankings, then open **Profile**. The app uses each player's latest 10 completed rankings in this browser tab. Pick a player to switch profiles. Under **Music Taste Compatibility**, choose a shared challenge and two players who completed that draw. The session data clears when the page reloads.
 
-For each completed ranking, `POST /api/profile` expects `content` with the value `Artists`, `Songs`, or `Albums`, `presented` with the 2–10 catalog IDs offered in the game, and `ranking` with the same IDs in ranked order. Put these records in a `rankings` array. The server looks up traits in the catalog. Player nicknames stay in the browser.
+For each completed ranking, `POST /api/profile` expects `content` with the value `Artists`, `Songs`, or `Albums`, `presented` with the 2–15 catalog IDs offered in the game, and `ranking` with the same IDs in ranked order. Put these records in a `rankings` array. The server looks up traits in the catalog. Player nicknames stay in the browser.
 
 ### Scoring for the final report
 
@@ -101,4 +129,4 @@ These scores describe choices made in the game and reflect the catalog's editori
 
 ## Pending features
 
-Gameplay for Music Tournament and Guess the Listener, persistent rankings and game history are planned for later stages. The Recent Games panel still shows labeled examples. Artist drafting and playable tournaments are optional.
+Gameplay for Music Tournament and Guess the Listener, persistent game history for the other modes is planned for later stages. The Recent Games panel still shows labeled examples. Artist drafting and playable tournaments are optional.

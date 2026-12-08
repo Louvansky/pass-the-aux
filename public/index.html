@@ -10,6 +10,8 @@
   <script src="/aux-ballot.js" defer></script>
   <script src="/aux-game.js" defer></script>
   <script src="/profile.js" defer></script>
+  <script src="/blind-turn.js" defer></script>
+  <script src="/blind-results.js" defer></script>
   <script src="/script.js" defer></script>
 </head>
 <body>
@@ -81,6 +83,10 @@
         <form id="setup">
           <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
           <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Artist pool</span><select id="artist-preview-pool"><option value="all">All matching artists</option><option value="videos" selected>YouTube previews only</option></select></label>
+          <label id="blind-sound-label"><span>Game sound effects</span><input id="blind-sound" type="checkbox"></label>
+          <label id="blind-variant-label"><span>Blind variation</span><select name="blindVariant"><option>Classic Mode</option><option>Chaos Mode</option><option>Against the Clock</option><option>Controversial Rankings</option><option>Hidden Gems</option><option>Discography Mode</option></select></label>
+          <label id="blind-challenge-label"><span>Ranking challenge</span><select name="blindChallenge"><option value="random">Random challenge</option><option value="custom">Custom question</option></select></label>
+          <label id="blind-question-label" hidden><span>Your question</span><input name="blindQuestion" maxlength="160" disabled required></label>
           <label><span><i aria-hidden="true">≋</i>Genre</span><select name="genre"><option>Hip-Hop</option><option>Rap</option><option>R&amp;B</option><option>All genres</option><option>Pop</option><option>Afrobeats</option><option>Dancehall</option><option>Reggae</option><option>Haitian Kompa</option><option>Rap Kreyol</option><option>Latin</option><option>Gospel</option><option>Rock</option><option>Jazz</option></select></label>
           <label><span><i aria-hidden="true">≋</i>Subgenre</span><select name="subgenre"><option>Any subgenre</option></select></label>
           <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All Time</option><option>80s &amp; 90s</option><option>2000s</option><option>2010s &amp; 2020s</option></select></label>
@@ -90,7 +96,7 @@
           <label><span><i aria-hidden="true">◇</i>Situation</span><select name="situation"><option>Any situation</option><option>Late-night drive</option><option>Gym</option><option>Party</option><option>Date night</option><option>Relaxing</option><option>Reflection</option></select></label>
           <label><span><i aria-hidden="true">☆</i>Artist popularity</span><select name="popularity"><option>Balanced mix</option><option>Very mainstream</option><option>Low-key mainstream</option><option>Regional</option><option>Emerging</option><option>Underrated</option></select></label>
           <label><span><i aria-hidden="true">♧</i>Players</span><select name="players"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-          <label><span><i aria-hidden="true">↻</i><span id="rounds-label">Rounds</span></span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option></select></label>
+          <label><span><i aria-hidden="true">↻</i><span id="rounds-label">Rounds</span></span><select name="rounds"><option>3</option><option selected>5</option><option>7</option><option>10</option><option>15</option></select></label>
           <label id="album-scope-label" hidden><span>Album pool</span><select id="album-scope"><option value="various">Different artists</option><option value="discography">One artist’s discography</option></select></label>
           <label id="discography-label" hidden><span>Discography artist</span><select name="artist" disabled required><option value="">Choose an artist</option></select></label>
           <details class="nickname-settings">
@@ -132,7 +138,7 @@
       <section class="panel" id="rankings" aria-labelledby="rankings-title">
         <h2 id="rankings-title">Compare &amp; Explore</h2>
         <div class="gallery-row"><span aria-hidden="true">♧</span><div><strong><a href="#compatibility">Compare this session’s rankings</a></strong><p>See how players ranked the same challenge.</p></div></div>
-        <div class="gallery-row"><span aria-hidden="true">◇</span><div><strong>Ranking Gallery</strong><p>Saved rankings and results will appear here.</p></div></div>
+        <div class="gallery-row"><span aria-hidden="true">◇</span><div><strong><a href="#saved-blind">Ranking Gallery</a></strong><p>Reopen completed Blind Rankings saved on this device.</p></div></div>
       </section>
     </div>
 
@@ -145,6 +151,11 @@
     <section class="panel rules profile-panel" id="compatibility" aria-labelledby="compatibility-title">
       <h2 id="compatibility-title">Music Taste Compatibility</h2>
       <div id="compatibility-content"><p>Complete a shared ranking challenge to compare two players.</p></div>
+    </section>
+
+    <section class="panel rules" id="saved-blind" aria-labelledby="saved-blind-title">
+      <h2 id="saved-blind-title">Saved Blind Rankings</h2>
+      <div id="saved-blind-rankings"><p>Complete a Blind Rankings game to save it here.</p></div>
     </section>
 
     <section class="panel rules" id="rules">

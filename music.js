@@ -1,3 +1,4 @@
+const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections } = require('./blind-ranking');
 const artists = require('./data/artists.json');
 const songs = require('./data/songs.json');
 const albums = require('./data/albums.json');
@@ -5,6 +6,7 @@ const { challengeCategories, drawAuxChallenges } = require('./aux-battle');
 const { normalizeSongText } = require('./public/aux-ballot');
 
 const artistsById = new Map(artists.map(artist => [artist.id, artist]));
+const albumsById = new Map(albums.map(album => [album.id, album]));
 const songsByArtist = new Map();
 for (const song of songs) {
   if (!songsByArtist.has(song.artistId)) songsByArtist.set(song.artistId, []);
@@ -22,6 +24,9 @@ function matchesGenre(entry, genre) {
 
 const categories = {
   challengeCategories,
+  blindVariants: variants,
+  blindChallenges,
+  blindDiscography: { Songs: [], Albums: [] },
   genres,
   subgenres: Object.fromEntries(genres.map(genre => [
     genre, [...new Set([...artists, ...songs, ...albums].filter(entry => matchesGenre(entry, genre))
@@ -39,6 +44,13 @@ const categories = {
   players: [1, 2, 3, 4, 5, 6],
   rounds: [3, 5, 7, 10],
 };
+
+for (const [content, entries] of [['Songs', songs], ['Albums', albums]]) {
+  const counts = new Map();
+  for (const entry of entries) counts.set(entry.artistId, (counts.get(entry.artistId) ?? 0) + 1);
+  categories.blindDiscography[content] = artists.filter(artist => counts.get(artist.id) >= 2)
+    .map(artist => artist.name).sort();
+}
 
 const allowedSettings = {
   mode: categories.modes,
@@ -58,7 +70,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -70,6 +82,7 @@ function validateSettings(settings) {
     if (typeof value !== typeof options[0]) {
       return `"${field}" must be a ${typeof options[0]}.`;
     }
+    if (field === 'rounds' && value === 15 && settings.mode === 'Blind Rankings') continue;
     if (!options.includes(value)) {
       return `Unsupported "${field}". Choose one of: ${options.join(', ')}.`;
     }
@@ -86,9 +99,9 @@ function validateSettings(settings) {
     return 'Choose a supported situation.';
   }
   if (Object.hasOwn(settings, 'recentIds') &&
-      (!Array.isArray(settings.recentIds) || settings.recentIds.length > 11 ||
+      (!Array.isArray(settings.recentIds) || settings.recentIds.length > 16 ||
         !settings.recentIds.every(id => typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id)))) {
-    return 'Send up to 11 valid recent selection IDs.';
+    return 'Send up to 16 valid recent selection IDs.';
   }
   if (settings.mode === 'Aux Battle' && settings.content !== 'Songs') {
     return 'Aux Battle requires Songs as the content type.';
@@ -104,9 +117,12 @@ function validateSettings(settings) {
   if (settings.mode === 'Album Rankings' && settings.content !== 'Albums') {
     return 'Album Rankings requires Albums as the content type.';
   }
-  if (Object.hasOwn(settings, 'artist') &&
-      (settings.mode !== 'Album Rankings' || !categories.discographyArtists.includes(settings.artist))) {
-    return 'Choose a supported discography artist in Album Rankings.';
+  const blindError = validateBlindSettings(settings);
+  if (blindError) return blindError;
+  if (Object.hasOwn(settings, 'artist')) {
+    const artists = settings.mode === 'Album Rankings' ? categories.discographyArtists :
+      settings.blindVariant === 'Discography Mode' ? categories.blindDiscography[settings.content] : [];
+    if (!artists?.includes(settings.artist)) return 'Choose a supported artist for this discography.';
   }
 }
 
@@ -197,7 +213,8 @@ function generate(settings) {
   const artistRound = settings.mode === 'Blind Rankings' && settings.content === 'Artists';
   const matches = pools[settings.content].filter(entry => {
     const artist = artistsById.get(entry.artistId);
-    return (!settings.previewOnly || hasArtistPreview(entry)) &&
+    return (settings.blindVariant !== 'Hidden Gems' || hiddenTiers.includes(artist.popularity)) &&
+      (!settings.previewOnly || hasArtistPreview(entry)) &&
       (!settings.artist || artist.name === settings.artist) &&
       matchesGenre(entry, settings.genre) &&
       (!settings.subgenre || settings.subgenre === 'Any subgenre' || entry.subgenre === settings.subgenre) &&
@@ -224,16 +241,27 @@ function generate(settings) {
   });
   const fresh = uniqueEntries(matches.filter(entry => !recent.has(entry.id)));
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
-  const limit = settings.rounds + (settings.mode === 'Head-to-Head' ? 1 : 0);
-  const selections = [...orderPicks(fresh, balanced, artistRound), ...orderPicks(repeats, balanced, artistRound)]
-    .slice(0, limit).map(entry => {
-      if (!artistRound) return entry;
+  const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
+  let freshDraw = orderPicks(fresh, balanced, artistRound);
+  let repeatDraw = orderPicks(repeats, balanced, artistRound);
+  if (settings.blindVariant === 'Controversial Rankings') {
+    freshDraw = competitiveSelections(freshDraw, limit, balanced);
+    repeatDraw = competitiveSelections(repeatDraw, limit, balanced);
+  }
+  const draw = [...freshDraw, ...repeatDraw].slice(0, limit).map(entry => {
+      if (!artistRound) {
+        const artwork = settings.mode === 'Blind Rankings' && entry.albumId
+          ? albumsById.get(entry.albumId)?.artwork : undefined;
+        return artwork ? { ...entry, artwork } : entry;
+      }
       const tracks = hasArtistPreview(entry) ? videosByArtist.get(entry.artistId) : songsByArtist.get(entry.artistId);
       if (!tracks?.length) return entry;
       const { id, title, youtubeId, youtubeStart } = tracks[Math.floor(Math.random() * tracks.length)];
       return { ...entry, previewTrack: { id, title, artist: entry.artist, youtubeId, youtubeStart } };
     });
 
+  const reserve = settings.blindVariant === 'Chaos Mode' && draw.length > settings.rounds ? draw.pop() : null;
+  const selections = draw;
   const challenges = settings.mode === 'Aux Battle'
     ? selections.map(entry => {
         const tag = situation !== 'Any situation' ? situation :
@@ -245,7 +273,8 @@ function generate(settings) {
         };
       })
     : [];
-  return { settings, selections, challenges };
+  return { settings, selections, challenges, ...(settings.mode === 'Blind Rankings'
+    ? { blindChallenge: chooseBlindChallenge(settings, shuffle), reserve } : {}) };
 }
 
 function searchSongs(query) {
