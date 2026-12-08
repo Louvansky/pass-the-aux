@@ -421,7 +421,7 @@ function showGamePanel() {
 }
 
 function renderPlayerTurn() {
-  document.body.classList.remove('blind-results-mode');
+  document.body.classList.remove('blind-results-mode', 'head-arena-mode');
   if (game.mode === headToHeadMode) renderMatchup();
   else if (game.mode === albumMode) renderAlbumOrder();
   else renderTurn();
@@ -762,25 +762,50 @@ function renderMatchup() {
   const challenger = selections[pick + 1];
   const incumbent = history.at(-1)?.winner ?? selections[0];
   rememberEncounteredArtists(incumbent, challenger);
-  const cards = document.createElement('div');
-  cards.className = 'matchup';
-  for (const [item, label, opponent] of [
-    [incumbent, pick ? 'Defending winner' : 'First pick', challenger],
-    [challenger, 'Challenger', incumbent],
+  document.body.classList.add('blind-results-mode', 'head-arena-mode');
+  const arena = document.createElement('section');
+  arena.className = 'head-arena';
+  const progress = document.createElement('progress');
+  progress.max = selections.length - 1;
+  progress.value = pick + 1;
+  progress.setAttribute('aria-label', 'Matchup progress');
+  const streak = history.findLastIndex(round => round.winner.id !== incumbent.id);
+  const commentary = history.length
+    ? `${incumbent.title} has won ${history.length - streak - 1} straight. Can ${challenger.title} take the crown?`
+    : `${incumbent.title} and ${challenger.title} open the championship.`;
+  const board = document.createElement('div');
+  board.className = 'head-versus';
+  const choices = [];
+  const vs = textElement('span', 'VS');
+  vs.className = 'head-vs';
+  for (const [item, label, opponent, side] of [
+    [incumbent, pick ? 'Defending Champion' : 'Opening Contender', challenger, 'champion'],
+    [challenger, 'Challenger', incumbent, 'challenger'],
   ]) {
-    const card = selectionCard(item, label);
-    card.append(gameButton(`Choose ${item.title}`, () => {
-      if (!game || game.player !== player || game.pick !== pick) return;
+    const card = document.createElement('article');
+    card.className = `head-competitor head-${side}`;
+    const choose = gameButton(`Choose ${item.title}`, () => {
+      if (!game || game.player !== player || game.pick !== pick || choose.disabled) return;
+      choices.forEach(button => { button.disabled = true; });
+      card.dataset.outcome = 'winner';
+      board.querySelector(`.head-${side === 'champion' ? 'challenger' : 'champion'}`).dataset.outcome = 'eliminated';
       history.push({ winner: item, loser: opponent });
       game.pick++;
-      if (game.pick < selections.length - 1) renderMatchup();
-      else finishTurn();
-    }));
-    cards.append(card);
+      setTimeout(() => {
+        if (!board.isConnected) return;
+        if (game.pick < selections.length - 1) renderMatchup();
+        else finishTurn();
+      }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450);
+    });
+    choices.push(choose);
+    card.append(textElement('p', label), rankingArtwork(item), textElement('h3', itemLabel(item)), choose);
+    board.append(card);
+    if (side === 'champion') board.append(vs);
   }
+  arena.append(progress, textElement('h3', `Choose by ${game.criterion.toLowerCase()}`), textElement('p', commentary), board);
   showGameContent(`Head-to-Head · ${game.names[player]} · Matchup ${pick + 1} of ${selections.length - 1}`,
-    textElement('p', `Choose by ${game.criterion.toLowerCase()}.`), cards,
-    ...(game.content === 'Songs' ? songPreview([incumbent, challenger]) : []));
+    arena, ...(game.content === 'Songs' ? songPreview([incumbent, challenger]) : []),
+    gameButton('Return Home', returnHome));
 }
 
 function renderAlbumOrder(focusPosition) {
@@ -817,7 +842,7 @@ function returnHome() {
   stopBlindSoundtrack?.();
   stopBlindSoundtrack = undefined;
   game = undefined;
-  document.body.classList.remove('blind-results-mode');
+  document.body.classList.remove('blind-results-mode', 'head-arena-mode');
   gameContent.replaceChildren();
   gamePanel.hidden = true;
   setupGrid.hidden = false;

@@ -1,3 +1,4 @@
+const { championshipDraw } = require('./head-to-head');
 const { genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
 const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
 const artists = require('./data/artists.json');
@@ -318,7 +319,10 @@ function generate(settings) {
     repeatDraw.sort((a, b) => (recency.get(b.id) ?? -1) - (recency.get(a.id) ?? -1));
   }
   const candidates = [...freshDraw, ...repeatDraw];
-  const draw = balanceGenres(candidates, matchedGenres, selected, limit, recent).map(entry => {
+  const orderedDraw = settings.mode === 'Head-to-Head'
+    ? championshipDraw(candidates, limit, recent, score, settings.headVariant === 'Heavyweight Battles')
+    : balanceGenres(candidates, matchedGenres, selected, limit, recent);
+  const draw = orderedDraw.map(entry => {
     if (!blind) return entry;
     if (settings.content === 'Songs') {
       const artwork = albumsById.get(entry.albumId)?.artwork;
