@@ -85,7 +85,7 @@ The listening library has five or more tracks for 338 artists. 464 releases have
 
 Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `custom`), and `blindQuestion` for custom challenges. A random redraw can exclude the previous catalog question using `blindExclude`. Discography Mode uses `artist`; artist preview pools use `previewOnly`. Blind artist and album draws can send up to 16 `recentTrackIds` from the prior game. The API returns a challenge and up to one reserve for Chaos. Older Blind Rankings requests keep Classic behavior.
 
-Completed Blind Rankings and their awards are saved in the browser’s Ranking Gallery (latest 30 games). Listener profiles still use session rankings. **Copy Ranking** copies the question, ranked picks, and awards. **Play Again** keeps the challenge and requests a fresh draw, and **New Challenge** chooses a different catalog question.
+Completed Blind Rankings and their awards are saved in the browser’s Ranking Gallery (latest 30 games). Listener profiles still use session rankings. **Share My Ranking** opens the text and image sharing options. **Run It Back** keeps the challenge and requests a fresh draw, and **New Challenge** chooses a different catalog question.
 
 ### Ranking Regret
 
@@ -101,7 +101,9 @@ Regret is 100 × the sum of absolute rank changes ÷ `floor(n² / 2)`, rounded t
 | 51–75% | You Sold the Aux |
 | 76–100% | Generational Fumble |
 
-The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available.
+The results reveal counts up to the regret score. **Skip Animations** jumps to the completed presentation. Browsers set to reduced motion see the result immediately. The spotlights use available catalog artwork and merge roles when one pick qualifies for several. Use **Player results** to switch recaps in a shared-device game.
+
+The Ranking Gallery saves the original order and any ideal order separately within one game entry. Compatibility, gameplay awards, and listener profiles use the original ranking. Under **Share My Ranking**, **Copy Ranking** copies the original. **Share Ideal** and **Share Both** copy the corresponding versions when an ideal order is available. **Download Results Image** exports a 1080 × 1920 PNG for the selected player with both available orders and earned achievements. The export draws its record artwork locally and works when remote cover art is unavailable.
 
 ### Blind Rankings awards
 

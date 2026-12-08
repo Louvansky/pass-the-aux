@@ -33,7 +33,7 @@ Record manually executed checks on the deployed Vercel website. Include the depl
 | T22 | 3 | Start a two-player album game. Record the reveal order and rank each turn differently. | Both players receive the same reveal order and the comparison preserves each ranking independently. | | | Pending |
 | T23 | 3 | Start a Songs game. Inspect the listening link for each pick. | A verified video uses a watch link. Other songs open a YouTube search for the artist and title. | | | Pending |
 | T24 | 3 | Start with Rock, 80s & 90s, Very mainstream, and Artists, or disconnect the network before starting. | The setup displays a clear error and allows a retry. | | | Pending |
-| T25 | 3 | After finishing, select Play Again, then finish the replay and select Return Home. | Replay fetches a new draw with the same settings. Return Home restores setup and clears the finished game. | | | Pending |
+| T25 | 3 | After finishing Blind Rankings, select Run It Back, then finish the replay and select Return Home. | Replay fetches a new draw with the same settings. Return Home restores setup and clears the finished game. | | | Pending |
 | T26 | 3 | Set Mood to Heartbreak and Ranking criterion to Best overall, with all genres and eras. Complete a game at phone width and again at laptop width. | Both filters apply, only available positions respond, and there is no horizontal scrolling. | | | Pending |
 | T27 | 3 | Select Hip-Hop, Rap, or R&B with each era. Inspect the matching API selections. | The decade groups constrain release years independently of genre. All Time can draw from any year. Rap excludes instrumental Hip-Hop entries. | | | Pending |
 | T28 | 3 | Run one Rap game with each popularity setting. Check the returned entries. | Very mainstream and Low-key mainstream return their respective tier. Balanced mix alternates while both tiers have matches. | | | Pending |
@@ -150,7 +150,7 @@ The updated rank board and two-player results passed local Chrome checks at 1440
 | T65 | In Chaos, use Second Chance after placing a pick, then The Switch after two placements. | The latest pick returns once. The swap trades two valid locked ranks. The power budget decreases once per successful use. | Pending |
 | T66 | In Chaos, use Sneak Peek and Double Trouble on a two-player game, then use Skip for only one player. | Only permitted upcoming picks appear. The reserve replaces exactly one pick, both boards are complete, and different pools show an explanation instead of a compatibility percentage. | Pending |
 | T67 | Reveal a timed pick and wait ten seconds. Leave another timed turn using Return Home. | One free slot is chosen automatically. Leaving clears the timer. | Pending |
-| T68 | Select a named, custom, and random question. Compare Play Again and New Challenge. | The chosen or custom text is displayed safely. Replay keeps the question and New Challenge draws a different catalog question. | Pending |
+| T68 | Select a named, custom, and random question. Compare Run It Back and New Challenge. | The chosen or custom text is displayed safely. Replay keeps the question and New Challenge draws a different catalog question. | Pending |
 | T69 | Request 15 filtered picks and try Controversial Rankings, Hidden Gems, and Drake or Kendrick Lamar discography albums. | Each draw respects the selected filters, avoids duplicate picks, and explains shortages. | Pending |
 | T70 | Finish a game, inspect the awards, use Copy Ranking, and reload the Ranking Gallery. | Awards reflect decisions or metadata. Copy includes rankings and awards. The saved entry survives reload on the same device. | Pending |
 | T71 | Try a video-backed pick with game sounds toggled, then try a missing artwork source and reduced motion. | The listening panel and lock controls work, audio effects follow their setting, and the record fallback remains legible. | Pending |
@@ -182,7 +182,18 @@ Local Chrome checks also passed at those widths for the inline player, close and
 | T81 | Fix a five-pick ranking. Swap adjacent picks with the arrows, then drag the original first pick to the bottom. | The locked list stays in its original order. Movement indicators, changed positions, highlights, and the percentage update. A single adjacent swap scores 17%. | Pending |
 | T82 | Save the original order as the ideal, then reverse a full ranking in a separate game. | The unchanged order gets 0% and No Regrets. The reverse order gets 100% and Generational Fumble. | Pending |
 | T83 | Finish a shared-device game. Have both players save different ideal orders, then compare the results. | Each player edits their own ranking. Highest and lowest regret show the correct nicknames. Taste compatibility still compares the original orders. | Pending |
-| T84 | Use Copy Ranking, Share Ideal, and Share Both. Reload and open the saved game in Ranking Gallery. | Each copy includes the selected version. Both orders appear in the same saved game and the profile counts one original ranking per player. | Pending |
+| T84 | Open Share My Ranking and use Copy Ranking, Share Ideal, and Share Both. Reload and open the saved game in Ranking Gallery. | Each copy includes the selected version. Both orders appear in the same saved game and the profile counts one original ranking per player. | Pending |
 | T85 | Review a long Song or Album ranking at phone width and enable reduced motion. | Up/down buttons remain accessible, the lists fit the screen, and motion is reduced. | Pending |
 
 Local scoring checks passed for 2, 3, 5, 7, 10, and 15 picks, all title boundaries, adjacent swaps, reversed orders, and invalid permutations. Chrome checks passed at 1440, 390, and 320 pixels for drag-and-drop, arrow controls, player handoffs, score comparisons, sharing, storage after reload, and one profile entry per original ranking. Head-to-Head, Album Rankings, and Aux Battle regression checks passed at the same widths. Deployed cases remain pending.
+
+## Blind Rankings presentation manual verification
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T86 | Save an ideal ranking with a high regret score. Let the reveal complete, then try Skip Animations in another game. | The gauge counts up, the title and actual spotlights appear, and Skip shows the finished result immediately. | Pending |
+| T87 | Keep the same first-place pick while changing lower ranks. Compare both orders at laptop and phone widths. | The first pick receives Undisputed #1. A pick with several spotlight roles has one card. Movement, unchanged indicators, and ranks fit both widths. | Pending |
+| T88 | Complete Discography Mode, then open Share My Ranking and download the image. Repeat with artwork blocked. | The 1080 × 1920 PNG includes the player, challenge, rankings, regret result, and earned achievement. The generated record artwork is present in both downloads. | Pending |
+| T89 | Enable reduced motion and switch between two players with different regret scores. | Each recap shows its actual theme and score immediately, and the comparison still uses the original rankings. | Pending |
+
+Chrome checks passed at 1440, 390, and 320 pixels for the gauge, skipping animations, reduced motion, distinct spotlights, earned achievements, side-by-side rankings, replay, and the 1080 × 1920 PNG download with artwork requests blocked. The original and ideal orders retained their existing saved structure. Head-to-Head, Album Rankings, and Aux Battle regression checks passed. Deployed manual cases remain pending.

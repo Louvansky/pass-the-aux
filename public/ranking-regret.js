@@ -59,6 +59,9 @@ function showRankingRegret() {
   const original = Object.freeze([...game.rankings[player]]);
   game.rankings[player] = original;
   const introduction = textElement('p', 'Keep your locked order, or build the order you would choose after seeing every pick.');
+  const prompt = document.createElement('section');
+  prompt.className = 'regret-prompt';
+  prompt.append(textElement('h3', game.challenge), introduction);
   const keep = gameButton('Keep My Ranking', () => {
     if (keep.isConnected) finishTurn();
   });
@@ -68,19 +71,24 @@ function showRankingRegret() {
   const actions = document.createElement('div');
   actions.className = 'blind-actions';
   actions.append(keep, fix);
-  showGameContent(`Ranking Regret · ${game.names[player]}`, introduction, actions);
+  prompt.append(actions);
+  showGameContent(`Ranking Regret · ${game.names[player]}`, prompt);
 }
 
 function editRankingRegret(player, original) {
   const ideal = [...original];
   let dragged;
   const columns = document.createElement('div');
-  columns.className = 'regret-columns';
+  columns.className = 'regret-columns regret-editor';
   const originalPanel = document.createElement('section');
   const originalList = document.createElement('ol');
   originalList.className = 'rank-cards';
   originalList.setAttribute('role', 'list');
-  for (const item of original) originalList.append(textElement('li', itemLabel(item)));
+  for (const item of original) {
+    const row = document.createElement('li');
+    row.append(rankingArtwork(item), textElement('strong', itemLabel(item)));
+    originalList.append(row);
+  }
   originalPanel.append(textElement('h3', 'Original locked ranking'), originalList);
 
   const idealPanel = document.createElement('section');
@@ -91,15 +99,15 @@ function editRankingRegret(player, original) {
   columns.append(originalPanel, idealPanel);
 
   const metrics = document.createElement('section');
-  metrics.className = 'regret-metrics';
+  metrics.className = 'regret-metrics regret-edit-hero';
   metrics.setAttribute('aria-live', 'polite');
   const title = textElement('h3', '');
-  const progress = document.createElement('progress');
-  progress.max = 100;
-  progress.setAttribute('aria-label', 'Ranking regret percentage');
+  const gauge = createRegretGauge();
   const positions = textElement('p', '');
   const highlights = document.createElement('dl');
-  metrics.append(title, progress, positions, highlights);
+  const copy = document.createElement('div');
+  copy.append(title, positions, highlights);
+  metrics.append(gauge.element, copy);
   const rows = new Map();
 
   function moveItem(id, to, focus) {
@@ -138,7 +146,7 @@ function editRankingRegret(player, original) {
     up.setAttribute('aria-label', `Move ${itemLabel(item)} up`);
     down.setAttribute('aria-label', `Move ${itemLabel(item)} down`);
     buttons.append(up, down);
-    row.append(label, buttons);
+    row.append(rankingArtwork(item), label, buttons);
     row.addEventListener('dragstart', event => {
       dragged = item.id;
       event.dataTransfer.effectAllowed = 'move';
@@ -179,7 +187,9 @@ function editRankingRegret(player, original) {
       idealList.append(row);
     });
     title.textContent = `${result.score}% · ${result.title}`;
-    progress.value = result.score;
+    metrics.dataset.theme = regretTheme(result.score);
+    gauge.score(result.score);
+    gauge.paint(result.score);
     positions.textContent = `${result.changedPositions} of ${original.length} positions changed`;
     highlights.replaceChildren(...regretHighlightElements(regretHighlights(result)));
   }

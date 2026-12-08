@@ -1,0 +1,220 @@
+'use strict';
+
+function regretTheme(score) {
+  if (score === 0) return 'emerald';
+  if (score <= 25) return 'green';
+  if (score <= 50) return 'violet';
+  if (score <= 75) return 'orange';
+  return 'crimson';
+}
+
+function createRegretGauge() {
+  const gauge = document.createElement('div');
+  gauge.className = 'result-gauge';
+  gauge.setAttribute('role', 'meter');
+  gauge.setAttribute('aria-label', 'Ranking regret');
+  gauge.setAttribute('aria-valuemin', '0');
+  gauge.setAttribute('aria-valuemax', '100');
+  const value = textElement('strong', '0%');
+  const label = textElement('span', 'Regret');
+  value.setAttribute('aria-hidden', 'true');
+  label.setAttribute('aria-hidden', 'true');
+  const face = document.createElement('div');
+  face.append(value, label);
+  gauge.append(face);
+  return {
+    element: gauge,
+    score(score) { gauge.setAttribute('aria-valuenow', String(score)); },
+    paint(score) {
+      gauge.style.setProperty('--regret-angle', `${score * 3.6}deg`);
+      value.textContent = `${Math.round(score)}%`;
+    },
+  };
+}
+
+function rankingArtwork(item) {
+  const artwork = document.createElement('span');
+  artwork.className = 'result-artwork';
+  artwork.setAttribute('aria-hidden', 'true');
+  if (/^https:\/\/cdn-images\.dzcdn\.net\/images\/(?:artist|cover)\/[a-f0-9]+\/[^/]+\.jpg$/.test(item.artwork ?? '')) {
+    const image = document.createElement('img');
+    image.src = item.artwork;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    artwork.append(image);
+  }
+  return artwork;
+}
+
+function reactionForRegret(result) {
+  if (!result) return 'Your blind picks stand.';
+  if (!result.score) return 'No regrets. You stood on business.';
+  const promoted = result.promotions[0];
+  if (result.score >= 76) return 'The aux is going to need a minute.';
+  if (result.score >= 51) return `You really had ${itemLabel(promoted.item)} at #${promoted.from}?`;
+  if (result.score >= 26) return `${itemLabel(promoted.item)} deserved that jump to #${promoted.to}.`;
+  return 'A little reshuffle. You might actually know ball.';
+}
+
+function resultSpotlights(original, ideal, regret) {
+  const section = document.createElement('section');
+  section.className = 'result-spotlights result-reveal';
+  const grid = document.createElement('div');
+  const final = ideal ?? original;
+  const spotlights = new Map();
+  function add(item, label, tone) {
+    if (!item) return;
+    if (!spotlights.has(item.id)) spotlights.set(item.id, { item, labels: [], tone });
+    spotlights.get(item.id).labels.push(label);
+  }
+  const undisputed = regret && original[0].id === final[0].id;
+  add(final[0], undisputed ? 'Undisputed #1' : 'First-place selection', 'gold');
+  add(regret?.promotions[0]?.item, 'Biggest promotion', 'up');
+  add(regret?.demotions[0]?.item, 'Biggest demotion', 'down');
+  add(regret?.biggest[0]?.item, 'Most regretted placement', 'violet');
+
+  for (const { item, labels, tone } of spotlights.values()) {
+    const card = document.createElement('article');
+    card.className = 'result-spotlight';
+    card.dataset.tone = tone;
+    const movement = regret?.movements.find(move => move.item.id === item.id);
+    const rank = movement ? `#${movement.from} → #${movement.to}` : '#1';
+    card.append(rankingArtwork(item), textElement('p', labels.join(' · ')),
+      textElement('h3', itemLabel(item)), textElement('strong', rank));
+    if (movement?.change) card.append(textElement('span', regretMovement(movement)));
+    grid.append(card);
+  }
+  section.append(textElement('h3', 'Spotlight'), grid);
+  return section;
+}
+
+function resultOrderList(title, ranking, movements) {
+  const column = document.createElement('section');
+  const list = document.createElement('ol');
+  list.className = 'result-order';
+  list.setAttribute('role', 'list');
+  ranking.forEach((item, index) => {
+    const row = document.createElement('li');
+    const rank = textElement('span', `#${index + 1}`);
+    rank.className = 'result-rank';
+    const name = textElement('strong', itemLabel(item));
+    const move = movements?.get(item.id);
+    if (move) {
+      const change = textElement('small', regretMovement(move));
+      change.className = 'regret-movement';
+      change.dataset.direction = move.change > 0 ? 'up' : move.change < 0 ? 'down' : 'same';
+      name.append(change);
+    }
+    row.append(rank, rankingArtwork(item), name);
+    list.append(row);
+  });
+  column.append(textElement('h4', title), list);
+  return column;
+}
+
+const awardSymbols = ['◆', '♛', '◷', '★', '◈', '♥', '✦', '♬', '◉', '✧'];
+
+function resultAchievements(awards) {
+  const section = document.createElement('section');
+  section.className = 'result-achievements';
+  section.append(textElement('h3', 'Achievements unlocked'));
+  const grid = document.createElement('div');
+  awards.forEach((award, index) => {
+    const card = document.createElement('article');
+    card.className = 'result-achievement result-reveal';
+    card.style.setProperty('--achievement-delay', `${Math.min(index, 8) * 80}ms`);
+    const icon = textElement('span', awardSymbols[Object.keys(blindAwards).indexOf(award)]);
+    icon.setAttribute('aria-hidden', 'true');
+    card.append(icon, textElement('h4', award), textElement('p', blindAwards[award]));
+    grid.append(card);
+  });
+  section.append(grid);
+  return section;
+}
+
+function presentBlindResults(container, player, game) {
+  const turn = game.blindTurns[player.index];
+  const original = game.rankings[player.index];
+  const ideal = turn.regret?.ideal;
+  const regret = turn.regret?.result;
+  const scene = document.createElement('div');
+  scene.className = 'result-scene';
+  scene.dataset.theme = regret ? regretTheme(regret.score) : 'violet';
+  const hero = document.createElement('section');
+  hero.className = 'result-hero';
+  const waveform = document.createElement('div');
+  waveform.className = 'result-waveform';
+  waveform.setAttribute('aria-hidden', 'true');
+  for (const height of [18, 36, 58, 26, 75, 100, 52, 82, 35, 66, 90, 44, 64, 30, 51, 21]) {
+    const bar = document.createElement('span');
+    bar.style.height = `${height}%`;
+    waveform.append(bar);
+  }
+  const copy = document.createElement('div');
+  copy.className = 'result-hero-copy';
+  copy.append(textElement('p', `${player.name} · ${game.variant}`), textElement('h3', regret?.title ?? 'Ranking Locked'),
+    textElement('p', reactionForRegret(regret)));
+  if (regret) copy.append(textElement('p', `${regret.changedPositions} of ${original.length} picks moved`));
+  const gauge = regret ? createRegretGauge() : null;
+  if (gauge) {
+    gauge.score(regret.score);
+    hero.append(gauge.element);
+  } else {
+    hero.append(rankingArtwork(original[0]));
+  }
+  hero.append(copy, waveform);
+  const orders = document.createElement('section');
+  orders.className = 'result-comparison result-reveal';
+  const lists = document.createElement('div');
+  lists.className = 'result-order-columns';
+  if (ideal) lists.classList.add('has-ideal');
+  const movement = new Map(regret?.movements.map(move => [move.item.id, move]) ?? []);
+  lists.append(resultOrderList('Original ranking', original));
+  if (ideal) lists.append(resultOrderList('Ideal ranking', ideal, movement));
+  orders.append(textElement('h3', ideal ? 'Ranking comparison' : 'Final ranking'), lists);
+  for (const [condition, label] of [
+    [game.variant === 'Chaos Mode', `Power-ups used: ${player.powers.join(', ') || 'None'}`],
+    [game.variant === 'Against the Clock', `Automatic placements: ${turn.autoPlaced}`],
+  ]) {
+    if (condition) orders.append(textElement('p', label));
+  }
+  scene.append(hero, resultSpotlights(original, ideal, regret), orders);
+  if (player.awards.length) scene.append(resultAchievements(player.awards));
+  container.replaceChildren(scene);
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gauge?.paint(regret.score);
+    return;
+  }
+  const skip = gameButton('Skip Animations', () => finish());
+  skip.classList.add('result-skip');
+  scene.prepend(skip);
+  let animation;
+  let finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    cancelAnimationFrame(animation);
+    scene.classList.remove('result-cinematic');
+    gauge?.paint(regret.score);
+    if (document.activeElement === skip) {
+      const heading = copy.querySelector('h3');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+    skip.remove();
+  }
+  scene.classList.add('result-cinematic');
+  const start = performance.now();
+  const duration = Math.max(1950, 1750 + Math.min(player.awards.length, 9) * 80);
+  function animate(now) {
+    if (!scene.isConnected || finished) return;
+    const elapsed = now - start;
+    const fraction = Math.min(1, elapsed / 820);
+    if (gauge) gauge.paint(regret.score * (1 - (1 - fraction) ** 3));
+    if (elapsed >= duration) finish();
+    else animation = requestAnimationFrame(animate);
+  }
+  animation = requestAnimationFrame(animate);
+}

@@ -154,24 +154,14 @@ function blindShareButtons(challenge, players, status) {
   return actions;
 }
 
-function finalizeBlindResults(game, results, actions) {
-  const gameChallenge = game.challengeId;
+function finalizeBlindResults(game, actions) {
   const heading = textElement('h3', game.challenge);
-  heading.className = 'blind-question';
+  heading.className = 'blind-question result-challenge';
   const players = game.names.map((name, index) => {
     const turn = game.blindTurns[index];
     const ranking = game.rankings[index];
     const powers = turn.powers.map(power => blindPowers.find(([key]) => key === power)[1]);
     const awards = earnedBlindAwards(ranking, turn, game.variant);
-    const card = results.children[index];
-    if (game.variant === 'Chaos Mode') card.append(textElement('p', `Power-ups used: ${powers.join(', ') || 'None'}`));
-    if (game.variant === 'Against the Clock') card.append(textElement('p', `Automatic placements: ${turn.autoPlaced}`));
-    for (const award of awards) {
-      const badge = textElement('span', award);
-      badge.className = 'blind-award';
-      badge.title = blindAwards[award];
-      card.append(badge);
-    }
     let regret = null;
     if (turn.regret) {
       const { ideal, result } = turn.regret;
@@ -180,26 +170,45 @@ function finalizeBlindResults(game, results, actions) {
         score: result.score, changedPositions: result.changedPositions, idealRanking: ideal.map(itemLabel),
         movements: ideal.map(item => regretMovement(moves.get(item.id))), highlights: regretHighlights(result),
       };
-      card.append(regretResultCard(regret, game.names.length === 1));
     }
-    return { name, powers, awards, regret, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
+    return { index, name, powers, awards, regret, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
   });
 
-  const shareable = players.map(player => ({ ...player, ranking: player.ranking.map(item => item.label) }));
+  const shareable = players.map(({ index, ...player }) => ({ ...player, ranking: player.ranking.map(item => item.label) }));
   const saved = saveBlindRanking({
     variant: game.variant, challenge: game.challenge, players: shareable,
   });
   const status = textElement('p', saved ? 'Saved on this device.' : 'This browser could not save the ranking.');
   status.setAttribute('role', 'status');
-  actions.prepend(...blindShareButtons(game.challenge, shareable, status).children, gameButton('New Challenge', () => {
+
+  const presentation = document.createElement('div');
+  let viewed = 0;
+  presentBlindResults(presentation, players[viewed], game);
+  const content = [heading];
+  if (players.length > 1) {
+    content.push(profileSelect('Player results', players.map(player => [String(player.index), player.name]),
+      '0', index => {
+        viewed = Number(index);
+        presentBlindResults(presentation, players[viewed], game);
+      }));
+  }
+  content.push(presentation);
+
+  const share = document.createElement('details');
+  share.className = 'result-share-menu';
+  const download = gameButton('Download Results Image', () => downloadBlindResults(game.challenge, shareable[viewed], status));
+  share.append(textElement('summary', 'Share My Ranking'), download, blindShareButtons(game.challenge, shareable, status));
+  const returnButton = actions.children[1];
+  actions.insertBefore(gameButton('New Challenge', () => {
     returnHome();
     const select = setup.elements.namedItem('blindChallenge');
     select.value = 'random';
-    if (gameChallenge && gameChallenge !== 'custom') blindPreviousChallenge = gameChallenge;
+    if (game.challengeId && game.challengeId !== 'custom') blindPreviousChallenge = game.challengeId;
     updateSetup(blindMode);
     setup.requestSubmit();
-  }));
-  const content = [heading, results];
+  }), returnButton);
+  actions.insertBefore(share, returnButton);
+  actions.classList.add('result-final-actions');
   if (players.length > 1) {
     const reviewed = players.filter(player => player.regret);
     if (reviewed.length) {

@@ -782,10 +782,10 @@ function returnHome() {
   setup.querySelector('button[type="submit"]').focus();
 }
 
-function gameEndActions(challenge) {
+function gameEndActions(challenge, replayLabel = 'Play Again') {
   const actions = document.createElement('div');
   actions.className = 'blind-actions';
-  actions.append(gameButton('Play Again', () => {
+  actions.append(gameButton(replayLabel, () => {
     returnHome();
     blindReplayChallenge = challenge;
     setup.requestSubmit();
@@ -794,10 +794,18 @@ function gameEndActions(challenge) {
 }
 
 function renderResults() {
+  if (game.mode === blindMode) {
+    playBlindTone('finish');
+    const actions = gameEndActions(game.challengeId, 'Run It Back');
+    const profileLink = textElement('a', 'View Listener Profiles');
+    profileLink.href = '#profile';
+    actions.append(profileLink);
+    recordCompletedRankings(game);
+    showGameContent('Blind Rankings Results', ...finalizeBlindResults(game, actions), actions);
+    return;
+  }
   const results = document.createElement('div');
   results.className = 'blind-results';
-  if (game.mode === blindMode) results.classList.add('blind-finale');
-  if (game.mode === blindMode) playBlindTone('finish');
   game.names.forEach((name, index) => {
     const column = document.createElement('div');
     const list = document.createElement('ol');
@@ -820,17 +828,12 @@ function renderResults() {
   });
   const title = game.mode === headToHeadMode ? 'Head-to-Head Results' :
     game.names.length > 1 ? 'Compare Rankings' : 'Your Ranking';
-  const actions = gameEndActions(game.mode === blindMode ? game.challengeId : undefined);
+  const actions = gameEndActions();
   if (game.mode !== headToHeadMode) {
     recordCompletedRankings(game);
     const profileLink = textElement('a', 'View Listener Profiles');
     profileLink.href = '#profile';
     actions.append(profileLink);
   }
-  if (game.mode === blindMode) {
-    const extra = finalizeBlindResults(game, results, actions);
-    showGameContent(title, ...extra, actions);
-  } else {
-    showGameContent(title, results, actions);
-  }
+  showGameContent(title, results, actions);
 }

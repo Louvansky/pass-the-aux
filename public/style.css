@@ -492,21 +492,7 @@ details.blind-soundtrack { border-top: 1px solid #654082; }
 }
 .blind-rank-locked .blind-rank-number, .blind-rank-locked small { color: #a2f4dc; }
 .blind-rank-locked small { display: block; margin-top: 4px; font-weight: 650; }
-.blind-finale { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
-.blind-finale > div {
-  background: linear-gradient(140deg, #38214e, #191424 64%);
-  border-color: #765499;
-  padding: clamp(12px, 2vw, 18px);
-}
-.blind-finale h3 { margin-bottom: 10px; font-size: 1.2rem; }
-.blind-finale .rank-cards li { min-height: 50px; }
-.blind-finale .rank-cards li:first-child {
-  background: linear-gradient(105deg, #75422a, #3f293b);
-  border-color: #e5aa69;
-  color: #fff2d8;
-  font-weight: 750;
-}
-.blind-finale .rank-cards li:first-child::before { background: #ffd08a; color: #331f32; }
+
 
 @media (prefers-reduced-motion: no-preference) {
   .blind-stage .blind-pick { animation: blind-reveal .24s ease-out; }
@@ -536,7 +522,7 @@ details.blind-soundtrack { border-top: 1px solid #654082; }
 }
 .blind-rank-board .blind-rank-tile:disabled { opacity: .46; cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
-  .blind-rank-locked, .blind-finale { animation: blind-reveal .28s ease-out; }
+  .blind-rank-locked { animation: blind-reveal .28s ease-out; }
 }
 
 #blind-question-label input, #blind-content textarea {
@@ -601,14 +587,7 @@ details.blind-soundtrack { border-top: 1px solid #654082; }
   font-size: .8rem;
   font-weight: 650;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .blind-finale .rank-cards li:first-child { animation: blind-celebrate .55s ease-out; }
-  @keyframes blind-celebrate {
-    0% { box-shadow: 0 0 0 #eeb66400; }
-    45% { box-shadow: 0 0 18px #eeb664bb; }
-    100% { box-shadow: 0 0 0 #eeb66400; }
-  }
-}
+
 
 .blind-listen-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .blind-listen-actions .primary { margin-top: 0; }
