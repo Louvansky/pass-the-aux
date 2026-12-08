@@ -332,30 +332,60 @@ function songPreview(items, duration = 0) {
   return [section];
 }
 
-function selectionCard(item, label) {
+function selectionCard(item, label, showLink = game.content !== 'Artists') {
   const current = document.createElement('div');
   current.className = 'blind-pick';
   current.append(textElement('p', label), textElement('h3', itemLabel(item)));
-  if (game.content !== 'Artists') current.append(listeningLink(item));
+  if (showLink) current.append(listeningLink(item));
   return current;
+}
+
+function songPopup(track, preview) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'song-popup';
+  dialog.setAttribute('aria-labelledby', 'song-popup-title');
+  const title = textElement('h3', `${track.title} — ${track.artist}`);
+  title.id = 'song-popup-title';
+  const frame = preview.querySelector('iframe');
+  const show = () => {
+    dialog.showModal();
+    frame.src = frame.dataset.preview;
+  };
+  const open = gameButton('Play song preview', show);
+  const close = gameButton('Back to ranking', () => dialog.close());
+  close.autofocus = true;
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) {
+      frame.removeAttribute('src');
+      open.focus();
+    }
+  });
+  const fallback = listeningLink(track);
+  fallback.textContent = 'Open on YouTube if playback is unavailable';
+  dialog.append(title, preview, close, fallback);
+  return { dialog, open, show };
 }
 
 function renderTurn() {
   const { selections, player, pick, rankings } = game;
   const item = selections[pick];
-  const current = selectionCard(item, `${game.genre} · ${game.era}`);
+  const track = game.content === 'Artists' ? item.previewTrack : game.content === 'Songs' ? item : null;
+  const [preview] = track ? songPreview([track], game.content === 'Artists' ? 25 : 0) : [];
+  const popup = preview ? songPopup(track, preview) : null;
+  const current = selectionCard(item, `${game.genre} · ${game.era}`, !popup && game.content !== 'Artists');
   const stage = document.createElement('div');
   stage.className = 'blind-stage';
   stage.append(current);
-  if (game.content === 'Artists' && item.previewTrack) {
+  if (popup) {
     const soundtrack = document.createElement('div');
     soundtrack.className = 'blind-soundtrack';
-    const player = songPreview([item.previewTrack], 25);
-    soundtrack.append(textElement('h4', `${player.length ? 'Song preview' : 'Suggested track'} · ${item.previewTrack.title}`),
-      ...player, listeningLink(item.previewTrack));
+    soundtrack.append(textElement('h4', `Song preview · ${track.title}`), popup.open);
     stage.append(soundtrack);
-  } else if (game.content === 'Songs') {
-    stage.append(...songPreview([item]));
+  } else if (game.content === 'Artists' && track) {
+    const soundtrack = document.createElement('div');
+    soundtrack.className = 'blind-soundtrack';
+    soundtrack.append(textElement('h4', `Suggested track · ${track.title}`), listeningLink(track));
+    stage.append(soundtrack);
   }
 
   const positions = document.createElement('ol');
@@ -384,6 +414,10 @@ function renderTurn() {
   layout.className = 'blind-round';
   layout.append(stage, board);
   showGameContent(`Blind Rankings · ${prefix}Pick ${pick + 1} of ${selections.length}`, progress, layout);
+  if (popup) {
+    gameContent.append(popup.dialog);
+    popup.show();
+  }
 }
 
 function placeItem(player, pick, position) {
