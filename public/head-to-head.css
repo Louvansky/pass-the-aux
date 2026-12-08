@@ -48,3 +48,17 @@
 .head-breakdown-compare { margin-block: 1rem; border: 1px solid #6a4589; border-radius: .7rem; padding: 1rem; }
 #championship-history details { margin-block: .45rem; }
 #championship-history summary { cursor: pointer; color: #e7b8ff; }
+.head-competitor > .head-genre { text-transform: none; letter-spacing: normal; color: #dccbe8; }
+.head-competitor { position: relative; }
+.head-competitor[data-outcome='winner']::before {
+  content: '♛' / '';
+  position: absolute;
+  top: -.8rem;
+  right: .5rem;
+  font-size: clamp(1.7rem, 5vw, 3rem);
+  color: #ffdf94;
+  text-shadow: 0 0 14px #e7aa59;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .head-competitor[data-outcome='winner']::before { animation: head-versus-in .3s ease-out both; }
+}

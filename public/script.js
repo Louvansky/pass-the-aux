@@ -744,7 +744,7 @@ function renderMatchup() {
   const streak = history.length - history.findLastIndex(round => round.winner?.id !== incumbent.id) - 1;
   const commentary = streak
     ? `${incumbent.title} has won ${streak} straight. Can ${challenger.title} take the crown?`
-    : `${incumbent.title} and ${challenger.title} open the championship.`;
+    : pick ? `${challenger.title} is next up against ${incumbent.title}.` : `${incumbent.title} and ${challenger.title} open the championship.`;
   const board = document.createElement('div');
   board.className = 'head-versus';
   const choices = [];
@@ -753,13 +753,14 @@ function renderMatchup() {
   clock.className = 'head-timer';
   clock.setAttribute('role', 'timer');
   let expired = false;
+  let deadline;
   let activePreview;
   const listeningDock = document.createElement('div');
   listeningDock.className = 'head-listening';
   const listenButtons = [];
   function openListening(item, source) {
     stopBlindSoundtrack?.();
-    const wasOpen = activePreview === item.id;
+    const wasOpen = activePreview === item.id && listeningDock.firstElementChild?.open;
     activePreview = wasOpen ? undefined : item.id;
     listeningDock.replaceChildren();
     listenButtons.forEach(button => button.setAttribute('aria-expanded', String(!wasOpen && button === source)));
@@ -771,6 +772,9 @@ function renderMatchup() {
     const playerListening = game.headListening[player];
     playerListening.closedListening?.delete(item.id);
     const soundtrack = blindSoundtrack(item, playerListening, tracks, game.content === 'Songs' ? 0 : 25, () => {});
+    soundtrack.panel.addEventListener('toggle', () => {
+      if (soundtrack.panel.isConnected) source.setAttribute('aria-expanded', String(soundtrack.panel.open));
+    });
     listeningDock.append(soundtrack.panel);
     stopBlindSoundtrack = soundtrack.stop;
     soundtrack.play();
@@ -799,7 +803,7 @@ function renderMatchup() {
     const card = document.createElement('article');
     card.className = `head-competitor head-${side}`;
     const choose = gameButton(`Choose ${item.title}`, () => {
-      if (choose.disabled || expired) return;
+      if (choose.disabled || expired || (deadline && performance.now() >= deadline)) return;
       card.dataset.outcome = 'winner';
       board.querySelector(`.head-${side === 'champion' ? 'challenger' : 'champion'}`).dataset.outcome = 'eliminated';
       resolve(item, opponent);
@@ -810,7 +814,9 @@ function renderMatchup() {
     listen.setAttribute('aria-expanded', 'false');
     listenButtons.push(listen);
     const strap = streak && side === 'champion' ? `♛ ${label} · ${streak} straight` : label;
-    card.append(textElement('p', strap), rankingArtwork(item), textElement('h3', itemLabel(item)), choose, listen);
+    const style = textElement('p', item.drawGenre ?? item.genre);
+    style.className = 'head-genre';
+    card.append(textElement('p', strap), rankingArtwork(item), textElement('h3', itemLabel(item)), style, choose, listen);
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
@@ -823,7 +829,7 @@ function renderMatchup() {
   showGameContent(`${game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
     arena, gameButton('Return Home', returnHome));
   if (quick) {
-    const deadline = performance.now() + 5000;
+    deadline = performance.now() + 5000;
     const update = () => {
       const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
       if (seconds) {

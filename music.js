@@ -330,7 +330,7 @@ function generate(settings) {
     ? crossGenreDraw(candidates, matchedGenres, shuffle([...selected]), settings.rounds) : null;
   if (cross && !cross.rounds) return null;
   const orderedDraw = cross?.picks ?? (settings.mode === 'Head-to-Head'
-    ? championshipDraw(candidates, limit, recent, score, settings.headVariant === 'Heavyweight Battles')
+    ? championshipDraw(candidates, limit, recent, score, settings.headVariant === 'Heavyweight Battles', matchedGenres)
     : balanceGenres(candidates, matchedGenres, selected, limit, recent));
   const draw = orderedDraw.map(entry => {
     if (!blind && !headChallenge) return entry;

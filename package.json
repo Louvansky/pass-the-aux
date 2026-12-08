@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "check:catalog": "node scripts/check-catalog.js",
+    "check:championship": "node scripts/check-championship.js",
     "check:playback": "node scripts/check-playback.js"
   },
   "dependencies": { "express": "^5.1.0" }

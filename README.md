@@ -21,7 +21,7 @@ Import the GitHub repository into a Vercel **Hobby** project. Use the repository
 
 | Route | Input | Success response |
 | --- | --- | --- |
-| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, `challengeCategories`, `blindVariants`, `blindChallenges`, and `blindDiscography`. |
+| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, `challengeCategories`, `blindVariants`, `blindChallenges`, `blindDiscography`, `headVariants`, and `headQuestions`. |
 | `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
 | `GET /api/songs?q=...` | Song title or artist search, up to 100 characters | Up to 12 matching catalog songs in `songs`. |
 | `POST /api/results` | JSON Aux Battle submissions and votes, up to 4 KB | Grouped songs, their vote counts, and round points by player. |
@@ -60,7 +60,7 @@ Keep IDs unique and stable when editing. Each song or album must reference an ex
 
 Imported names, titles, and release dates are sourced from public Deezer and Apple Music catalog metadata. Imported records carry source URLs. A date can describe the catalog edition instead of the earliest recording or original pressing. Region describes the associated music scene and can span countries. Mood, situation, characteristics, subgenre, and popularity are editorial tags. Popularity reflects reach within the genre as well as broader recognition. Empty tag lists indicate unclassified entries. Add a direct video only after verifying it and store its ID as `youtubeId`. For songs, set `youtubeStart` to the preview start time in seconds. The default is 45 seconds. The app builds a YouTube search from artist and title as a fallback. Gameplay reads the local JSON and makes no music-service API calls.
 
-In Blind Rankings and Head-to-Head, the on-screen YouTube player attempts autoplay when a verified song preview comes into view. Use the player’s Play control if the browser blocks autoplay. Head-to-Head uses one player with buttons to switch between verified tracks. The external YouTube link remains available if embedding is restricted.
+Blind Rankings attempts autoplay when a verified preview comes into view. In Head-to-Head, use the Listen button on either contender to open the same player. Use the player’s Play control if the browser blocks autoplay. The external YouTube link remains available if embedding is restricted.
 
 ## Play Blind Rankings
 
@@ -130,13 +130,29 @@ Trophy cards explain their unlock conditions. This device remembers new unlocks 
 | The Loyal Fan | A single-artist discography ranking was completed. |
 | The Music Snob | At least two of the top three had the Production tag, with at least one pick without that tag offered. |
 
-## Play Head-to-Head and Album Rankings
+## Play Head-to-Head
 
-In **Head-to-Head**, choose an artist, song, or album in each matchup. Your winner stays for the next challenger. The final screen shows the overall winner and matchup history for each player.
+Choose a variation, use the existing genre and music filters, and select a championship prompt or enter a custom question. Pick a contender in the arena. Their opponent is eliminated and the winner advances. Listen on either side to open the shared YouTube player. A new opponent or matchup stops the current clip.
 
-In **Album Rankings**, choose a pool of different artists or one artist's discography. Choose an available ranking criterion, such as Production, Lyrical content, Replay value, or Features. Use the move buttons to arrange the albums before selecting **Submit Ranking**.
+| Variation | Rules |
+| --- | --- |
+| King of the Hill | Defend the crown against 5, 10, 15, or 20 challengers. |
+| Civil War | Pick an artist and compare their songs or albums. |
+| Quick Fire | Decide within five seconds or skip. Skips record no preference and break the streak. |
+| Cross-Genre Clash | Choose Artists and two or more genres. The server selects two eligible genre lanes and shares the queues across players. Each winner faces an unused opponent from the other lane. |
+| Heavyweight Battles | Matchmaking weighs similar subgenres, eras, popularity tiers, and musical characteristics more heavily. |
 
-Open **Player nicknames** in setup to name each player in any playable mode. All turns share the same draw, and each player gets their own placements or matchup history. Nicknames and results are held for the current session.
+The server respects the selected filters, favors fresh picks, and can shorten the card when the eligible pool is small. General matchmaking weighs comparable contenders, relevance to the prompt, and variety across selected genres. `POST /api/generate` accepts `headVariant`, `headChallenge`, and `headQuestion` for custom text. Civil War also accepts `artist`. Head-to-Head returns `headChallenge` and `matchupCount`. Older requests can omit the new fields.
+
+Players share the opening competitors and draw. In Cross-Genre Clash, winner-dependent branches can use different portions of the same queues. Decisions stay private until every turn is finished. Agreement counts only identical unordered pairs both players decided. The results explain when fewer than two decided pairs are comparable.
+
+The recap includes the winner, complete history, strongest popularity-tier upset, trophy unlocks, and square or Story PNG posters. The Ranking Gallery retains the latest 60 championships on this device. Championship listener stats count only decided matchups. Artist win rates appear after three decisions involving that artist, and single-artist matchups do not count as artist-versus-artist decisions. Trophy history persists separately from Blind Rankings. Run `npm run check:championship` to reproduce the server and scoring checks.
+
+## Play Album Rankings
+
+Choose a pool of different artists or one artist's discography. Choose an available ranking criterion, such as Production, Lyrical content, Replay value, or Features. Use the move buttons to arrange the albums before selecting **Submit Ranking**.
+
+Open **Player nicknames** in setup to name each player in any playable mode.
 
 ## Play Aux Battle
 

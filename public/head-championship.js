@@ -50,7 +50,7 @@ function summarizeChampionship(history, variant) {
     }
     const genre = winner.drawGenre ?? winner.genre;
     genres.set(genre, (genres.get(genre) ?? 0) + 1);
-    if (Math.abs(incumbent.year - challenger.year) >= 10) {
+    if (Math.abs(gap) <= 1 && Math.abs(incumbent.year - challenger.year) >= 10) {
       eraOpportunities++;
       if (winner.year < loser.year) olderWins++;
     }
@@ -117,10 +117,15 @@ function championshipResult(history, result, name, unlocked) {
   hero.className = 'result-hero head-results-hero';
   const copy = document.createElement('div');
   copy.className = 'result-hero-copy';
+  const reaction = result.headline === 'THE FINAL BOSS'
+    ? `${itemLabel(result.champion)} stole the crown in the last matchup.`
+    : result.path.length > 1 ? `${itemLabel(result.path.at(-1))} was the last opponent on ${name}’s road to the crown.`
+      : '';
   const recap = result.champion
     ? `${result.champion.title} won ${result.wins} ${result.wins === 1 ? 'matchup' : 'matchups'}. The longest streak in your run was ${result.longest}.`
     : 'Every matchup was skipped. This run recorded no preferences.';
   copy.append(textElement('p', name), textElement('h3', result.headline), textElement('p', recap));
+  if (reaction) copy.append(textElement('p', reaction));
   hero.append(copy);
   if (result.champion) hero.append(resultHeadliner(result.champion, ['Champion']));
   scene.append(hero);

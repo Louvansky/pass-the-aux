@@ -5,7 +5,10 @@ const championshipStorage = 'pass-the-aux.championships.v1';
 function readChampionships() {
   try {
     const saved = JSON.parse(localStorage.getItem(championshipStorage) ?? '{}');
-    return { games: Array.isArray(saved.games) ? saved.games.filter(row => row?.id && Array.isArray(row.players)) : [],
+    return { games: Array.isArray(saved.games) ? saved.games.filter(row => typeof row?.id === 'string' &&
+      typeof row.challenge === 'string' && Array.isArray(row.players) && row.players.length &&
+      row.players.every(player => typeof player?.name === 'string' && typeof player.key === 'string' &&
+        player.summary && Array.isArray(player.matches) && player.matches.every(round => round?.incumbent && round.challenger))) : [],
       trophies: saved.trophies && typeof saved.trophies === 'object' ? saved.trophies : {} };
   } catch {
     return { games: [], trophies: {} };
@@ -102,7 +105,7 @@ function renderChampionshipHistory() {
       textElement('p', `Most selected genres · ${sorted(listener.genres) || 'No decided matchups'}`),
       textElement('p', `Popularity preferences · ${sorted(listener.popularity) || 'No decided matchups'}`),
       textElement('h4', 'Favorite artists by wins'), favorites.length ? list : textElement('p', 'Choose between different artists to build this list.'),
-      textElement('p', `Trophies · ${(trophies[id] ?? []).join(', ') || 'None yet'}`),
+      textElement('p', `Trophies · ${Array.isArray(trophies[id]) && trophies[id].join(', ') || 'None yet'}`),
     );
   }
   const options = [...listeners].map(([id, listener]) => {

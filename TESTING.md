@@ -288,3 +288,19 @@ The final audit checked 1,287 new links against cached public YouTube embed resp
 | T111 | Reveal a pick whose linked clips are rejected by YouTube. Let the retries finish, then select Retry Preview. | The preview area stays the same size and shows an explanation and a YouTube link. Retrying uses one player and leaves the ranking intact. | Pending |
 
 Local Chrome fixture checks passed at 1440, 390, and 320 pixels for the stable fallback area, retrying with one player, and preserving locked ranks and Chaos power availability.
+
+## Head-to-Head championship upgrade
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T112 | Complete King of the Hill with 20 matchups. Change winners several times. | The arena tracks each matchup, the crown follows the winner, and the history has 20 outcomes.  Pending |
+| T113 | Start Civil War with Songs, then Albums, and choose a discography artist. | Both competitors are releases by the selected artist. Short eligible pools are explained.  Pending |
+| T114 | In Quick Fire, let several countdowns expire and select Skip Matchup. | Expired choices are disabled. Skips add no wins or preferences.  Pending |
+| T115 | Play Cross-Genre Clash with two players and choose different winners. | Matchups use different assigned genres. Player decisions are private until both turns finish. Agreement uses pairs both players decided.  Pending |
+| T116 | Complete Heavyweight Battles with a custom prompt. Try unsupported and empty options. | The prompt appears in the arena. Invalid settings are rejected with a visible error.  Pending |
+| T117 | Use Listen and Another Song for two contenders, then advance the matchup. | Only one player is present, and playback stops when the matchup advances.  Pending |
+| T118 | Earn a trophy, download both formats, and reopen the gallery after refreshing. | Trophies distinguish first unlocks. The images include the complete path, and one game is saved.  Pending |
+
+The cases above are pending deployed manual verification.
+
+Local Express and Chrome checks passed at 1440, 390, and 320 pixels for all five variation entry points, the shared-device handoff and agreement, Quick Fire skips, saved profiles and gallery after reload, both PNG dimensions, and preview teardown. A separate phone check exercised Another Song and switching competitors with a YouTube event fixture. The championship script covered a 20-matchup draw, invalid inputs, both Cross-Genre Clash winner paths, streaks, upsets, all eight trophy rules, and agreement eligibility. All 1,100 catalog simulations and the existing Blind Rankings listening and Chaos fixture checks passed. Real YouTube audio and remote poster artwork on the deployed site remain unverified.

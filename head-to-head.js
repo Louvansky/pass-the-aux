@@ -7,15 +7,19 @@ function matchupSimilarity(left, right) {
     2 * Number(left.era === right.era) + Math.min(commonTraits, 3) - 2 * distance;
 }
 
-function championshipDraw(candidates, limit, recent, relevance = () => 0, heavyweight = false) {
+function championshipDraw(candidates, limit, recent, relevance = () => 0, heavyweight = false, membership) {
   const pool = [...candidates];
   const draw = pool.splice(0, 1);
   while (pool.length && draw.length < limit) {
     const [opener] = draw;
     const previous = draw.at(-1);
+    const league = item => membership?.get(item.id)?.[0] ?? item.genre;
+    const exposure = new Map();
+    for (const item of draw) exposure.set(league(item), (exposure.get(league(item)) ?? 0) + 1);
     const score = item => matchupSimilarity(item, opener) * (heavyweight ? 2 : 1) +
       matchupSimilarity(item, previous) + relevance(item) / 3 -
-      25 * Number(recent.has(item.id)) + 2 * Number(item.popularity !== 'Underrated');
+      25 * Number(recent.has(item.id)) + 2 * Number(item.popularity !== 'Underrated') -
+      (heavyweight ? 1 : 2) * (exposure.get(league(item)) ?? 0);
     const window = pool.slice(0, heavyweight ? 100 : 40).map((item, index) =>
       ({ index, score: score(item) + Math.random() * 5 }));
     const best = window.reduce((first, next) => next.score > first.score ? next : first);
@@ -70,7 +74,8 @@ function championshipQuestion(settings) {
   if (settings.headChallenge === 'custom') return { text: settings.headQuestion.trim(), criterion: settings.category };
   const question = questions.find(([id]) => id === settings.headChallenge);
   return question ? { criterion: settings.category, ...question[2], text: question[1] }
-    : { criterion: settings.category, text: `Which pick wins for ${settings.category.toLowerCase()}?` };
+    : { criterion: settings.category, text: settings.category === 'Best overall'
+      ? 'Who wins this matchup?' : `Which pick wins on ${settings.category.toLowerCase()}?` };
 }
 
 function crossGenreDraw(candidates, membership, genres, rounds) {
