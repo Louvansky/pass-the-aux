@@ -227,5 +227,5 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
     }
   });
   update();
-  return { panel, start: () => { if (panel.open) observe(); }, stop };
+  return { panel, start: () => { if (panel.open) observe(); }, play, stop };
 }

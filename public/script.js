@@ -118,7 +118,6 @@ updateNavigation();
 
 let pendingPreview;
 let game;
-let previewObserver;
 let stopBlindSoundtrack;
 let blindAudio;
 let blindClock;
@@ -318,6 +317,7 @@ setup.addEventListener('submit', async (event) => {
   pendingPreview = controller;
 
   const settings = { ...Object.fromEntries(new FormData(setup)), genres };
+  if (settings.headChallenge === '') delete settings.headChallenge;
   if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge) {
     settings.blindChallenge = blindReplayChallenge;
   } else if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindPreviousChallenge) {
@@ -421,6 +421,7 @@ function startGame(selections, settings, names, reserve, challenge, matchupCount
     rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
     histories: names.map(() => []),
     matchupCount,
+    headListening: settings.mode === headToHeadMode ? names.map(() => ({ listening: new Map() })) : [],
     headVariant: settings.headVariant ?? 'King of the Hill',
   };
   const headToHead = settings.mode === headToHeadMode;
@@ -445,17 +446,6 @@ function renderPlayerTurn() {
   else renderTurn();
 }
 
-function observeSongPreview(player) {
-  previewObserver?.disconnect();
-  if (!player || player.hasAttribute('src')) return;
-  previewObserver = new IntersectionObserver(([entry], observer) => {
-    if (!player.isConnected || entry.intersectionRatio < 0.5) return;
-    player.src = player.dataset.preview;
-    observer.disconnect();
-  }, { threshold: 0.5 });
-  previewObserver.observe(player);
-}
-
 function showGameContent(title, ...elements) {
   clearInterval(blindClock);
   stopBlindSoundtrack?.();
@@ -464,7 +454,6 @@ function showGameContent(title, ...elements) {
   gameTitle.textContent = title;
   gameContent.replaceChildren(...elements);
   gameTitle.focus({ preventScroll: sameTurn });
-  observeSongPreview(gameContent.querySelector('.song-preview iframe'));
 }
 
 function textElement(tag, text) {
@@ -493,47 +482,6 @@ function listeningLink(item) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   return link;
-}
-
-function songPreview(items, duration = 0) {
-  const tracks = items.filter(item => /^[\w-]{11}$/.test(item.youtubeId ?? ''));
-  if (!tracks.length) return [];
-
-  const section = document.createElement('section');
-  section.className = 'song-preview';
-  section.setAttribute('aria-label', 'Song preview');
-  const player = document.createElement('iframe');
-  player.allow = 'autoplay; fullscreen; encrypted-media';
-  player.referrerPolicy = 'strict-origin-when-cross-origin';
-  const controls = document.createElement('div');
-  controls.className = 'blind-actions';
-  const buttons = [];
-
-  function cue(track) {
-    const start = Number.isSafeInteger(track.youtubeStart) && track.youtubeStart >= 0
-      ? track.youtubeStart : 45;
-    const params = new URLSearchParams({ autoplay: '1', start: String(start), playsinline: '1' });
-    if (duration) params.set('end', String(start + duration));
-    player.title = `YouTube preview for ${track.title} — ${track.artist}`;
-    player.dataset.preview = `https://www.youtube-nocookie.com/embed/${track.youtubeId}?${params}`;
-  }
-
-  cue(tracks[0]);
-  if (tracks.length > 1) {
-    tracks.forEach((track, index) => {
-      const button = gameButton(`Preview ${track.title}`, () => {
-        buttons.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === button)));
-        cue(track);
-        if (player.hasAttribute('src')) player.src = player.dataset.preview;
-      });
-      button.setAttribute('aria-pressed', String(index === 0));
-      buttons.push(button);
-      controls.append(button);
-    });
-    section.append(controls);
-  }
-  section.append(player);
-  return [section];
 }
 
 function selectionCard(item, label, showLink = game.content !== 'Artists') {
@@ -804,9 +752,34 @@ function renderMatchup() {
   clock.className = 'head-timer';
   clock.setAttribute('role', 'timer');
   let expired = false;
+  let activePreview;
+  const listeningDock = document.createElement('div');
+  listeningDock.className = 'head-listening';
+  const listenButtons = [];
+  function openListening(item, source) {
+    stopBlindSoundtrack?.();
+    const wasOpen = activePreview === item.id;
+    activePreview = wasOpen ? undefined : item.id;
+    listeningDock.replaceChildren();
+    listenButtons.forEach(button => button.setAttribute('aria-expanded', String(!wasOpen && button === source)));
+    if (wasOpen) {
+      stopBlindSoundtrack = undefined;
+      return;
+    }
+    const tracks = game.content === 'Songs' ? [item] : item.listeningTracks ?? [];
+    const playerListening = game.headListening[player];
+    playerListening.closedListening?.delete(item.id);
+    const soundtrack = blindSoundtrack(item, playerListening, tracks, game.content === 'Songs' ? 0 : 25, () => {});
+    listeningDock.append(soundtrack.panel);
+    stopBlindSoundtrack = soundtrack.stop;
+    soundtrack.play();
+    listeningDock.scrollIntoView({ block: 'nearest' });
+  }
   function resolve(winner, loser) {
     if (!board.isConnected || !game || game.player !== player || game.pick !== pick) return;
     clearInterval(blindClock);
+    stopBlindSoundtrack?.();
+    listenButtons.forEach(button => { button.disabled = true; });
     choices.forEach(button => { button.disabled = true; });
     history.push({ incumbent, challenger, winner, loser });
     game.pick++;
@@ -831,7 +804,11 @@ function renderMatchup() {
       resolve(item, opponent);
     });
     choices.push(choose);
-    card.append(textElement('p', label), rankingArtwork(item), textElement('h3', itemLabel(item)), choose);
+    const listen = gameButton('Listen', () => openListening(item, listen));
+    listen.setAttribute('aria-label', `Listen to ${item.title}`);
+    listen.setAttribute('aria-expanded', 'false');
+    listenButtons.push(listen);
+    card.append(textElement('p', label), rankingArtwork(item), textElement('h3', itemLabel(item)), choose, listen);
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
@@ -839,10 +816,10 @@ function renderMatchup() {
   if (!gameNotice.hidden) arena.prepend(textElement('p', gameNotice.textContent));
   const skip = gameButton('Skip Matchup', () => resolve(null, null));
   skip.hidden = true;
-  if (quick) arena.append(clock, skip);
+  if (quick) arena.prepend(clock, skip);
+  arena.append(listeningDock);
   showGameContent(`${game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
-    arena, ...(game.content === 'Songs' ? songPreview([incumbent, challenger]) : []),
-    gameButton('Return Home', returnHome));
+    arena, gameButton('Return Home', returnHome));
   if (quick) {
     const deadline = performance.now() + 5000;
     const update = () => {
@@ -892,7 +869,6 @@ function renderAlbumOrder(focusPosition) {
 
 function returnHome() {
   clearInterval(blindClock);
-  previewObserver?.disconnect();
   stopBlindSoundtrack?.();
   stopBlindSoundtrack = undefined;
   game = undefined;

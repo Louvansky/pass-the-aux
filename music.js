@@ -259,7 +259,7 @@ function generate(settings) {
   const legacyTiers = { Mainstream: mainTier, 'Lesser-known': 'Low-key mainstream' };
   const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
   const balanced = popularity === 'Balanced mix';
-  const artistRound = settings.mode === 'Blind Rankings' && settings.content === 'Artists';
+  const artistRound = settings.content === 'Artists';
   const selected = selectedGenres(settings);
   const subgenre = settings.genre === 'Rap Kreyol' && (!settings.subgenre || settings.subgenre === 'Any subgenre')
     ? 'Haitian Hip-Hop' : settings.subgenre;
@@ -333,13 +333,13 @@ function generate(settings) {
     ? championshipDraw(candidates, limit, recent, score, settings.headVariant === 'Heavyweight Battles')
     : balanceGenres(candidates, matchedGenres, selected, limit, recent));
   const draw = orderedDraw.map(entry => {
-    if (!blind) return entry;
+    if (!blind && !headChallenge) return entry;
     if (settings.content === 'Songs') {
       const artwork = albumsById.get(entry.albumId)?.artwork;
       return { ...listening.withVideo(entry), ...(artwork ? { artwork } : {}) };
     }
     const tracks = artistRound ? listening.artistTracks(entry.artistId) : listening.albumTracks(entry.id);
-    const listeningTracks = orderListeningTracks(tracks, entry, settings, blindChallenge, matchesEra, shuffle);
+    const listeningTracks = orderListeningTracks(tracks, entry, settings, headChallenge ?? blindChallenge, matchesEra, shuffle);
     return { ...entry, listeningTracks, previewTrack: listeningTracks[0] };
   });
 

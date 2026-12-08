@@ -29,3 +29,6 @@
   .head-timer { animation: head-clock 1s ease-in-out 5; }
   @keyframes head-clock { 50% { opacity: .58; } }
 }
+.head-listening { max-width: 680px; margin: .65rem auto; text-align: left; }
+.head-listening:empty { display: none; }
+.head-competitor .primary[aria-expanded] { background: #171022; border-color: var(--accent); }
