@@ -47,7 +47,7 @@ Errors use the shape `{"error":"message"}`. The API returns `400` for invalid in
 
 ## Music catalog
 
-The catalog contains **1,510 unique artists and groups**, 1,043 rankable songs, 637 albums and mixtapes, and 7,061 supplemental listening records.
+The catalog contains **1,510 unique artists and groups**, 1,043 rankable songs, 637 albums and mixtapes, and 7,124 supplemental listening records.
 
 | File | Records |
 | --- | --- |
@@ -85,7 +85,9 @@ Blind Rankings considers the challenge tags, selected mood, situation, era, and 
 
 **Artists with verified videos** limits the draw to artists with at least one linked clip. The **Listen before you rank** panel changes songs inside one player and updates the song title and thumbnail. It tries the next clip automatically when YouTube rejects a video. If every clip is unavailable, the panel offers a YouTube link or search in a separate tab. In an album round this fallback also offers **Listen to Full Album**. Use **Browse Discography** or **Browse Album Tracks** to choose a specific suggestion. Collapse the panel to stop playback, or reopen it to listen again. The player attempts a 25-second sample for artist and album rounds. Game sound effects are optional and separate from YouTube sound.
 
-All 1,510 artists have at least two credited listening tracks. Of those, 78 have at least one linked YouTube video and 57 have at least five distinct linked videos. Upload titles and embed metadata were checked with YouTube for 149 newly added links. Region, device, autoplay, and uploader restrictions can still affect playback. For artists without a linked video, the player offers a song-specific YouTube search. Use **Artists with verified videos** when you want to start with an inline-preview pool.
+All 1,510 artists have at least two credited listening tracks. Embedded playback curation starts with one verified clip per artist, then adds depth in priority order, starting with Hip-Hop/Rap, R&B, Afrobeats, Pop, and Haitian Kompa. The supporting genres can use smaller preview pools. [PLAYBACK.md](PLAYBACK.md) lists current coverage by genre, every artist without a linked video, and which linked pools fall short of their depth targets. Run `npm run --silent check:playback` to regenerate the report.
+
+YouTube embed metadata confirms a link is eligible for inclusion in the catalog. Region, device, autoplay, and uploader restrictions can still affect live playback. Artists without a linked video get a song-specific YouTube search. Use **Artists with verified videos** to start with a linked preview pool.
 
 Supplemental tracks support listening and song discovery. They do not affect the rankable song and album totals. Run `npm run check:catalog` to reproduce the 100-game simulation for every genre and check the multi-genre and legacy request paths. See [TESTING.md](TESTING.md) for the results.
 

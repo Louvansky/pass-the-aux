@@ -15,6 +15,13 @@ Pass the Aux is a college final project and an interactive music entertainment w
 - Treat music tournaments and artist drafting as optional features.
 - Implement browser storage and music taste statistics as the two required advanced features.
 
+## Playback coverage
+
+- Give each artist one legitimate embedded playback option where available before deepening individual discographies.
+- Curate in this priority order: Hip-Hop/Rap, R&B, Afrobeats, Pop, Haitian Kompa, Dancehall, Latin, Reggae, Gospel, Rock, Jazz.
+- For the first five genres, aim for 8–15 distinct clips for major artists and 3–6 for other artists. In the remaining genres, 1–2 clips are sufficient for less prominent artists, with a target of at least three for major artists.
+- Verify artist and track credits and the provider’s embed metadata before adding a YouTube ID. Keep song-specific search fallbacks for unavailable embeds and record coverage gaps in `PLAYBACK.md`.
+
 ## Technical requirements
 
 - Use Node.js and Express, with `server.js` as the server entry point in the repository root.

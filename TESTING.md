@@ -266,8 +266,19 @@ Local Chrome checks at 1440, 390, and 320 pixels used the YouTube player event f
 | Rock | 150 | 157 | 144 | 358 | 3 / 1 | 415 / 140 / 17 / 18 / 110 |
 | Jazz | 75 | 78 | 73 | 700 | 4 / 2 | 231 / 241 / 0 / 0 / 228 |
 
-Popularity counts are Very mainstream, Low-key mainstream, Regional, Emerging, and Underrated, in that order. All 1,100 draws filled seven slots with zero within-game duplicates, out-of-genre selections, or repeats in consecutive games with the 32-artist history enabled. Rock vocals and hip-hop storytelling had thinner relevant metadata, and narrower filters can shorten a draw. Per-genre video counts include crossover artists, so the columns can count the same artist in more than one genre.
+Popularity counts are Very mainstream, Low-key mainstream, Regional, Emerging, and Underrated, in that order. All 1,100 draws filled seven slots with zero within-game duplicates, out-of-genre selections, or repeats in consecutive games with the 32-artist history enabled. Rock vocals and hip-hop storytelling had thinner relevant metadata, and narrower filters can shorten a draw. Per-genre video counts include crossover artists and reflect the catalog expansion snapshot. See [PLAYBACK.md](PLAYBACK.md) for current coverage by primary genre.
 
 Local Chrome checks at 1440, 390, and 320 pixels covered all picker states, the subgenre list, preference and artist history persistence, and legacy gallery entries. Local Express checks covered legacy requests, invalid genre input, and the shared Head-to-Head, Album Rankings, and Aux Battle routes. YouTube embed metadata was checked for the added links. Deployed manual playback and picker checks remain pending.
 
 The Another Song regression also passed at all three widths with Drake, Rylo Rodriguez, and NoCap using the player event fixture. Existing artist, song, and album IDs were checked against the previous catalog and all were preserved.
+
+## Playback coverage priorities
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T109 | In Blind Rankings, reveal a recently covered artist with one linked clip, then reveal an artist listed without a link in the coverage report. | The first pick offers the embedded player and the second offers a song-specific YouTube search. | Pending |
+| T110 | Play several clips using Another Song for a high-priority artist with multiple videos. Move on to the next pick. | The clip sequence stays in one player and leaves ranking progress intact. Playback stops when the pick changes. | Pending |
+
+The playback report uses distinct artist/video pairs from the catalog. Public YouTube embed metadata was checked for newly linked uploads. The local Chrome regression used a player fixture and passed for Drake, Rylo Rodriguez, and NoCap at 1440, 390, and 320 pixels, including blocked-video retries, rank preservation, and fallback. Deployed playback remains pending.
+
+The final audit checked 1,287 new links against cached public YouTube embed responses and confirmed all previously linked artist videos remain in the catalog. Preview-only generation returned video-backed picks across six sampled genres. The 1,100 catalog simulations passed after the update.
