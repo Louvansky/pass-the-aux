@@ -10,7 +10,8 @@ const blindPowers = [
 
 function createBlindTurn(items, reserve) {
   return { queue: [...items], reserve, placements: Array(items.length).fill(null),
-    history: [], powers: [], peeked: new Set(), reveals: [], pair: false, revealed: false, autoPlaced: 0 };
+    history: [], powers: [], peeked: new Set(), reveals: [], pair: false, revealed: false, autoPlaced: 0,
+    trackIndexes: new Map() };
 }
 
 function canUseBlindPower(turn, power) {

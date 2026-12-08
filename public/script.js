@@ -20,6 +20,7 @@ const nicknameFields = document.querySelector('#nickname-fields');
 let catalogOptions;
 let loadingCatalogOptions;
 const recentDraws = new Map();
+const recentBlindTracks = new Map();
 
 function updateNavigation() {
   const currentSection = window.location.hash || '#home';
@@ -226,6 +227,10 @@ setup.addEventListener('submit', async (event) => {
   }
   const recent = recentDraws.get(settings.content);
   if (recent && settings.mode !== auxMode) settings.recentIds = recent;
+  const recentTracks = recentBlindTracks.get(settings.content);
+  if (settings.mode === blindMode && recentTracks?.initial.size) {
+    settings.recentTrackIds = [...new Set([...recentTracks.initial.values(), ...recentTracks.sampled])].slice(0, 16);
+  }
   const names = Array.from(nicknameFields.querySelectorAll('input'))
     .slice(0, settings.players).map((input, index) => input.value.trim() || `Player ${index + 1}`);
   preview.textContent = 'Loading catalog selections…';
@@ -294,6 +299,7 @@ function startGame(selections, settings, names, reserve, challenge) {
     player: 0,
     pick: 0,
     variant: settings.blindVariant ?? 'Classic Mode',
+    listeningHistory: { initial: new Map(), sampled: new Set() },
     challenge: challenge?.text ?? 'Which pick gets the aux?',
     challengeId: challenge?.id,
     blindTurns: settings.mode === blindMode ? names.map(() => createBlindTurn(selections, reserve)) : [],
@@ -441,7 +447,7 @@ function songPopup(track, preview) {
   return { dialog, open, show };
 }
 
-function renderTurn() {
+function renderTurn(openListeningPopup = false) {
   const { selections, player } = game;
   const turn = game.blindTurns[player];
   const pick = turn.history.length;
@@ -454,11 +460,19 @@ function renderTurn() {
       renderBlindBoard(turn, player), renderBlindPowers(turn), complete, gameButton('Return Home', returnHome));
     return;
   }
-  const track = game.content === 'Artists' ? item.previewTrack : game.content === 'Songs' ? item : null;
-  const [preview] = track && turn.revealed ? songPreview([track], game.content === 'Artists' ? 25 : 0) : [];
+  const tracks = game.content === 'Songs' ? [item] : item.listeningTracks ?? (item.previewTrack ? [item.previewTrack] : []);
+  const trackIndex = turn.trackIndexes.get(item.id) ?? 0;
+  const track = turn.revealed ? tracks[trackIndex] : undefined;
+  const [preview] = track ? songPreview([track], game.content === 'Songs' ? 0 : 25) : [];
   const popup = preview ? songPopup(track, preview) : null;
+  if (track && game.content !== 'Songs' && track.id) {
+    const { initial, sampled } = game.listeningHistory;
+    if (!initial.has(item.id)) initial.set(item.id, track.id);
+    sampled.add(track.id);
+    recentBlindTracks.set(game.content, game.listeningHistory);
+  }
   const current = turn.revealed
-    ? selectionCard(item, `${game.genre} · ${game.era}`, !popup && game.content !== 'Artists')
+    ? selectionCard(item, `${game.genre} · ${game.era}`, false)
     : document.createElement('div');
   if (!turn.revealed) {
     current.className = 'blind-pick blind-mystery';
@@ -483,16 +497,43 @@ function renderTurn() {
   const stage = document.createElement('div');
   stage.className = 'blind-stage';
   stage.append(current);
-  if (popup) {
+  if (turn.revealed && (track || game.content === 'Albums')) {
     const soundtrack = document.createElement('div');
     soundtrack.className = 'blind-soundtrack';
-    soundtrack.append(textElement('h4', `Song preview · ${track.title}`), popup.open);
+    const controls = document.createElement('div');
+    controls.className = 'blind-listen-actions';
+    if (track) {
+      const heading = textElement('h4', `${game.content === 'Songs' ? 'Listening' : 'Suggested song'} · ${track.title} — ${track.artist}`);
+      heading.setAttribute('aria-live', 'polite');
+      soundtrack.append(heading);
+      if (popup) controls.append(popup.open);
+      controls.append(listeningLink(track));
+      if (tracks.length > 1) {
+        const anotherSong = inPopup => {
+          const button = gameButton('Another Song', () => {
+            if (!button.isConnected || game.blindTurns[player] !== turn || turn.queue[0]?.id !== item.id) return;
+            turn.trackIndexes.set(item.id, (trackIndex + 1) % tracks.length);
+            renderTurn(inPopup || game.variant !== 'Against the Clock');
+          });
+          return button;
+        };
+        controls.append(anotherSong(false));
+        if (popup) popup.dialog.append(anotherSong(true));
+      }
+    } else {
+      soundtrack.append(textElement('p', 'No track listing is available for this album.'));
+    }
+    if (game.content === 'Albums') {
+      const full = listeningLink({ title: `${item.title} full album`, artist: item.artist });
+      full.textContent = 'Listen to Full Album (opens in a new tab)';
+      controls.append(full);
+    }
+    soundtrack.append(controls);
     stage.append(soundtrack);
-  } else if (turn.revealed && game.content === 'Artists' && track) {
-    const soundtrack = document.createElement('div');
-    soundtrack.className = 'blind-soundtrack';
-    soundtrack.append(textElement('h4', `Suggested track · ${track.title}`), listeningLink(track));
-    stage.append(soundtrack);
+  } else if (turn.revealed && game.content === 'Artists') {
+    const missing = textElement('p', 'No catalog songs are available for this artist.');
+    missing.className = 'blind-soundtrack';
+    stage.append(missing);
   }
 
   const prefix = game.names.length > 1 ? `${game.names[player]} · ` : '';
@@ -527,7 +568,7 @@ function renderTurn() {
     layout, ...powers, gameButton('Return Home', returnHome));
   if (popup) {
     gameContent.append(popup.dialog);
-    if (game.variant !== 'Against the Clock' && !turn.previewed?.has(item.id)) {
+    if (openListeningPopup || (game.variant !== 'Against the Clock' && !turn.previewed?.has(item.id))) {
       (turn.previewed ??= new Set()).add(item.id);
       popup.show();
     }

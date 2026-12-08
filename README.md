@@ -52,6 +52,7 @@ The catalog contains 382 artists, 1,043 songs, and 637 albums and mixtapes.
 | [artists.json](data/artists.json) | Stable artist IDs, names, genre and subgenre, popularity tier, and the artist year used for filtering |
 | [songs.json](data/songs.json) | Stable song IDs, artist IDs, release metadata, and an album ID when the linked release is in the catalog |
 | [albums.json](data/albums.json) | Stable release IDs, artist IDs, release metadata, and format |
+| [listening-tracks.json](data/listening-tracks.json) | Sourced supplemental tracks and verified video cues for Blind Rankings listening |
 
 Keep IDs unique and stable when editing. Each song or album must reference an existing artist, and a song's optional `albumId` must reference a release by that artist. Keep `year` and `era` in sync. For a newly imported artist, the year is the earliest verified date in the releases reviewed for the catalog. It can differ from a career debut.
 
@@ -74,9 +75,15 @@ Choose a content type, variant, ranking size, and challenge. Select a catalog qu
 
 Chaos gives each player **Second Chance** to undo their latest placement, **Skip** to replace the current pick with the common reserve when available, **The Switch** to trade two locked ranks, **Sneak Peek** to reveal the next pick, and **Double Trouble** to reveal the next pick and choose which member of the pair to place first. Each power is single-use. Shared-device players start with the same draw and reserve. Compatibility applies only when the final selection pools still match.
 
-Artist rounds draw a related catalog song once per pick. Verified videos open on the game page and try to play a 25-second artist sample. Use the player’s Play control if autoplay is blocked. **Back to ranking** closes playback and **Play song preview** reopens it. Artist pool defaults to **YouTube previews only**. Choose **All matching artists** to include artists whose song has only a search link. Game sound effects are optional and separate from YouTube sound.
+Artist rounds suggest a song from the ranked artist. Album rounds use only tracks linked to the ranked release and offer a **Listen to Full Album** search. **Another Song** cycles through the current pick’s track list without changing its rank. Song rounds play or search for the exact song being ranked.
 
-Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `custom`), and `blindQuestion` for custom challenges. A random redraw can exclude the previous catalog question using `blindExclude`. Discography Mode uses `artist`; artist preview pools use `previewOnly`. The API returns a challenge and up to one reserve for Chaos. Older Blind Rankings requests keep Classic behavior.
+Blind Rankings considers the challenge tags, selected mood, situation, era, and criterion when ordering suggestions. Ties are shuffled. When alternatives exist, the next game favors tracks absent from the previous game’s listening history in the same content type. Each shared-device player starts with the same suggestion for a pick and can cycle independently.
+
+**Artists with verified videos** limits the draw to artists with at least one linked clip. A fresh verified clip is used when available. When all known videos for a pick were used in the previous game, a different catalog song can appear with a YouTube search link. The player tries to start a 25-second sample for artist and album rounds. **Back to ranking** closes playback, and **Play song preview** reopens it. External YouTube links open in a separate tab. Game sound effects are optional and separate from YouTube sound.
+
+The listening library has five or more tracks for 338 artists. 464 releases have at least two linked tracks. The supplemental library uses sourced track credits, album relationships, and release years. These tracks add listening options without expanding the ranked song pool or other modes.
+
+Blind Rankings sends `blindVariant`, `blindChallenge` (including `random` or `custom`), and `blindQuestion` for custom challenges. A random redraw can exclude the previous catalog question using `blindExclude`. Discography Mode uses `artist`; artist preview pools use `previewOnly`. Blind artist and album draws can send up to 16 `recentTrackIds` from the prior game. The API returns a challenge and up to one reserve for Chaos. Older Blind Rankings requests keep Classic behavior.
 
 Completed Blind Rankings and their awards are saved in the browser’s Ranking Gallery (latest 30 games). Listener profiles still use session rankings. **Copy Ranking** copies the question, ranked picks, and awards. **Play Again** keeps the challenge and requests a fresh draw, and **New Challenge** chooses a different catalog question.
 
