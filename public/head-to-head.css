@@ -62,3 +62,26 @@
 @media (prefers-reduced-motion: no-preference) {
   .head-competitor[data-outcome='winner']::before { animation: head-versus-in .3s ease-out both; }
 }
+.head-stat-grid, .head-path { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .75rem; padding: 0; list-style: none; }
+.head-stat, .head-result-pick, .head-spotlight, .head-timeline {
+  border: 1px solid #68447f; border-radius: .75rem; padding: .85rem;
+  background: linear-gradient(145deg, #271637, #190f23); min-width: 0;
+}
+.head-stat dt, .head-result-pick small { color: #dbc6e9; }
+.head-stat dd { margin: .25rem 0 0; color: #ffda8c; font-size: clamp(1.25rem, 4vw, 2.2rem); font-weight: 850; }
+.head-result-pick { display: flex; gap: .65rem; align-items: center; overflow-wrap: anywhere; height: 100%; }
+.head-result-pick .result-artwork { flex: 0 0 44px; }
+.head-result-pick :is(small,strong) { display: block; }
+.head-result-pick[data-result='win'] { border-color: #d9ab59; }
+.head-result-pick[data-result='win'] small:first-child { color: #ffda8c; }
+.head-result-pick[data-result='loss'] small:first-child { color: #ff9db1; }
+.head-result-duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.head-spotlight { background: linear-gradient(120deg, #412458, #3a132b); }
+.head-timeline summary { cursor: pointer; color: #ebc4ff; font-weight: 750; }
+.head-timeline ol { padding-left: 1.35rem; }
+.head-timeline li { padding-bottom: .55rem; }
+.head-timeline li::marker { color: #ffd88e; }
+@media (max-width: 420px) {
+  .head-result-duel .head-result-pick { align-items: start; flex-direction: column; gap: .3rem; padding: .55rem; }
+  .head-result-duel .result-artwork { flex: auto; width: 40px; }
+}

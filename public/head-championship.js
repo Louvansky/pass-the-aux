@@ -24,7 +24,6 @@ function summarizeChampionship(history, variant) {
   let eraOpportunities = 0;
   let hiddenWins = 0;
   let hiddenOpportunities = 0;
-  const wins = new Map();
   const giantWins = new Map();
   const genres = new Map();
   const decided = history.filter(round => round.winner);
@@ -42,7 +41,6 @@ function summarizeChampionship(history, variant) {
     streak = winner.id === last ? streak + 1 : 1;
     last = winner.id;
     longest = Math.max(streak, longest);
-    wins.set(winner.id, (wins.get(winner.id) ?? 0) + 1);
     const gap = championshipTiers.indexOf(loser.popularity) - championshipTiers.indexOf(winner.popularity);
     if (gap > 0) {
       giantWins.set(winner.id, (giantWins.get(winner.id) ?? 0) + 1);
@@ -71,8 +69,13 @@ function summarizeChampionship(history, variant) {
     qualifies(replacements, defenses, 5, .6), qualifies(olderWins, eraOpportunities),
     qualifies(hiddenWins, hiddenOpportunities),
   ];
+  const progress = [
+    ['Dynasty', longest, 5], ['Giant Killer', Math.max(0, ...giantWins.values()), 2],
+    ['Undisputed', longest, history.length],
+  ].filter(([, value, goal]) => goal > 0 && value < goal)
+    .sort((a, b) => b[1] / b[2] - a[1] / a[2])[0];
   return {
-    champion, path, wins: path.length, longest, streak, decided: decided.length, upset,
+    progress, champion, path, wins: path.length, longest, streak, decided: decided.length, upset,
     awards: Object.keys(headAwards).filter((name, i) => awards[i]),
     headline: !champion ? 'NO CROWN AWARDED' : sweep ? 'UNDISPUTED CHAMPION' :
       finalBoss ? 'THE FINAL BOSS' : (giantWins.get(champion.id) ?? 0) >= 2 ? 'THE UNDERDOG STORY' :
@@ -88,7 +91,7 @@ function matchupAgreement(left, right) {
   return { total, agreed: shared.length, shared };
 }
 
-function championshipTrophies(awards, unlocked) {
+function championshipTrophies(awards, unlocked, progress) {
   const cabinet = document.createElement('section');
   cabinet.className = 'head-trophies';
   cabinet.append(textElement('h3', 'Championship trophies'));
@@ -105,9 +108,42 @@ function championshipTrophies(awards, unlocked) {
       textElement('small', unlocked.includes(name) ? 'New unlock' : 'Previously earned'));
     cards.append(card);
   }
-  if (!awards.length) cards.append(textElement('p', 'No trophies unlocked in this run.'));
+  if (!awards.length && progress) {
+    const [title, value, goal] = progress;
+    const card = document.createElement('article');
+    card.className = 'head-stat';
+    const bar = document.createElement('progress');
+    bar.max = goal;
+    bar.value = value;
+    bar.setAttribute('aria-label', `Progress toward ${title}`);
+    card.append(textElement('h4', `Closest trophy · ${title}`),
+      textElement('p', `${value} of ${goal} · ${headAwards[title][1]}`), bar);
+    cards.append(card);
+  } else if (!awards.length) cards.append(textElement('p', 'No trophies unlocked in this run.'));
   cabinet.append(cards);
   return cabinet;
+}
+
+function headResultPick(item, label) {
+  const pick = document.createElement('div');
+  pick.className = 'head-result-pick';
+  const info = document.createElement('div');
+  info.append(textElement('small', label), textElement('strong', itemLabel(item)),
+    textElement('small', item.popularity));
+  pick.append(rankingArtwork(item), info);
+  return pick;
+}
+
+function headDuel(left, right, winner, winnerLabel = 'Winner', loserLabel = 'Eliminated') {
+  const duel = document.createElement('div');
+  duel.className = 'head-result-duel';
+  for (const item of [left, right]) {
+    const won = winner?.id === item.id;
+    const card = headResultPick(item, winner ? won ? winnerLabel : loserLabel : 'No decision');
+    if (winner) card.dataset.result = won ? 'win' : 'loss';
+    duel.append(card);
+  }
+  return duel;
 }
 
 function championshipResult(history, result, name, unlocked) {
@@ -129,25 +165,49 @@ function championshipResult(history, result, name, unlocked) {
   hero.append(copy);
   if (result.champion) hero.append(resultHeadliner(result.champion, ['Champion']));
   scene.append(hero);
-  const breakdown = document.createElement('div');
-  breakdown.className = 'head-breakdown';
-  for (const [title, lines] of [
-    ['Champion’s path', result.path.map((opponent, index) => `Win ${index + 1} · ${itemLabel(opponent)}`)],
-    ['Matchup history', history.map(({ incumbent, challenger, winner, loser }) => winner
-      ? `${itemLabel(winner)} beat ${itemLabel(loser)}`
-      : `${itemLabel(incumbent)} vs. ${itemLabel(challenger)} · Skipped`)],
+  const stats = document.createElement('dl');
+  stats.className = 'head-stat-grid';
+  for (const [label, value] of [
+    ['Champion wins', result.wins], ['Longest streak', result.longest],
+    ['Biggest upset', result.upset ? `${result.upset.gap} tiers` : 'None'],
   ]) {
-    const section = document.createElement('details');
-    section.open = title !== 'Matchup history';
-    const list = document.createElement('ol');
-    lines.forEach(line => list.append(textElement('li', line)));
-    section.append(textElement('summary', title), lines.length ? list : textElement('p', 'No decided wins.'));
-    breakdown.append(section);
+    const card = document.createElement('div');
+    card.className = 'head-stat';
+    card.append(textElement('dt', label), textElement('dd', value));
+    stats.append(card);
   }
-  const upset = result.upset;
-  scene.append(textElement('p', upset
-    ? `Biggest upset · ${itemLabel(upset.winner)} (${upset.winner.popularity}) beat ${itemLabel(upset.loser)} (${upset.loser.popularity}).`
-    : 'No popularity-tier upsets.'), breakdown, championshipTrophies(result.awards, unlocked));
+  scene.append(stats);
+  if (result.upset) {
+    const { winner, loser } = result.upset;
+    const spot = document.createElement('section');
+    spot.className = 'head-spotlight';
+    spot.append(textElement('h3', 'Biggest Upset'),
+      headDuel(winner, loser, winner, 'Upset winner', 'Eliminated'));
+    scene.append(spot);
+  }
+  const path = document.createElement('section');
+  path.append(textElement('h3', 'Champion’s path'));
+  const pathCards = document.createElement('ol');
+  pathCards.className = 'head-path';
+  for (const [index, opponent] of result.path.entries()) {
+    const row = document.createElement('li');
+    row.append(headResultPick(opponent, `Win ${index + 1} · Eliminated`));
+    pathCards.append(row);
+  }
+  path.append(result.path.length ? pathCards : textElement('p', 'No decided wins.'));
+  const timeline = document.createElement('details');
+  timeline.className = 'head-timeline';
+  timeline.append(textElement('summary', 'Matchup history'));
+  const rounds = document.createElement('ol');
+  for (const [index, round] of history.entries()) {
+    const row = document.createElement('li');
+    const { incumbent, challenger, winner } = round;
+    row.append(textElement('p', `Matchup ${index + 1}${winner ? '' : ' · Skipped'}`),
+      headDuel(incumbent, challenger, winner));
+    rounds.append(row);
+  }
+  timeline.append(rounds);
+  scene.append(path, timeline, championshipTrophies(result.awards, unlocked, result.progress));
   return scene;
 }
 
