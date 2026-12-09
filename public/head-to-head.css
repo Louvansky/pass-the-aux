@@ -111,3 +111,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .head-rivalry { animation: head-versus-in .45s ease-out both; }
 }
+.head-hall-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .5rem; }
+.head-hall-entry { border: 1px solid #634078; padding: .7rem; border-radius: .65rem; }
+.head-hall-entry > summary .result-artwork { display: inline-block; width: 40px; margin-right: .6rem; vertical-align: middle; }
+.head-hall-entry > summary { display: list-item; padding-block: .25rem; }
+.head-hall-entry[open] .head-results { max-width: 100%; }
+.head-records .head-stat dd { font-size: clamp(1rem, 2vw, 1.35rem); overflow-wrap: anywhere; }

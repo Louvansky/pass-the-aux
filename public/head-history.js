@@ -40,7 +40,7 @@ function saveChampionship(game, results) {
       decisionMs: round.decisionMs, rivalry: round.rivalry || undefined,
     })) };
   });
-  const record = { id, variant: game.headVariant, challenge: game.challenge, players };
+  const record = { id, completedAt: new Date().toISOString(), variant: game.headVariant, challenge: game.challenge, players };
   game.championshipRecord = record;
   if (!saved.games.some(row => row.id === id)) saved.games.unshift(record);
   try {
@@ -59,12 +59,10 @@ function renderChampionshipHistory() {
   const { games, trophies } = readChampionships();
   if (!games.length) return;
   const listeners = new Map();
-  const history = games.map(record => {
-    const group = document.createElement('details');
-    group.append(textElement('summary', `${record.variant} · ${record.challenge}`));
+  renderChampionshipHall(gallery, games);
+  for (const record of games) {
     for (const player of record.players) {
       const { name, key, summary, matches } = player;
-      group.append(textElement('p', `${name} · ${summary.champion?.title ?? 'No champion'} · ${summary.wins} wins · Best streak ${summary.longest}`));
       const listener = listeners.get(key) ?? { name, games: 0, longest: 0, titles: 0,
         acts: new Map(), genres: new Map(), popularity: new Map() };
       listeners.set(key, listener);
@@ -85,9 +83,7 @@ function renderChampionshipHistory() {
         }
       }
     }
-    return group;
-  });
-  gallery.replaceChildren(...history);
+  }
   const selectPanel = document.createElement('div');
   function showListener(id) {
     const listener = listeners.get(id);
@@ -104,6 +100,7 @@ function renderChampionshipHistory() {
       textElement('p', `Popularity preferences · ${sorted(listener.popularity) || 'No decided matchups'}`),
       textElement('h4', 'Favorite artists by wins'), favorites.length ? list : textElement('p', 'Choose between different artists to build this list.'),
       textElement('p', `Trophies · ${Array.isArray(trophies[id]) && trophies[id].join(', ') || 'None yet'}`),
+      renderHeadRecords(games, id),
     );
   }
   const options = [...listeners].map(([id, listener]) => {
