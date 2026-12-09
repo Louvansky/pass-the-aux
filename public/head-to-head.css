@@ -85,3 +85,19 @@
   .head-result-duel .head-result-pick { align-items: start; flex-direction: column; gap: .3rem; padding: .55rem; }
   .head-result-duel .result-artwork { flex: auto; width: 40px; }
 }
+.head-belt {
+  --belt: #dfb37d; display: inline-block; border: 2px solid var(--belt); border-radius: .5rem;
+  background: #251622; color: var(--belt); padding: .35rem .65rem; font-weight: 850; font-size: .85rem;
+}
+.head-belt[data-status='Champion'] { --belt: #ffda85; }
+.head-belt[data-status='Dominant'] { --belt: #dcadff; box-shadow: 0 0 12px #a757d36e; }
+.head-belt[data-status='Dynasty'] { --belt: #ff9c9f; box-shadow: 0 0 18px #c245756e; }
+.head-belt[data-status='Legendary'] { --belt: #fff0a0; border-style: double; box-shadow: 0 0 23px #ffcf687b; }
+.head-results > .head-belt { margin-block: 0 1rem; }
+.head-arena .head-finale-title { color: #ffdb87; font-weight: 950; font-size: clamp(1.35rem, 4vw, 2.5rem); letter-spacing: .12em; }
+.head-finale .head-challenger { box-shadow: 0 0 29px #ed65734f; }
+@media (prefers-reduced-motion: no-preference) {
+  .head-finale:not(.head-no-motion) :is(.head-finale-title, .head-challenger),
+  .head-competitor .head-belt:is([data-status='Dynasty'], [data-status='Legendary']) { animation: head-versus-in .55s ease-out both; }
+}
+.head-no-motion * { animation-duration: 0s !important; }

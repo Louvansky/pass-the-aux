@@ -729,14 +729,18 @@ function renderMatchup() {
   const incumbent = history.findLast(round => round.winner)?.winner ?? selections[0];
   const crossGenre = game.headVariant === 'Cross-Genre Clash';
   const encountered = new Set([selections[0].id, ...history.map(round => round.challenger.id)]);
-  const challenger = crossGenre
-    ? selections.find(item => item.drawGenre !== incumbent.drawGenre && !encountered.has(item.id))
-    : selections[pick + 1];
   const total = game.matchupCount ?? selections.length - 1;
+  const finale = pick + 1 === total;
+  const crossOptions = crossGenre
+    ? selections.filter(item => item.drawGenre !== incumbent.drawGenre && !encountered.has(item.id))
+    : [];
+  const challenger = crossGenre
+    ? (finale ? crossOptions.find(item => item.finalBoss) : null) ?? crossOptions[0]
+    : selections[pick + 1];
   rememberEncounteredArtists(incumbent, challenger);
   document.body.classList.add('blind-results-mode', 'head-arena-mode');
   const arena = document.createElement('section');
-  arena.className = 'head-arena';
+  arena.className = finale ? 'head-arena head-finale' : 'head-arena';
   const progress = document.createElement('progress');
   progress.max = total;
   progress.value = pick + 1;
@@ -816,11 +820,29 @@ function renderMatchup() {
     const strap = streak && side === 'champion' ? `♛ ${label} · ${streak} straight` : label;
     const style = textElement('p', item.drawGenre ?? item.genre);
     style.className = 'head-genre';
-    card.append(textElement('p', strap), rankingArtwork(item), textElement('h3', itemLabel(item)), style, choose, listen);
+    card.append(textElement('p', strap), rankingArtwork(item), textElement('h3', itemLabel(item)), style);
+    if (streak && side === 'champion') card.append(championshipBelt(streak));
+    card.append(choose, listen);
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
   arena.append(progress, textElement('h3', game.challenge), textElement('p', commentary), board);
+  if (finale) {
+    const intro = textElement('p', 'FINAL BOSS');
+    intro.className = 'head-finale-title';
+    arena.prepend(intro);
+    arena.append(textElement('p', streak
+      ? `${challenger.title} gets one shot to end ${incumbent.title}’s ${streak}-win streak.`
+      : `${challenger.title} is the last contender before the crown is decided.`));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const skipIntro = gameButton('Skip Animations', () => {
+        arena.classList.add('head-no-motion');
+        choices[0].focus({ preventScroll: true });
+        skipIntro.disabled = true;
+      });
+      arena.prepend(skipIntro);
+    }
+  }
   if (!gameNotice.hidden) arena.prepend(textElement('p', gameNotice.textContent));
   const skip = gameButton('Skip Matchup', () => resolve(null, null));
   skip.hidden = true;

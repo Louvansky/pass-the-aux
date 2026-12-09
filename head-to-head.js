@@ -25,6 +25,14 @@ function championshipDraw(candidates, limit, recent, relevance = () => 0, heavyw
     const best = window.reduce((first, next) => next.score > first.score ? next : first);
     draw.push(...pool.splice(best.index, 1));
   }
+  // Reserve a strong closer from the shared eligible card before anyone makes a choice.
+  if (draw.length >= 3) {
+    const [opener, first, ...challengers] = draw;
+    const score = item => matchupSimilarity(item, opener) + matchupSimilarity(item, first) +
+      relevance(item) - 12 * Number(recent.has(item.id));
+    const boss = challengers.reduce((best, item) => score(item) > score(best) ? item : best);
+    return [opener, first, ...challengers.filter(item => item.id !== boss.id), boss];
+  }
   return draw;
 }
 
@@ -96,8 +104,18 @@ function crossGenreDraw(candidates, membership, genres, rounds) {
       const length = Math.min(rounds, lanes[0].length - 1, lanes[1].length);
       if (length <= best.rounds) continue;
       const order = new Map(candidates.map((item, index) => [item.id, index]));
-      const picks = lanes.flatMap((lane, i) => lane.sort((a, b) => order.get(a.id) - order.get(b.id))
-        .slice(0, length + Number(i === 0)).map(item => ({ ...item, drawGenre: i === 0 ? left : right })));
+      const card = lanes.map((lane, i) => lane.sort((a, b) => order.get(a.id) - order.get(b.id))
+        .slice(0, length + Number(i === 0)));
+      const picks = card.flatMap((lane, i) => {
+        const [first, ...other] = lane;
+        if (other.length > 1) {
+          const anchor = card[1 - i][0];
+          const boss = other.reduce((best, item) => matchupSimilarity(item, anchor) > matchupSimilarity(best, anchor) ? item : best);
+          return [first, ...other.filter(item => item.id !== boss.id), boss]
+            .map(item => ({ ...item, drawGenre: i === 0 ? left : right, finalBoss: item === boss }));
+        }
+        return lane.map(item => ({ ...item, drawGenre: i === 0 ? left : right }));
+      });
       best = { picks, rounds: length };
       if (length === rounds) return best;
     }

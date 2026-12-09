@@ -25,6 +25,7 @@ function summarizeChampionship(history, variant) {
   let hiddenWins = 0;
   let hiddenOpportunities = 0;
   const giantWins = new Map();
+  const streaks = new Map();
   const genres = new Map();
   const decided = history.filter(round => round.winner);
   for (const [index, round] of history.entries()) {
@@ -41,6 +42,7 @@ function summarizeChampionship(history, variant) {
     streak = winner.id === last ? streak + 1 : 1;
     last = winner.id;
     longest = Math.max(streak, longest);
+    streaks.set(winner.id, Math.max(streak, streaks.get(winner.id) ?? 0));
     const gap = championshipTiers.indexOf(loser.popularity) - championshipTiers.indexOf(winner.popularity);
     if (gap > 0) {
       giantWins.set(winner.id, (giantWins.get(winner.id) ?? 0) + 1);
@@ -75,7 +77,7 @@ function summarizeChampionship(history, variant) {
   ].filter(([, value, goal]) => goal > 0 && value < goal)
     .sort((a, b) => b[1] / b[2] - a[1] / a[2])[0];
   return {
-    progress, champion, path, wins: path.length, longest, streak, decided: decided.length, upset,
+    progress, champion, championStreak: streaks.get(champion?.id) ?? 0, path, wins: path.length, longest, streak, decided: decided.length, upset,
     awards: Object.keys(headAwards).filter((name, i) => awards[i]),
     headline: !champion ? 'NO CROWN AWARDED' : sweep ? 'UNDISPUTED CHAMPION' :
       finalBoss ? 'THE FINAL BOSS' : (giantWins.get(champion.id) ?? 0) >= 2 ? 'THE UNDERDOG STORY' :
@@ -122,6 +124,22 @@ function championshipTrophies(awards, unlocked, progress) {
   } else if (!awards.length) cards.append(textElement('p', 'No trophies unlocked in this run.'));
   cabinet.append(cards);
   return cabinet;
+}
+
+function championshipStatus(streak) {
+  if (streak >= 10) return 'Legendary';
+  if (streak >= 8) return 'Dynasty';
+  if (streak >= 5) return 'Dominant';
+  if (streak >= 3) return 'Champion';
+  return streak > 0 ? 'Contender' : '';
+}
+
+function championshipBelt(streak) {
+  const status = championshipStatus(streak);
+  const belt = textElement('span', `♛  ${status} · ${streak} straight`);
+  belt.className = 'head-belt';
+  belt.dataset.status = status;
+  return belt;
 }
 
 function headResultPick(item, label) {
@@ -177,6 +195,7 @@ function championshipResult(history, result, name, unlocked) {
     stats.append(card);
   }
   scene.append(stats);
+  if (result.championStreak) scene.append(championshipBelt(result.championStreak));
   if (result.upset) {
     const { winner, loser } = result.upset;
     const spot = document.createElement('section');
@@ -211,4 +230,4 @@ function championshipResult(history, result, name, unlocked) {
   return scene;
 }
 
-if (typeof module !== 'undefined') module.exports = { summarizeChampionship, matchupAgreement };
+if (typeof module !== 'undefined') module.exports = { summarizeChampionship, matchupAgreement, championshipStatus };
