@@ -758,32 +758,8 @@ function renderMatchup() {
   clock.setAttribute('role', 'timer');
   let expired = false;
   let deadline;
-  let activePreview;
-  const listeningDock = document.createElement('div');
-  listeningDock.className = 'head-listening';
+  const listening = headListeningDock(game.content, game.headListening[player]);
   const listenButtons = [];
-  function openListening(item, source) {
-    stopBlindSoundtrack?.();
-    const wasOpen = activePreview === item.id && listeningDock.firstElementChild?.open;
-    activePreview = wasOpen ? undefined : item.id;
-    listeningDock.replaceChildren();
-    listenButtons.forEach(button => button.setAttribute('aria-expanded', String(!wasOpen && button === source)));
-    if (wasOpen) {
-      stopBlindSoundtrack = undefined;
-      return;
-    }
-    const tracks = game.content === 'Songs' ? [item] : item.listeningTracks ?? [];
-    const playerListening = game.headListening[player];
-    playerListening.closedListening?.delete(item.id);
-    const soundtrack = blindSoundtrack(item, playerListening, tracks, game.content === 'Songs' ? 0 : 25, () => {});
-    soundtrack.panel.addEventListener('toggle', () => {
-      if (soundtrack.panel.isConnected) source.setAttribute('aria-expanded', String(soundtrack.panel.open));
-    });
-    listeningDock.append(soundtrack.panel);
-    stopBlindSoundtrack = soundtrack.stop;
-    soundtrack.play();
-    listeningDock.scrollIntoView({ block: 'nearest' });
-  }
   function resolve(winner, loser) {
     if (!board.isConnected || !game || game.player !== player || game.pick !== pick) return;
     clearInterval(blindClock);
@@ -813,9 +789,7 @@ function renderMatchup() {
       resolve(item, opponent);
     });
     choices.push(choose);
-    const listen = gameButton('Listen', () => openListening(item, listen));
-    listen.setAttribute('aria-label', `Listen to ${item.title}`);
-    listen.setAttribute('aria-expanded', 'false');
+    const listen = listening.button(item);
     listenButtons.push(listen);
     const strap = streak && side === 'champion' ? `♛ ${label} · ${streak} straight` : label;
     const style = textElement('p', item.drawGenre ?? item.genre);
@@ -847,7 +821,7 @@ function renderMatchup() {
   const skip = gameButton('Skip Matchup', () => resolve(null, null));
   skip.hidden = true;
   if (quick) arena.prepend(clock, skip);
-  arena.append(listeningDock);
+  arena.append(listening.dock);
   showGameContent(`${game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
     arena, gameButton('Return Home', returnHome));
   if (quick) {

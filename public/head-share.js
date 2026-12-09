@@ -44,7 +44,7 @@ function drawChampionshipPoster(canvas, square, game, result, name, artwork) {
   line('♛  PASS THE AUX', 58, 80, 34, gold);
   line(game.headVariant.toUpperCase(), 58, 130, 25, '#dfb5ff');
   line(result.headline, 58, square ? 199 : 230, square ? 35 : 43, gold, x - 76);
-  line(itemLabel(result.champion), 58, square ? 262 : 352, square ? 50 : 67, '#fff4f8', x - 76);
+  line(headItemLabel(result.champion), 58, square ? 262 : 352, square ? 50 : 67, '#fff4f8', x - 76);
   line(`${name} · ${result.wins} wins · Best streak ${result.longest}`, 58, square ? 307 : 415, 27, '#f4cbf0', x - 76);
   const offset = square ? 365 : 620;
   line(game.challenge, 58, offset, square ? 28 : 40);
@@ -55,7 +55,7 @@ function drawChampionshipPoster(canvas, square, game, result, name, artwork) {
   result.path.forEach((item, i) => {
     const column = Math.floor(i / columns);
     const row = i % columns;
-    line(`${String(i + 1).padStart(2, '0')}   ${itemLabel(item)}`, 58 + column * 491,
+    line(`${String(i + 1).padStart(2, '0')}   ${headItemLabel(item)}`, 58 + column * 491,
       offset + 105 + row * rowHeight, square ? 24 : 31, '#fff2f8', twoColumns ? 467 : 964);
   });
   line('Think you can take the crown?', 58, canvas.height - 70, 31, gold);

@@ -116,7 +116,7 @@ function renderChampionshipHistory() {
   showListener(options[0][0]);
 }
 
-function renderHeadResults(game) {
+function renderHeadResults(game, selected = 0) {
   const outcomes = game.histories.map(history => summarizeChampionship(history, game.headVariant));
   const record = saveChampionship(game, outcomes);
   const main = document.createElement('div');
@@ -124,16 +124,21 @@ function renderHeadResults(game) {
   const status = textElement('p', game.championshipSaved ? 'Championship saved on this device.' : 'This device could not save this championship.');
   status.setAttribute('role', 'status');
   main.append(textElement('p', `${game.headVariant} · ${game.challenge}`));
+  let viewed = 0;
   function show(index) {
+    viewed = index;
     const result = outcomes[index];
     stage.replaceChildren(championshipResult(game.histories[index], result, game.names[index], record.players[index].unlocked));
-    if (result.champion) stage.append(championshipShare(game, result, game.names[index], status));
+    if (result.champion) {
+      stage.append(championshipReflection(game, record, index, result, () => renderHeadResults(game, viewed)));
+      stage.append(championshipShare(game, result, game.names[index], status));
+    }
   }
   if (game.names.length > 1) {
-    main.append(profileSelect('Player recap', game.names.map((name, i) => [String(i), name]), '0', index => show(Number(index))));
+    main.append(profileSelect('Player recap', game.names.map((name, i) => [String(i), name]), String(selected), index => show(Number(index))));
   }
   main.append(stage);
-  show(0);
+  show(selected);
   if (game.names.length > 1) {
     const comparison = document.createElement('section');
     const list = document.createElement('ul');
@@ -147,7 +152,7 @@ function renderHeadResults(game) {
       const result = matchupAgreement(game.histories[a], game.histories[b]);
       const text = result.total < 2 ? `Insufficient comparable matchups (${result.total}). Both players must decide on the same pair at least twice.`
         : `${Math.round(100 * result.agreed / result.total)}% agreement · ${result.agreed} of ${result.total} identical pairs.`;
-      details.textContent = text + (result.shared.length ? ` Shared preferences: ${[...new Set(result.shared.map(itemLabel))].join(', ')}.` : '');
+      details.textContent = text + (result.shared.length ? ` Shared preferences: ${[...new Set(result.shared.map(headItemLabel))].join(', ')}.` : '');
     };
     comparison.className = 'head-breakdown-compare';
     comparison.append(textElement('h3', 'Shared-device comparison'), list,

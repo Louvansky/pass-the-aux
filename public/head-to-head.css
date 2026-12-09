@@ -101,3 +101,8 @@
   .head-competitor .head-belt:is([data-status='Dynasty'], [data-status='Legendary']) { animation: head-versus-in .55s ease-out both; }
 }
 .head-no-motion * { animation-duration: 0s !important; }
+.head-reflection { margin-block: 1rem; }
+.head-reflection fieldset { border: 0; padding: 0; margin-block: .55rem; }
+.head-reflection fieldset .primary { margin-right: .45rem; }
+.head-reflection [aria-pressed='false'] { background: #211428; }
+.head-reflection .profile-select { margin-block: .6rem; }

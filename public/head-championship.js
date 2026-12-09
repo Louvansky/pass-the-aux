@@ -126,6 +126,49 @@ function championshipTrophies(awards, unlocked, progress) {
   return cabinet;
 }
 
+function headItemLabel(item) {
+  return item.id === item.artistId || !item.artist ? item.title : `${item.title} — ${item.artist}`;
+}
+
+function headListeningDock(content, state, onListen = () => {}) {
+  const dock = document.createElement('div');
+  dock.className = 'head-listening';
+  let active;
+  const buttons = [];
+  function button(item) {
+    const listen = gameButton('Listen', () => {
+      stopBlindSoundtrack?.();
+      stopBlindSoundtrack = undefined;
+      const same = active === item.id && dock.firstElementChild?.open;
+      active = same ? undefined : item.id;
+      dock.replaceChildren();
+      buttons.forEach(button => button.setAttribute('aria-expanded', String(!same && button === listen)));
+      if (same) {
+        onListen(false);
+        return;
+      }
+      state.closedListening?.delete(item.id);
+      const tracks = content === 'Songs' ? [item] : item.listeningTracks ?? [];
+      const soundtrack = blindSoundtrack(item, state, tracks, content === 'Songs' ? 0 : 25, () => {});
+      soundtrack.panel.addEventListener('toggle', () => {
+        if (!soundtrack.panel.isConnected) return;
+        listen.setAttribute('aria-expanded', String(soundtrack.panel.open));
+        onListen(soundtrack.panel.open);
+      });
+      dock.append(soundtrack.panel);
+      onListen(true);
+      stopBlindSoundtrack = soundtrack.stop;
+      soundtrack.play();
+      dock.scrollIntoView({ block: 'nearest' });
+    });
+    listen.setAttribute('aria-label', `Listen to ${item.title}`);
+    listen.setAttribute('aria-expanded', 'false');
+    buttons.push(listen);
+    return listen;
+  }
+  return { dock, button };
+}
+
 function championshipStatus(streak) {
   if (streak >= 10) return 'Legendary';
   if (streak >= 8) return 'Dynasty';
@@ -146,7 +189,7 @@ function headResultPick(item, label) {
   const pick = document.createElement('div');
   pick.className = 'head-result-pick';
   const info = document.createElement('div');
-  info.append(textElement('small', label), textElement('strong', itemLabel(item)),
+  info.append(textElement('small', label), textElement('strong', headItemLabel(item)),
     textElement('small', item.popularity));
   pick.append(rankingArtwork(item), info);
   return pick;
@@ -172,8 +215,8 @@ function championshipResult(history, result, name, unlocked) {
   const copy = document.createElement('div');
   copy.className = 'result-hero-copy';
   const reaction = result.headline === 'THE FINAL BOSS'
-    ? `${itemLabel(result.champion)} stole the crown in the last matchup.`
-    : result.path.length > 1 ? `${itemLabel(result.path.at(-1))} was the last opponent on ${name}’s road to the crown.`
+    ? `${headItemLabel(result.champion)} stole the crown in the last matchup.`
+    : result.path.length > 1 ? `${headItemLabel(result.path.at(-1))} was the last opponent on ${name}’s road to the crown.`
       : '';
   const recap = result.champion
     ? `${result.champion.title} won ${result.wins} ${result.wins === 1 ? 'matchup' : 'matchups'}. The longest streak in your run was ${result.longest}.`
