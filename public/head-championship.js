@@ -28,6 +28,8 @@ function summarizeChampionship(history, variant) {
   const streaks = new Map();
   const genres = new Map();
   const decided = history.filter(round => round.winner);
+  const toughest = decided.filter(round => Number.isFinite(round.decisionMs)).reduce((best, round) =>
+    !best || round.decisionMs > best.decisionMs ? round : best, null);
   for (const [index, round] of history.entries()) {
     const { winner, loser, incumbent, challenger } = round;
     if (!winner) {
@@ -77,7 +79,7 @@ function summarizeChampionship(history, variant) {
   ].filter(([, value, goal]) => goal > 0 && value < goal)
     .sort((a, b) => b[1] / b[2] - a[1] / a[2])[0];
   return {
-    progress, champion, championStreak: streaks.get(champion?.id) ?? 0, path, wins: path.length, longest, streak, decided: decided.length, upset,
+    progress, toughest, champion, championStreak: streaks.get(champion?.id) ?? 0, path, wins: path.length, longest, streak, decided: decided.length, upset,
     awards: Object.keys(headAwards).filter((name, i) => awards[i]),
     headline: !champion ? 'NO CROWN AWARDED' : sweep ? 'UNDISPUTED CHAMPION' :
       finalBoss ? 'THE FINAL BOSS' : (giantWins.get(champion.id) ?? 0) >= 2 ? 'THE UNDERDOG STORY' :
@@ -195,12 +197,12 @@ function headResultPick(item, label) {
   return pick;
 }
 
-function headDuel(left, right, winner, winnerLabel = 'Winner', loserLabel = 'Eliminated') {
+function headDuel(left, right, winner, winnerLabel = 'Winner', loserLabel = 'Eliminated', labels = []) {
   const duel = document.createElement('div');
   duel.className = 'head-result-duel';
-  for (const item of [left, right]) {
+  for (const [index, item] of [left, right].entries()) {
     const won = winner?.id === item.id;
-    const card = headResultPick(item, winner ? won ? winnerLabel : loserLabel : 'No decision');
+    const card = headResultPick(item, labels[index] ?? (winner ? won ? winnerLabel : loserLabel : 'No decision'));
     if (winner) card.dataset.result = won ? 'win' : 'loss';
     duel.append(card);
   }
@@ -245,6 +247,15 @@ function championshipResult(history, result, name, unlocked) {
     spot.className = 'head-spotlight';
     spot.append(textElement('h3', 'Biggest Upset'),
       headDuel(winner, loser, winner, 'Upset winner', 'Eliminated'));
+    scene.append(spot);
+  }
+  if (result.toughest) {
+    const { incumbent, challenger, winner, decisionMs } = result.toughest;
+    const spot = document.createElement('section');
+    spot.className = 'head-spotlight';
+    spot.append(textElement('h3', 'Toughest Decision'),
+      textElement('p', `${(decisionMs / 1000).toFixed(1)} seconds of decision time. ${headItemLabel(winner)} finally got the nod.`),
+      headDuel(incumbent, challenger, winner));
     scene.append(spot);
   }
   const path = document.createElement('section');

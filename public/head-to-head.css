@@ -106,3 +106,8 @@
 .head-reflection fieldset .primary { margin-right: .45rem; }
 .head-reflection [aria-pressed='false'] { background: #211428; }
 .head-reflection .profile-select { margin-block: .6rem; }
+.head-results > .head-spotlight, .head-rivalry { margin-block: .8rem; }
+.head-rivalry progress { margin-top: .6rem; accent-color: #ec9cff; }
+@media (prefers-reduced-motion: no-preference) {
+  .head-rivalry { animation: head-versus-in .45s ease-out both; }
+}

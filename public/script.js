@@ -119,6 +119,7 @@ updateNavigation();
 let pendingPreview;
 let game;
 let stopBlindSoundtrack;
+let stopHeadDecision;
 let blindAudio;
 let blindClock;
 let blindReplayChallenge;
@@ -422,6 +423,8 @@ function startGame(selections, settings, names, reserve, challenge, matchupCount
     rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
     histories: names.map(() => []),
     matchupCount,
+    headRivalries: settings.mode === headToHeadMode ? names.map((_, i) =>
+      championshipRivalries(readChampionships().games, championshipPlayerKey(names, i))) : [],
     headListening: settings.mode === headToHeadMode ? names.map(() => ({ listening: new Map() })) : [],
     headVariant: settings.headVariant ?? 'King of the Hill',
   };
@@ -449,6 +452,8 @@ function renderPlayerTurn() {
 
 function showGameContent(title, ...elements) {
   clearInterval(blindClock);
+  stopHeadDecision?.();
+  stopHeadDecision = undefined;
   stopBlindSoundtrack?.();
   stopBlindSoundtrack = undefined;
   const sameTurn = title === gameTitle.textContent;
@@ -758,7 +763,15 @@ function renderMatchup() {
   clock.setAttribute('role', 'timer');
   let expired = false;
   let deadline;
-  const listening = headListeningDock(game.content, game.headListening[player]);
+  const series = game.headRivalries[player].get(rivalryKey(incumbent, challenger));
+  const rivalry = series?.count >= 3;
+  let listeningOpen = false;
+  let decision;
+  const syncDecision = () => decision?.setActive(!document.hidden && !listeningOpen && !expired);
+  const listening = headListeningDock(game.content, game.headListening[player], open => {
+    listeningOpen = open;
+    syncDecision();
+  });
   const listenButtons = [];
   function resolve(winner, loser) {
     if (!board.isConnected || !game || game.player !== player || game.pick !== pick) return;
@@ -766,7 +779,9 @@ function renderMatchup() {
     stopBlindSoundtrack?.();
     listenButtons.forEach(button => { button.disabled = true; });
     choices.forEach(button => { button.disabled = true; });
-    history.push({ incumbent, challenger, winner, loser });
+    const decisionMs = decision.finish();
+    stopHeadDecision?.();
+    history.push({ incumbent, challenger, winner, loser, decisionMs: winner ? decisionMs : undefined, rivalry });
     game.pick++;
     setTimeout(() => {
       if (!board.isConnected) return;
@@ -821,9 +836,16 @@ function renderMatchup() {
   const skip = gameButton('Skip Matchup', () => resolve(null, null));
   skip.hidden = true;
   if (quick) arena.prepend(clock, skip);
+  if (rivalry) arena.insertBefore(rivalryCard(series, incumbent, challenger), board);
   arena.append(listening.dock);
   showGameContent(`${game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
     arena, gameButton('Return Home', returnHome));
+  decision = createDecisionClock(() => performance.now(), !document.hidden);
+  document.addEventListener('visibilitychange', syncDecision);
+  stopHeadDecision = () => {
+    decision.finish();
+    document.removeEventListener('visibilitychange', syncDecision);
+  };
   if (quick) {
     deadline = performance.now() + 5000;
     const update = () => {
@@ -834,6 +856,7 @@ function renderMatchup() {
       }
       clearInterval(blindClock);
       expired = true;
+      syncDecision();
       clock.textContent = 'Time expired. Skip to continue.';
       choices.forEach(button => { button.disabled = true; });
       skip.hidden = false;
@@ -873,6 +896,8 @@ function renderAlbumOrder(focusPosition) {
 
 function returnHome() {
   clearInterval(blindClock);
+  stopHeadDecision?.();
+  stopHeadDecision = undefined;
   stopBlindSoundtrack?.();
   stopBlindSoundtrack = undefined;
   game = undefined;

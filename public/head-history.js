@@ -17,19 +17,16 @@ function readChampionships() {
 
 function championshipCredit(item) {
   return { id: item.id, artistId: item.artistId, artist: item.artist, title: item.title,
-    genre: item.drawGenre ?? item.genre, popularity: item.popularity };
+    genre: item.drawGenre ?? item.genre, popularity: item.popularity, year: item.year,
+    artwork: rankingArtworkSource(item) || undefined };
 }
 
 function saveChampionship(game, results) {
   const saved = readChampionships();
   if (game.championshipRecord) return game.championshipRecord;
   const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
-  const occurrences = new Map();
   const players = game.names.map((name, index) => {
-    const nickname = name.trim().toLowerCase();
-    const occurrence = (occurrences.get(nickname) ?? 0) + 1;
-    occurrences.set(nickname, occurrence);
-    const key = JSON.stringify([nickname, occurrence]);
+    const key = championshipPlayerKey(game.names, index);
     const result = results[index];
     const earned = Array.isArray(saved.trophies[key]) ? saved.trophies[key] : [];
     const unlocked = result.awards.filter(award => !earned.includes(award));
@@ -40,6 +37,7 @@ function saveChampionship(game, results) {
     }, matches: game.histories[index].map(round => ({
       incumbent: championshipCredit(round.incumbent), challenger: championshipCredit(round.challenger),
       winner: round.winner ? championshipCredit(round.winner) : null,
+      decisionMs: round.decisionMs, rivalry: round.rivalry || undefined,
     })) };
   });
   const record = { id, variant: game.headVariant, challenge: game.challenge, players };
