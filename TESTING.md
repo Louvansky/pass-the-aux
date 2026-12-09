@@ -293,14 +293,27 @@ Local Chrome fixture checks passed at 1440, 390, and 320 pixels for the stable f
 
 | ID | Manual steps | Expected result | Status |
 | --- | --- | --- | --- |
-| T112 | Complete King of the Hill with 20 matchups. Change winners several times. | The arena tracks each matchup, the crown follows the winner, and the history has 20 outcomes.  Pending |
-| T113 | Start Civil War with Songs, then Albums, and choose a discography artist. | Both competitors are releases by the selected artist. Short eligible pools are explained.  Pending |
-| T114 | In Quick Fire, let several countdowns expire and select Skip Matchup. | Expired choices are disabled. Skips add no wins or preferences.  Pending |
-| T115 | Play Cross-Genre Clash with two players and choose different winners. | Matchups use different assigned genres. Player decisions are private until both turns finish. Agreement uses pairs both players decided.  Pending |
-| T116 | Complete Heavyweight Battles with a custom prompt. Try unsupported and empty options. | The prompt appears in the arena. Invalid settings are rejected with a visible error.  Pending |
-| T117 | Use Listen and Another Song for two contenders, then advance the matchup. | Only one player is present, and playback stops when the matchup advances.  Pending |
-| T118 | Earn a trophy, download both formats, and reopen the gallery after refreshing. | Trophies distinguish first unlocks. The images include the complete path, and one game is saved.  Pending |
+| T112 | Complete King of the Hill with 20 matchups. Change winners several times. | The arena tracks each matchup, the crown follows the winner, and the history has 20 outcomes. | Pending |
+| T113 | Start Civil War with Songs, then Albums, and choose a discography artist. | Both competitors are releases by the selected artist. Short eligible pools are explained. | Pending |
+| T114 | In Quick Fire, let several countdowns expire and select Skip Matchup. | Expired choices are disabled. Skips add no wins or preferences. | Pending |
+| T115 | Play Cross-Genre Clash with two players and choose different winners. | Matchups use different assigned genres. Player decisions are private until both turns finish. Agreement uses pairs both players decided. | Pending |
+| T116 | Complete Heavyweight Battles with a custom prompt. Try unsupported and empty options. | The prompt appears in the arena. Invalid settings are rejected with a visible error. | Pending |
+| T117 | Use Listen and Another Song for two contenders, then advance the matchup. | Only one player is present, and playback stops when the matchup advances. | Pending |
+| T118 | Earn a trophy, download both formats, and reopen the gallery after refreshing. | Trophies distinguish first unlocks. The images include the complete path, and one game is saved. | Pending |
 
 The cases above are pending deployed manual verification.
 
 Local Express and Chrome checks passed at 1440, 390, and 320 pixels for all five variation entry points, the shared-device handoff and agreement, Quick Fire skips, saved profiles and gallery after reload, both PNG dimensions, and preview teardown. A separate phone check exercised Another Song and switching competitors with a YouTube event fixture. The championship script covered a 20-matchup draw, invalid inputs, both Cross-Genre Clash winner paths, streaks, upsets, all eight trophy rules, and agreement eligibility. All 1,100 catalog simulations and the existing Blind Rankings listening and Chaos fixture checks passed. Real YouTube audio and remote poster artwork on the deployed site remain unverified.
+
+## Head-to-Head refinement
+
+| ID | Manual steps | Expected result | Status |
+| --- | --- | --- | --- |
+| T119 | Finish a championship with several decided matches and a popularity-tier upset. | The champion banner remains. The recap shows stat cards, visual eliminations, a timeline and the actual biggest upset. | Pending |
+| T120 | Reach each belt threshold, then finish the last matchup with motion enabled and reduced. | The belt reflects actual consecutive wins. The Final Boss stays eligible under the selected filters, and entrance effects can be skipped. | Pending |
+| T121 | Reflect on an eliminated contender, listen, and complete the Revenge Round. Refresh after finishing. | The rematch is recorded separately. The original champion and total championship count stay intact, and trophies are only newly earned once. | Pending |
+| T122 | Spend time listening and switch to another tab during a matchup, then make a choice. Skip a Quick Fire matchup. | Only active decision time with the listening panel closed counts. Skips are excluded from Toughest Decision and preference stats. | Pending |
+| T123 | Load a device history with at least three decided encounters between the same pair. Reveal that pair again for two saved players with different histories. | Only the player whose history qualifies sees a personal rivalry with the correct record, latest winner, streak and challenge. | Pending |
+| T124 | Filter the Hall of Fame, open a legacy record and a new record with a rematch, and download their posters on mobile. | Filters work; original results reopen; older missing details are marked or omitted; images export in the supported formats. | Pending |
+
+Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry entrances, belt rendering, hidden-tab and listening exclusions, postgame reflection, Revenge Round playback and awards, unchanged original champions, Hall of Fame filters, archive reopening after refresh, and square export with artwork blocked. A separate normal-motion run verified Skip Animations. The five-variation, multiplayer, Quick Fire and sharing regressions, all 1,100 catalog simulations, and Blind Rankings listening and Chaos fixture checks passed. The automated championship checks also cover all belt thresholds, per-player rivalry isolation, focused-time accumulation, eligibility, and decision-based awards. Live Vercel playback and printing with remote artwork remain unverified.

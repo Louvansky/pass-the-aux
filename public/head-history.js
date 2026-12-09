@@ -29,11 +29,14 @@ function saveChampionship(game, results) {
     const key = championshipPlayerKey(game.names, index);
     const result = results[index];
     const earned = Array.isArray(saved.trophies[key]) ? saved.trophies[key] : [];
-    const unlocked = result.awards.filter(award => !earned.includes(award));
-    saved.trophies[key] = [...new Set([...earned, ...result.awards])];
+    const count = saved.games.filter(record => record.players.some(player => player.key === key &&
+      player.matches.some(match => match.winner))).length;
+    const awards = result.decided && count >= 9 && !earned.includes('Hall of Famer') ? [...result.awards, 'Hall of Famer'] : result.awards;
+    const unlocked = awards.filter(award => !earned.includes(award));
+    saved.trophies[key] = [...new Set([...earned, ...awards])];
     return { name, key, unlocked, summary: {
       champion: result.champion ? championshipCredit(result.champion) : null, wins: result.wins,
-      longest: result.longest, awards: result.awards, headline: result.headline,
+      longest: result.longest, awards, headline: result.headline,
     }, matches: game.histories[index].map(round => ({
       incumbent: championshipCredit(round.incumbent), challenger: championshipCredit(round.challenger),
       winner: round.winner ? championshipCredit(round.winner) : null,
@@ -122,8 +125,9 @@ function renderHeadResults(game, selected = 0) {
   let viewed = 0;
   function show(index) {
     viewed = index;
-    const result = outcomes[index];
-    stage.replaceChildren(championshipResult(game.histories[index], result, game.names[index], record.players[index].unlocked));
+    const result = { ...outcomes[index], awards: record.players[index].summary.awards };
+    stage.replaceChildren(championshipResult(game.histories[index], result, game.names[index], record.players[index].unlocked, readChampionships().trophies[record.players[index].key] ?? []));
+    if (record.players[index].postgameUnsaved) stage.append(textElement('p', 'Postgame choices are available for this session only.'));
     if (result.champion) {
       stage.append(championshipReflection(game, record, index, result, () => renderHeadResults(game, viewed)));
       stage.append(championshipShare(game, result, game.names[index], status));

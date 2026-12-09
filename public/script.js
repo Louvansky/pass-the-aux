@@ -754,6 +754,8 @@ function renderMatchup() {
   const commentary = streak
     ? `${incumbent.title} has won ${streak} straight. Can ${challenger.title} take the crown?`
     : pick ? `${challenger.title} is next up against ${incumbent.title}.` : `${incumbent.title} and ${challenger.title} open the championship.`;
+  const reaction = textElement('p', commentary);
+  reaction.setAttribute('role', 'status');
   const board = document.createElement('div');
   board.className = 'head-versus';
   const choices = [];
@@ -781,13 +783,20 @@ function renderMatchup() {
     choices.forEach(button => { button.disabled = true; });
     const decisionMs = decision.finish();
     stopHeadDecision?.();
+    if (winner) {
+      const overthrown = winner.id === challenger.id && streak >= 5;
+      reaction.textContent = overthrown ? `${headItemLabel(winner)} just ended a ${streak}-win run.`
+        : rivalry ? `This rivalry is getting personal. ${headItemLabel(winner)} takes this one.`
+          : pick === 0 ? `${headItemLabel(loser)} is already headed home. ${headItemLabel(winner)} moves on.`
+            : `${headItemLabel(winner)} takes matchup ${pick + 1}.`;
+    }
     history.push({ incumbent, challenger, winner, loser, decisionMs: winner ? decisionMs : undefined, rivalry });
     game.pick++;
     setTimeout(() => {
       if (!board.isConnected) return;
       if (game.pick < total) renderMatchup();
       else finishTurn();
-    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450);
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches || arena.classList.contains('head-no-motion') ? 0 : 450);
   }
   const vs = textElement('span', 'VS');
   vs.className = 'head-vs';
@@ -815,7 +824,7 @@ function renderMatchup() {
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
-  arena.append(progress, textElement('h3', game.challenge), textElement('p', commentary), board);
+  arena.append(progress, textElement('h3', game.challenge), reaction, board);
   if (finale) {
     const intro = textElement('p', 'FINAL BOSS');
     intro.className = 'head-finale-title';

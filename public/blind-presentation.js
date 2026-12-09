@@ -54,7 +54,7 @@ function rankingArtworkSource(item) {
   return deezer.test(source) ? source : '';
 }
 
-function resultHeadliner(item, labels, movement) {
+function resultHeadliner(item, labels, movement, formatItem = itemLabel) {
   const poster = document.createElement('figure');
   poster.className = 'result-headliner';
   const crown = document.createElement('span');
@@ -63,7 +63,7 @@ function resultHeadliner(item, labels, movement) {
   const picture = rankingArtwork(item);
   picture.classList.add('result-headliner-art');
   const info = document.createElement('figcaption');
-  info.append(textElement('p', labels.join(' · ')), textElement('h3', itemLabel(item)));
+  info.append(textElement('p', labels.join(' · ')), textElement('h3', formatItem(item)));
   if (movement?.change) {
     info.append(textElement('p', `#${movement.from} → #${movement.to} · ${regretMovement(movement)}`));
   }

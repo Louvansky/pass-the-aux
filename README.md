@@ -146,7 +146,13 @@ The server respects the selected filters, favors fresh picks, and can shorten th
 
 Players share the opening competitors and draw. In Cross-Genre Clash, winner-dependent branches can use different portions of the same queues. Decisions stay private until every turn is finished. Agreement counts only identical unordered pairs both players decided. The results explain when fewer than two decided pairs are comparable.
 
-The recap includes the winner, complete history, strongest popularity-tier upset, trophy unlocks, and square or Story PNG posters. The Ranking Gallery retains the latest 60 championships on this device. Championship listener stats count only decided matchups. Artist win rates appear after three decisions involving that artist, and single-artist matchups do not count as artist-versus-artist decisions. Trophy history persists separately from Blind Rankings. Run `npm run check:championship` to reproduce the server and scoring checks.
+The existing champion banner leads into championship stats, the art-led path, a visual matchup timeline, and the biggest popularity-tier upset. The defending belt advances through Contender (1–2 straight wins), Champion (3–4), Dominant (5–7), Dynasty (8–9), and Legendary (10+). The server reserves a competitive closer from the eligible pool. Cross-Genre Clash reserves a closer for each shared genre lane. The Final Boss entrance honors reduced motion and offers **Skip Animations**.
+
+**Championship Regret** is an optional reflection on one actual elimination. A player can bring that contender back for one **Revenge Round** and listen before choosing. The rematch has its own saved outcome and trophies beside the original championship. It does not alter the champion, original history, or championship count.
+
+The **Toughest Decision** totals time spent in the active tab with the listening panel closed. Skips and timeouts do not qualify. Quick Fire still uses its five-second game clock. **Personal Rivalries** appear starting with the next encounter after a pair has recorded three decided matchups for the same player. Rivalry records and Championship Records use the device’s retained history.
+
+The **Championship Hall of Fame** includes artwork, dates, original champions, trophies, and saved Revenge Round outcomes for up to 60 championships on this device. Filter by player, genre, artist, or variation. Reopen a recap to export a square or Story PNG. Older records that predate dates, artwork, and decision timing remain readable. Artist win rates appear after three decided comparisons involving that artist. Skipped matchups do not count as wins or losses, and single-artist matchups do not count as artist-versus-artist decisions. Trophy history persists separately from Blind Rankings. Run `npm run check:championship` for a repeatable local server and rules check.
 
 ## Play Album Rankings
 

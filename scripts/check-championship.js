@@ -53,10 +53,16 @@ assert.equal(summary.headline, 'UNDISPUTED CHAMPION');
 assert.equal(summary.wins, 6);
 assert.equal(summary.longest, 6);
 assert.equal(summary.upset.gap, 2);
-assert.deepEqual(summary.awards, ['Undisputed', 'Dynasty', 'Giant Killer', 'Genre Loyalist', 'Hidden Gem Hunter']);
+assert.deepEqual(summary.awards, ['Undisputed', 'Dynasty', 'Giant Killer', 'Genre Loyalist', 'Hidden Gem Hunter', 'Against All Odds']);
 const final = [...sweep.slice(0, -1), pull(hero, rivals.at(-1), rivals.at(-1))];
 assert.equal(summarizeChampionship(final).headline, 'THE FINAL BOSS');
 assert.equal(summarizeChampionship(final).longest, 5);
+assert.ok(summarizeChampionship(final).awards.includes('Dynasty Destroyer'));
+const legendary = [...sweep, ...sweep.map(round => ({ ...round, rivalry: true }))];
+assert.ok(summarizeChampionship(legendary).awards.includes('Legendary Run'));
+assert.ok(summarizeChampionship(legendary).awards.includes('Rivalry Renewed'));
+const timed = [{ ...sweep[0], decisionMs: 2500 }, { ...sweep[1], decisionMs: 8000 }];
+assert.equal(summarizeChampionship(timed).toughest.decisionMs, 8000);
 const newerPeers = rivals.map(rival => ({ ...rival, popularity: hero.popularity }));
 assert.ok(summarizeChampionship(newerPeers.map(peer => pull(hero, peer, hero))).awards.includes('Music Historian'));
 const turnover = rivals.map((rival, i) => pull(i ? rivals[i - 1] : hero, rival, rival));
@@ -70,3 +76,33 @@ assert.equal(matchupAgreement(sweep, final).total, 6);
 assert.equal(matchupAgreement(sweep, [pull(rivals[0], hero, hero)]).agreed, 1);
 assert.equal(matchupAgreement(sweep, [pull(rivals[0], rivals[1], rivals[0])]).total, 0);
 console.log('Five variations, input validation, 20 matchups, streaks, upsets, eight award rules, and comparison eligibility passed.');
+
+const { championshipStatus } = require('../public/head-championship');
+const { championshipRivalries, rivalryKey, createDecisionClock } = require('../public/head-rivalries');
+const { headRecords } = require('../public/head-hall');
+assert.deepEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 10].map(championshipStatus),
+  ['', 'Contender', 'Contender', 'Champion', 'Champion', 'Dominant', 'Dominant', 'Dynasty', 'Dynasty', 'Legendary']);
+let now = 0;
+const timer = createDecisionClock(() => now, true);
+now = 2000;
+timer.setActive(false);
+now = 9500; // Listening or hidden intervals do not accumulate.
+timer.setActive(true);
+now = 10500;
+assert.equal(timer.finish(), 3000);
+const matches = [pull(hero, rivals[0], hero), pull(rivals[0], hero, rivals[0]), pull(hero, rivals[0], hero), ...skipped];
+const mockGames = [{ challenge: 'Old question', players: [
+  { key: 'A', matches, summary: { champion: hero, awards: ['Dynasty'] } },
+  { key: 'B', matches: [matches[0]], summary: { champion: hero, awards: [] } },
+] }];
+const rivalry = championshipRivalries(mockGames, 'A').get(rivalryKey(hero, rivals[0]));
+assert.equal(rivalry.count, 3);
+assert.equal(rivalry.streak, 1);
+assert.equal(rivalry.wins.get(hero.id), 2);
+assert.equal(championshipRivalries(mockGames, 'B').get(rivalryKey(hero, rivals[0])).count, 1);
+const records = headRecords(mockGames, 'A');
+assert.equal(records.championships, 1);
+assert.equal(records.decisions, 3);
+assert.equal(records.rivals.length, 1);
+assert.equal(records.leaders('titles')[0].titles, 1);
+console.log('Belt thresholds, additional trophy rules, decision timing, personal rivalry isolation, and Hall of Fame records passed.');

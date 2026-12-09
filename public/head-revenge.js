@@ -4,18 +4,26 @@ function persistChampionshipPlayer(record, index, update) {
   const saved = readChampionships();
   const target = saved.games.find(entry => entry.id === record.id);
   // The match and champion summary are immutable. Postgame additions live beside them.
+  const player = record.players[index];
+  if (update.revenge) {
+    const awards = ['Unfinished Business', ...(!update.revenge.championSurvived ? ['Revenge Tour'] : [])];
+    const earned = Array.isArray(saved.trophies[player.key]) ? saved.trophies[player.key] : [];
+    update.summary = { ...player.summary, awards: [...new Set([...player.summary.awards, ...awards])] };
+    update.unlocked = [...new Set([...player.unlocked, ...awards.filter(award => !earned.includes(award))])];
+    saved.trophies[player.key] = [...new Set([...earned, ...awards])];
+  }
   if (target) {
     Object.assign(target.players[index], update);
     try {
       localStorage.setItem(championshipStorage, JSON.stringify(saved));
-      Object.assign(record.players[index], update);
+      Object.assign(player, update, { postgameUnsaved: false });
       renderChampionshipHistory();
       return true;
     } catch {
       // Preserve the session's postgame decision even if storage becomes unavailable.
     }
   }
-  Object.assign(record.players[index], update);
+  Object.assign(player, update, { postgameUnsaved: true });
   return false;
 }
 
@@ -33,8 +41,10 @@ function championshipReflection(game, record, index, result, recap) {
   const history = game.histories[index];
   const eliminated = history.filter(round => round.loser);
   if (player.revenge) {
+    if (player.reflection?.stands != null) section.append(textElement('p', player.reflection.stands
+      ? 'Reflection · I stood by my champion.' : 'Reflection · I reconsidered my champion.'));
     section.append(textElement('h4', revengeHeadline(player.revenge)),
-      textElement('p', `${headItemLabel(player.revenge.winner)} won the rematch. ${headItemLabel(result.champion)} keeps the original title.`));
+      textElement('p', `${headItemLabel(player.revenge.winner)} won the rematch against ${player.revenge.championSurvived ? headItemLabel(player.revenge.challenger) : headItemLabel(result.champion)}. ${headItemLabel(result.champion)} keeps the original title.`));
     return section;
   }
   let pick = eliminated.find(round => round.loser.id === player.reflection?.opponentId);
@@ -50,7 +60,7 @@ function championshipReflection(game, record, index, result, recap) {
     question.append(choice);
   }
   const panel = document.createElement('div');
-  const select = profileSelect('Which elimination deserves another chance?', [
+  const select = profileSelect('Which elimination do you regret most?', [
     ['', 'Choose an elimination'], ...eliminated.map(round => [round.loser.id,
       `${headItemLabel(round.loser)} · eliminated by ${headItemLabel(round.winner)}`]),
   ], pick?.loser.id ?? '', id => {
@@ -74,7 +84,7 @@ function championshipReflection(game, record, index, result, recap) {
     present();
     if (!saved) feedback.append(' Saved for this session only.');
   }
-  panel.append(select, rematch);
+  panel.append(textElement('p', 'Who deserved another chance? Pick one contender for a rematch.'), select, rematch);
   section.append(question, panel, feedback);
   present();
   return section;

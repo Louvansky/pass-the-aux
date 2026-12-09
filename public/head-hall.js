@@ -1,14 +1,20 @@
 'use strict';
 
+function withChampionshipLosers(matches) {
+  return matches.map(round => ({ ...round, loser: round.winner
+    ? round.winner.id === round.incumbent.id ? round.challenger : round.incumbent : null }));
+}
+
 function restoredChampionship(player, variant) {
-  const history = player.matches.map(round => ({
-    ...round, loser: round.winner ? round.winner.id === round.incumbent.id ? round.challenger : round.incumbent : null,
-  }));
+  const history = withChampionshipLosers(player.matches);
   const summary = summarizeChampionship(history, variant);
   return { history, summary: { ...summary, awards: player.summary.awards ?? summary.awards } };
 }
 
 function headRecords(games, playerKey) {
+  const pairings = typeof module !== 'undefined' ? require('./head-rivalries').championshipRivalries : championshipRivalries;
+  const { headItemLabel: label, championshipTiers: tiers, summarizeChampionship: summarize } = typeof module !== 'undefined'
+    ? require('./head-championship') : { headItemLabel, championshipTiers, summarizeChampionship };
   const artists = new Map();
   const genres = new Map();
   let championships = 0;
@@ -28,36 +34,36 @@ function headRecords(games, playerKey) {
       if (winner) {
         const artist = credit(winner);
         artist.titles++;
-        artist.trophies += (player.summary.awards ?? []).length;
+        artist.trophies += summarize(withChampionshipLosers(player.matches), record.variant).championTrophies;
         genres.set(winner.genre, (genres.get(winner.genre) ?? 0) + 1);
       }
       let streak = 0;
       let last;
       for (const { incumbent, challenger, winner } of player.matches) {
+        credit(incumbent).plays++;
+        if (incumbent.artistId !== challenger.artistId) credit(challenger).plays++;
         if (!winner) {
           streak = 0;
           continue;
         }
         decisions++;
         const loser = winner.id === incumbent.id ? challenger : incumbent;
-        credit(incumbent).plays++;
-        if (incumbent.artistId !== challenger.artistId) {
-          credit(challenger).plays++;
-          credit(loser).losses++;
-        }
+        if (incumbent.artistId !== challenger.artistId) credit(loser).losses++;
         streak = last === winner.id ? streak + 1 : 1;
         last = winner.id;
-        if (!longest || streak > longest.value) longest = { name: headItemLabel(winner), value: streak };
-        const gap = championshipTiers.indexOf(loser.popularity) - championshipTiers.indexOf(winner.popularity);
+        if (!longest || streak > longest.value) longest = { name: label(winner), value: streak };
+        const gap = tiers.indexOf(loser.popularity) - tiers.indexOf(winner.popularity);
         if (gap > 0 && (!upset || gap > upset.gap)) upset = { winner, loser, gap };
       }
     }
   }
   const leaders = field => [...artists.values()].filter(artist => artist[field] > 0)
     .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name));
-  const rivals = [...championshipRivalries(games, playerKey).values()].filter(series => series.count >= 3)
+  const rivals = [...pairings(games, playerKey).values()].filter(series => series.count >= 3)
     .sort((a, b) => b.count - a.count);
-  const genre = [...genres].sort((a, b) => b[1] - a[1])[0];
+  const best = Math.max(0, ...genres.values());
+  const topGenres = [...genres].filter(([, wins]) => wins === best).map(([genre]) => genre);
+  const genre = topGenres.length ? [topGenres.join(' & '), best] : null;
   return { championships, decisions, longest, upset, rivals, genre, leaders };
 }
 
@@ -104,10 +110,18 @@ function renderHeadRecords(games, playerKey) {
 
 function renderChampionshipHall(gallery, games) {
   const entries = games.flatMap(record => record.players.map(player => ({ record, player })));
+  const displayName = player => {
+    try {
+      const occurrence = JSON.parse(player.key)[1];
+      return occurrence > 1 ? `${player.name} (${occurrence})` : player.name;
+    } catch {
+      return player.name;
+    }
+  };
   const data = ({ record, player }) => {
     const competitors = player.matches.flatMap(round => [round.incumbent, round.challenger]);
     return {
-      Player: [player.name], Variation: [record.variant],
+      Player: [displayName(player)], Variation: [record.variant],
       Genre: [...new Set(competitors.map(item => item.genre))],
       Artist: [...new Set(competitors.map(item => item.artist ?? item.title))],
     };
@@ -125,7 +139,18 @@ function renderChampionshipHall(gallery, games) {
       const champion = player.summary.champion;
       const date = record.completedAt ? new Date(record.completedAt) : null;
       const dateLabel = date && Number.isFinite(date.getTime()) ? date.toLocaleDateString() : 'Date unavailable';
-      group.append(textElement('summary', `${record.variant} · ${record.challenge} · ${player.name}`));
+      const preview = document.createElement('summary');
+      const card = document.createElement('span');
+      card.className = 'head-hall-card';
+      const copy = document.createElement('span');
+      copy.append(textElement('strong', champion ? headItemLabel(champion) : 'No champion'),
+        textElement('small', `${displayName(player)} · ${dateLabel} · ${record.variant}`),
+        textElement('small', `${record.challenge} · ${player.summary.wins} wins · Streak ${player.summary.longest}`));
+      if (player.revenge) copy.append(textElement('small', `Rematch winner · ${headItemLabel(player.revenge.winner)}`));
+      if (champion) card.append(rankingArtwork(champion));
+      card.append(copy);
+      preview.append(card);
+      group.append(preview);
       // Load the full recap, timeline and canvas only when a user opens this entry.
       group.addEventListener('toggle', () => {
         if (!group.open || group.dataset.ready) return;
@@ -140,7 +165,6 @@ function renderChampionshipHall(gallery, games) {
         if (summary.champion) group.append(championshipShare({ headVariant: record.variant, challenge: record.challenge },
           summary, player.name, status), status);
       });
-      if (champion) group.querySelector('summary').prepend(rankingArtwork(champion));
       group.className = 'head-hall-entry';
       return group;
     }));
@@ -148,8 +172,12 @@ function renderChampionshipHall(gallery, games) {
   }
   for (const dimension of dimensions) {
     const choices = [...new Set(entries.flatMap(entry => data(entry)[dimension]))].filter(Boolean).sort();
-    filters.append(profileSelect(dimension, [['', `All ${dimension.toLowerCase()}s`], ...choices.map(choice => [choice, choice])], '', show));
+    const field = profileSelect(dimension, [['', `All ${dimension.toLowerCase()}s`], ...choices.map(choice => [choice, choice])], '', show);
+    field.querySelector('select').setAttribute('aria-label', dimension);
+    filters.append(field);
   }
   gallery.replaceChildren(filters, output);
   show();
 }
+
+if (typeof module !== 'undefined') module.exports = { headRecords };

@@ -34,11 +34,7 @@
 .head-competitor .primary[aria-expanded] { background: #171022; border-color: var(--accent); }
 .head-results { max-width: 1120px; margin: 1rem auto; }
 .head-results-hero { background: radial-gradient(at 80% 20%, #7e2047, #391d57 50%, #170f23); }
-.head-breakdown, .head-trophies > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
-.head-breakdown details { padding: 1rem; border: 1px solid #755093; border-radius: .65rem; background: #1a1125; }
-.head-breakdown summary { cursor: pointer; font-weight: 800; color: #e5bbff; }
-.head-breakdown ol { padding-left: 1.4rem; }
-.head-breakdown li { padding-block: .3rem; }
+.head-trophies > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
 .head-trophies { margin-block: 1rem; }
 @media (prefers-reduced-motion: no-preference) {
   .head-results-hero { animation: head-versus-in .5s ease-out both; }
@@ -100,7 +96,7 @@
   .head-finale:not(.head-no-motion) :is(.head-finale-title, .head-challenger),
   .head-competitor .head-belt:is([data-status='Dynasty'], [data-status='Legendary']) { animation: head-versus-in .55s ease-out both; }
 }
-.head-no-motion * { animation-duration: 0s !important; }
+.head-no-motion * { animation-duration: 0s !important; transition-duration: 0s !important; }
 .head-reflection { margin-block: 1rem; }
 .head-reflection fieldset { border: 0; padding: 0; margin-block: .55rem; }
 .head-reflection fieldset .primary { margin-right: .45rem; }
@@ -113,7 +109,10 @@
 }
 .head-hall-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .5rem; }
 .head-hall-entry { border: 1px solid #634078; padding: .7rem; border-radius: .65rem; }
-.head-hall-entry > summary .result-artwork { display: inline-block; width: 40px; margin-right: .6rem; vertical-align: middle; }
 .head-hall-entry > summary { display: list-item; padding-block: .25rem; }
 .head-hall-entry[open] .head-results { max-width: 100%; }
 .head-records .head-stat dd { font-size: clamp(1rem, 2vw, 1.35rem); overflow-wrap: anywhere; }
+.head-hall-card { display: inline-flex; align-items: center; gap: .65rem; max-width: calc(100% - 1.5rem); vertical-align: middle; }
+.head-hall-card > .result-artwork { flex: 0 0 46px; }
+.head-hall-card :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.head-hall-card small { color: #decde9; }

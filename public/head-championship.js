@@ -10,6 +10,13 @@ const headAwards = {
   'No Allegiance': ['↻', 'The challenger won at least 60% of five or more chances to dethrone a defending winner.'],
   'Music Historian': ['◷', 'You picked the older contender in at least 75% of four or more matchups between different generations.'],
   'Hidden Gem Hunter': ['◆', 'You picked the less mainstream contender in at least 75% of four or more matchups with a headliner.'],
+  'Revenge Tour': ['↶', 'An eliminated contender beat the original champion in a rematch.'],
+  'Unfinished Business': ['⚑', 'You completed a Revenge Round.'],
+  'Dynasty Destroyer': ['⚒', 'You chose the contender who ended a five-win streak.'],
+  'Legendary Run': ['♜', 'A contender won ten matchups in a row.'],
+  'Rivalry Renewed': ['✧', 'You decided a matchup with at least three previous encounters on this device.'],
+  'Hall of Famer': ['★', 'You completed ten championships with a decided matchup.'],
+  'Against All Odds': ['◈', 'Your champion beat at least two higher-tier opponents.'],
 };
 
 function summarizeChampionship(history, variant) {
@@ -18,6 +25,7 @@ function summarizeChampionship(history, variant) {
   let last;
   let upset;
   let finalBoss = false;
+  const dynastyDestroyers = new Set();
   let defenses = 0;
   let replacements = 0;
   let olderWins = 0;
@@ -40,6 +48,7 @@ function summarizeChampionship(history, variant) {
       defenses++;
       if (winner.id === challenger.id) replacements++;
     }
+    if (winner.id === challenger.id && streak >= 5) dynastyDestroyers.add(winner.id);
     finalBoss = index === history.length - 1 && winner.id === challenger.id && streak >= 3;
     streak = winner.id === last ? streak + 1 : 1;
     last = winner.id;
@@ -72,14 +81,22 @@ function summarizeChampionship(history, variant) {
     variant === 'Cross-Genre Clash' && qualifies(Math.max(0, ...genres.values()), decided.length),
     qualifies(replacements, defenses, 5, .6), qualifies(olderWins, eraOpportunities),
     qualifies(hiddenWins, hiddenOpportunities),
+    false, false, dynastyDestroyers.size > 0, longest >= 10, decided.some(round => round.rivalry),
+    false, champion && (giantWins.get(champion.id) ?? 0) >= 2,
   ];
   const progress = [
     ['Dynasty', longest, 5], ['Giant Killer', Math.max(0, ...giantWins.values()), 2],
-    ['Undisputed', longest, history.length],
+    ['Undisputed', longest, history.length], ['Legendary Run', longest, 10],
   ].filter(([, value, goal]) => goal > 0 && value < goal)
-    .sort((a, b) => b[1] / b[2] - a[1] / a[2])[0];
+    .sort((a, b) => b[1] / b[2] - a[1] / a[2]);
+  const championStreak = streaks.get(champion?.id) ?? 0;
+  const underdog = (giantWins.get(champion?.id) ?? 0) >= 2;
+  const championTrophies = [
+    sweep, championStreak >= 5, underdog, finalBoss, dynastyDestroyers.has(champion?.id),
+    championStreak >= 10, underdog,
+  ].filter(Boolean).length;
   return {
-    progress, toughest, champion, championStreak: streaks.get(champion?.id) ?? 0, path, wins: path.length, longest, streak, decided: decided.length, upset,
+    progress, toughest, championTrophies, champion, championStreak, path, wins: path.length, longest, streak, decided: decided.length, upset,
     awards: Object.keys(headAwards).filter((name, i) => awards[i]),
     headline: !champion ? 'NO CROWN AWARDED' : sweep ? 'UNDISPUTED CHAMPION' :
       finalBoss ? 'THE FINAL BOSS' : (giantWins.get(champion.id) ?? 0) >= 2 ? 'THE UNDERDOG STORY' :
@@ -112,7 +129,7 @@ function championshipTrophies(awards, unlocked, progress) {
       textElement('small', unlocked.includes(name) ? 'New unlock' : 'Previously earned'));
     cards.append(card);
   }
-  if (!awards.length && progress) {
+  if (!unlocked.length && progress) {
     const [title, value, goal] = progress;
     const card = document.createElement('article');
     card.className = 'head-stat';
@@ -209,7 +226,7 @@ function headDuel(left, right, winner, winnerLabel = 'Winner', loserLabel = 'Eli
   return duel;
 }
 
-function championshipResult(history, result, name, unlocked) {
+function championshipResult(history, result, name, unlocked, known = []) {
   const scene = document.createElement('section');
   scene.className = 'head-results';
   const hero = document.createElement('div');
@@ -226,7 +243,7 @@ function championshipResult(history, result, name, unlocked) {
   copy.append(textElement('p', name), textElement('h3', result.headline), textElement('p', recap));
   if (reaction) copy.append(textElement('p', reaction));
   hero.append(copy);
-  if (result.champion) hero.append(resultHeadliner(result.champion, ['Champion']));
+  if (result.champion) hero.append(resultHeadliner(result.champion, ['Champion'], null, headItemLabel));
   scene.append(hero);
   const stats = document.createElement('dl');
   stats.className = 'head-stat-grid';
@@ -280,8 +297,8 @@ function championshipResult(history, result, name, unlocked) {
     rounds.append(row);
   }
   timeline.append(rounds);
-  scene.append(path, timeline, championshipTrophies(result.awards, unlocked, result.progress));
+  scene.append(path, timeline, championshipTrophies(result.awards, unlocked, result.progress.find(([award]) => !known.includes(award))));
   return scene;
 }
 
-if (typeof module !== 'undefined') module.exports = { summarizeChampionship, matchupAgreement, championshipStatus };
+if (typeof module !== 'undefined') module.exports = { summarizeChampionship, matchupAgreement, championshipStatus, headItemLabel, championshipTiers };
