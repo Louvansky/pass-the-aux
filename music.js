@@ -164,6 +164,13 @@ function matchesEntryEra(entry, era) {
   return entry.activeDecades.some(decade => matchesEra(era, decade));
 }
 
+function draftArtist(entry, settings) {
+  const artist = { ...entry, artistId: entry.id, artist: entry.name, title: entry.name };
+  const tracks = listening.artistTracks(entry.id);
+  artist.listeningTracks = orderListeningTracks(tracks, artist, settings, undefined, matchesEra, shuffle);
+  return artist;
+}
+
 const pools = {
   Artists: artists.map(artist => ({ ...artist, title: artist.name, artistId: artist.id })),
   Songs: songs,
@@ -372,4 +379,4 @@ function searchSongs(query) {
   }));
 }
 
-module.exports = { categories, validateSettings, generate, searchSongs };
+module.exports = { categories, validateSettings, generate, searchSongs, draftArtist, matchesEntryEra };

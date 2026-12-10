@@ -5,6 +5,8 @@ const { scoreAuxRound } = require('./aux-battle');
 const { analyzeListener } = require('./listener-profile');
 const { normalizeSongText } = require('./public/aux-ballot');
 
+const { generateDraft, scoreDraft } = require('./music-draft');
+
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
 
@@ -66,6 +68,20 @@ app.post('/api/profile', requireJson, express.json({ limit: '28kb', inflate: fal
   const profile = analyzeListener(request.body);
   if (profile.error) return response.status(400).json(profile);
   response.json(profile);
+});
+
+const parseDraft = express.json({ limit: '28kb', inflate: false });
+
+app.post('/api/draft', requireJson, parseDraft, (request, response) => {
+  const result = generateDraft(request.body);
+  if (result.error) return response.status(result.status ?? 400).json({ error: result.error });
+  response.json(result);
+});
+
+app.post('/api/draft/showdown', requireJson, parseDraft, (request, response) => {
+  const result = scoreDraft(request.body);
+  if (result.error) return response.status(400).json(result);
+  response.json(result);
 });
 
 app.use('/api', (_request, response) => {
