@@ -339,17 +339,50 @@
   function rosterCard(player, index, full = false) {
     const roster = rosterFor(index);
     const profile = rules.rosterProfile(roster);
+    const identity = rules.identity(roster);
     const card = node('article', 'draft-roster', text('h3', player.label),
       text('p', [player.name, player.personality].filter(Boolean).join(' · ')));
     const artists = node('ul', 'draft-roster-list');
     roster.forEach(artist => artists.append(node('li', '', rankingArtwork(artist), node('span', '',
       text('strong', artist.name), text('small', rules.roles[rules.rosterProfile([artist])[0].key])))));
     card.append(artists, text('p', `${roster.length}/${state.settings.size} artists`));
-    if (roster.length) card.append(text('p', `Strength · ${profile[0].key} ${profile[0].score}`),
+    if (identity) card.append(text('strong', identity.title), text('p', `Strength · ${profile[0].key} ${profile[0].score}`),
       text('p', `Room to improve · ${profile.at(-1).key} ${profile.at(-1).score}`),
       text('p', `Chemistry · ${rules.chemistry(roster)}`));
     if (full) card.append(text('p', `Specialties · ${[...new Set(roster.map(artist => rules.rosterProfile([artist])[0].key))].join(', ')}`));
     return card;
+  }
+
+  function projections(player, remaining) {
+    const nextOrder = pickOrder().slice(state.picks.length + 1);
+    const wait = nextOrder.indexOf(player);
+    if (wait < 0) return { wait, picks: [], chance: new Map() };
+    const slots = nextOrder.slice(0, wait);
+    const picks = new Map();
+    const loss = new Map();
+    const baseline = state.lineup.map((_, index) => rosterFor(index));
+    const samples = 8;
+    for (let trial = 0; trial < samples; trial++) {
+      let seed = trial + state.picks.length * 113 + 1;
+      const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000);
+      let board = [...remaining];
+      const rosters = baseline.map(roster => [...roster]);
+      slots.forEach((index, slot) => {
+        const opponent = state.lineup[index];
+        if (!opponent.cpu) return;
+        const scarcity = new Map();
+        board.forEach(artist => scarcity.set(artist.subgenre, (scarcity.get(artist.subgenre) ?? 0) + 1));
+        const rivals = rosters.flatMap((roster, rival) => rival === index ? [] : roster.slice(-2).map(artist => artist.genre));
+        const pick = rules.cpuPick(board, rosters[index], opponent, state.priorities, state.settings.difficulty,
+          { scarcity, rivals, wait: slots.slice(slot + 1).indexOf(index) + 1 }, random);
+        board = board.filter(artist => artist !== pick);
+        rosters[index].push(pick);
+        loss.set(pick.id, (loss.get(pick.id) ?? 0) + 1);
+        if (!trial) picks.set(slot, `${opponent.label}: ${pick.name}`);
+      });
+    }
+    return { wait, picks: [...picks.values()], chance: new Map([...loss].map(([id, count]) => [id, 100 - Math.round(count / samples * 100)])),
+      humans: slots.filter(index => !state.lineup[index].cpu).length };
   }
 
   function renderRoom() {
@@ -359,6 +392,8 @@
     const player = state.lineup[index];
     const watchlist = state.watch[index] ?? [];
     const remaining = availableArtists();
+    let projection;
+    const roster = rosterFor(index);
     const clock = node('span', 'draft-clock');
     const turnInfo = node('div', 'draft-turn',
       text('strong', `Round ${Math.floor(pick / state.lineup.length) + 1} / ${state.settings.size} · Pick ${pick + 1} / ${order.length}`),
@@ -377,7 +412,7 @@
     lookup.type = 'search';
     lookup.value = search;
     lookup.maxLength = 80;
-    const sorter = dropdown('sort', ['Challenge fit', 'Name', ...rules.attributes], sort);
+    const sorter = dropdown('sort', ['Challenge fit', 'Draft value', 'Overall ability', 'Name', ...rules.attributes], sort);
     const filters = dropdown('filter', ['All artists', 'My watchlist', ...state.settings.genres], boardFilter);
     function inspect() {
       stopPreview();
@@ -387,13 +422,26 @@
         detail.append(text('p', 'Select an artist to inspect their ratings and listen.'));
         return;
       }
+      const report = rules.draftValue(artist, roster, remaining, state.priorities);
+      const strengths = rules.rosterProfile([artist]);
+      projection ??= projections(index, remaining);
+      const odds = projection.wait < 0 ? 'Your final pick' :
+        projection.humans ? 'Human picks before your next turn add uncertainty. ' : '';
+      const projected = projection.wait > 0 ? `Estimated CPU-only availability ${projection.chance.get(artist.id) ?? 100}%.` : '';
+      const metrics = node('div', 'draft-scout-metrics', ...[
+        ['Overall ability', rules.overall(artist)], ['Challenge fit', Math.round(rules.fit(artist, state.priorities))],
+        ['Roster fit', report.rosterFit], ['Projected chemistry', report.chemistryPotential ?? 'Needs a teammate'],
+        ['Draft value', report.value], ['Similar archetypes left', report.peers],
+      ].map(([label, value]) => node('div', '', text('small', label), text('strong', String(value)))));
       const traits = node('dl', 'draft-ratings');
       Object.entries(artist.ratings).forEach(([key, value]) => traits.append(node('div', '', text('dt', key), text('dd', String(value)))));
       detail.append(node('header', 'draft-artist', rankingArtwork(artist),
         node('div', '', focusTarget(text('h3', artist.name)), text('p', `${artist.subgenre} · ${artist.popularity}`))),
-      text('p', `${rules.roles[rules.rosterProfile([artist])[0].key]} · Challenge fit ${Math.round(rules.fit(artist, state.priorities))} · Chemistry with this roster ${rules.chemistry([...rosterFor(index), artist])}`),
-      traits, text('p', `Overall ability ${artist.ability ?? Math.round(rules.average(Object.values(artist.ratings)))} · ${artist.ratingSource ?? 'Original draft ratings'}`),
-      text('p', 'Ratings are subjective game values. Sparse tags receive conservative estimates.'));
+      text('p', `${[artist.genre, ...(artist.otherGenres ?? []).map(tag => tag.genre)].join(' / ')} · ${rules.archetype(artist)} · ${artist.ratingSource ?? 'Original draft ratings'}`),
+      metrics, text('p', `Strengths · ${strengths.slice(0, 3).map(({ key }) => key).join(', ')}`),
+      text('p', `Development areas · ${strengths.slice(-2).map(({ key }) => key).join(', ')}`),
+      text('p', artist.assessment ?? `A ${rules.archetype(artist).toLowerCase()} option whose strongest draft rating is ${strengths[0].key.toLowerCase()}.`),
+      text('p', `${odds}${projected}`), traits);
       if (!player.cpu) {
         const isWatching = watchlist.includes(artist.id);
         const watch = button(isWatching ? 'Remove from Watchlist' : 'Add to Watchlist', () => {
@@ -422,7 +470,11 @@
         (boardFilter === 'All artists' || (boardFilter === 'My watchlist' ? watchlist.includes(artist.id) :
           artist.genre === boardFilter || artist.otherGenres?.some(tag => tag.genre === boardFilter))) &&
         [artist.name, artist.subgenre, artist.genre].some(value => value.toLowerCase().includes(term)));
-      const value = artist => sort === 'Challenge fit' ? rules.fit(artist, state.priorities) : artist.ratings[sort];
+      const values = new Map(filtered.map(artist => [artist.id, sort === 'Draft value'
+        ? rules.draftValue(artist, roster, remaining, state.priorities).value
+        : sort === 'Overall ability' ? rules.overall(artist)
+          : sort === 'Challenge fit' ? rules.fit(artist, state.priorities) : artist.ratings[sort]]));
+      const value = artist => values.get(artist.id);
       filtered.sort((a, b) => sort === 'Name' ? a.name.localeCompare(b.name) : value(b) - value(a) || a.name.localeCompare(b.name));
       page = Math.min(page, Math.max(0, Math.ceil(filtered.length / 12) - 1));
       const list = node('div', 'draft-artist-grid');
@@ -454,7 +506,23 @@
     });
     const boardPanel = panel('Available artists', node('div', 'draft-settings', field('Search artist or style', lookup),
       field('Sort by', sorter), field('Board filter', filters)), board);
-    const inspector = panel('Artist room', detail, text('h3', 'Recent picks'), history);
+    const scouting = node('details', 'draft-intelligence', text('summary', 'Draft intelligence'));
+    scouting.addEventListener('toggle', () => {
+      if (!scouting.open || scouting.childElementCount > 1) return;
+      projection ??= projections(index, remaining);
+      const candidates = remaining.map(artist => ({ artist, ...rules.draftValue(artist, roster, remaining, state.priorities) }))
+        .sort((a, b) => b.value - a.value);
+      const archetypes = Map.groupBy(remaining, rules.archetype);
+      const opponentNeeds = state.lineup.flatMap((opponent, rival) => {
+        const identity = rules.identity(rosterFor(rival));
+        return rival !== index && identity ? [`${opponent.label} · ${identity.weak.key}`] : [];
+      });
+      scouting.append(text('p', `Scout recommends ${candidates.slice(0, 3).map(({ artist }) => artist.name).join(', ')}`),
+        text('p', `By archetype · ${[...archetypes].map(([name, entries]) => `${name} ${entries.length}`).join(' / ')}`),
+        text('p', opponentNeeds.length ? `Opponent needs · ${opponentNeeds.join(' / ')}` : 'Opponent needs appear as rosters take shape.'),
+        text('p', projection.picks.length ? `Possible CPU picks · ${projection.picks.join(' / ')}` : 'No CPU picks projected before your next turn.'));
+    });
+    const inspector = panel('Artist room', detail, scouting, text('h3', 'Recent picks'), history);
     const top = heading(`${player.label} on the clock`, state.settings.challenge);
     room.replaceChildren(top, turnInfo, schedule, announcement,
       node('div', 'draft-room-grid', boardPanel, inspector),

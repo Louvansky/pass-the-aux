@@ -72,10 +72,56 @@ const DraftRules = (() => {
     return clamp(base * .78 + fit(artist, priorities) * .17 + chemistry(roster) * .05);
   }
 
+  const archetypes = {
+    Hitmaking: 'Hitmaker', Lyricism: 'Lyrical specialist', Melody: 'Melodic specialist',
+    Storytelling: 'Storytelling specialist', Versatility: 'Versatile artist', Emotion: 'Emotional powerhouse',
+    Production: 'Production specialist', 'Live performance': 'Performance specialist',
+    'Cultural impact': 'Cultural anchor', 'Commercial appeal': 'Commercial powerhouse',
+  };
+  const overall = artist => artist.ability ?? Math.round(average(Object.values(artist.ratings)));
+  const archetypeCache = new WeakMap();
+  function archetype(artist) {
+    if (!archetypeCache.has(artist)) {
+      const highest = attributes.reduce((best, key) => artist.ratings[key] > artist.ratings[best] ? key : best);
+      archetypeCache.set(artist, archetypes[highest]);
+    }
+    return archetypeCache.get(artist);
+  }
+
+  function identity(roster) {
+    if (!roster.length) return null;
+    const strengths = rosterProfile(roster);
+    const labels = { Hitmaking: 'Hitmaking Empire', Lyricism: 'Lyrical Dynasty', Storytelling: 'Lyrical Dynasty',
+      Melody: 'Melodic Collective', Emotion: 'Emotional Collective', Versatility: 'Versatile Entertainment Group',
+      Production: 'Production House', 'Live performance': 'Live Circuit', 'Cultural impact': 'Cultural Collective',
+      'Commercial appeal': 'Commercial Powerhouse' };
+    let title = labels[strengths[0].key];
+    if (roster.filter(artist => /trap/i.test(artist.subgenre) || artist.challengeFit >= 93 &&
+        ['artist-future', 'artist-young-thug', 'artist-gunna', 'artist-travis-scott', 'artist-metro-boomin'].includes(artist.id)).length > roster.length / 2) title = 'Trap Powerhouse';
+    else if (roster.filter(artist => ['Regional', 'Underrated', 'Emerging'].includes(artist.popularity)).length > roster.length / 2 &&
+        strengths[0].score >= 78) title = 'Underground Movement';
+    else if (new Set(roster.map(artist => artist.genre)).size >= 3 && chemistry(roster) >= 78) title = 'Global Superteam';
+    return { title, strong: strengths[0], weak: strengths.at(-1) };
+  }
+
+  function draftValue(artist, roster, board, priorities) {
+    const profile = rosterProfile(roster);
+    const needs = roster.length ? profile.slice(-3) : [];
+    const rosterFit = needs.length ? average(needs.map(({ key, score }) =>
+      clamp(70 + (artist.ratings[key] - score)))) : overall(artist);
+    const chemistryPotential = roster.length ? chemistry([...roster, artist]) : null;
+    const peers = board.filter(other => archetype(other) === archetype(artist)).length;
+    const scarcity = Math.max(0, 7 - peers);
+    const value = clamp(.42 * fit(artist, priorities) + .24 * overall(artist) + .24 * rosterFit +
+      .10 * (chemistryPotential ?? 70) + scarcity);
+    return { rosterFit: Math.round(rosterFit), chemistryPotential, value, peers };
+  }
+
   function cpuPick(available, roster, player, priorities, difficulty, context, random = Math.random) {
     const key = personalities[player.personality];
     const weakness = rosterProfile(roster).at(-1).key;
     const level = difficulties.indexOf(difficulty);
+    const currentIdentity = identity(roster);
     const ranked = available.map(artist => {
       const need = roster.length ? artist.ratings[weakness] : artist.ratings.Versatility;
       const chemistryGain = chemistry([...roster, artist]) - chemistry(roster);
@@ -90,7 +136,9 @@ const DraftRules = (() => {
       }[player.personality] ?? 0;
       const scarce = context && !context.scarcity.has(artist.subgenre) ? 0 : context ? 1 / context.scarcity.get(artist.subgenre) : 0;
       const rivals = context?.rivals.filter(genre => genre === artist.genre).length ?? 0;
-      const score = fit(artist, priorities) * .57 + trait * .3 + need * (.05 + level * .06) +
+      const strategy = artist.ratingSource ? draftValue(artist, roster, available, priorities).value : fit(artist, priorities);
+      const strength = currentIdentity && artist.ratings[currentIdentity.strong.key] >= 88 ? 2 : 0;
+      const score = strategy * .57 + trait * .3 + need * (.05 + level * .06) + strength +
         chemistryGain * level * .32 + bonus + scarce * level * Math.min(8, (context?.wait ?? 0) + rivals) +
         random() * [22, 11, 5][level];
       return { artist, score };
@@ -121,7 +169,7 @@ const DraftRules = (() => {
     return standings.sort((a, b) => b.wins - a.wins || b.total - a.total);
   }
 
-  return { attributes, challenges, personalities, categories, roles, sizes, timers, difficulties, clamp, average,
+  return { attributes, challenges, personalities, categories, roles, archetype, overall, identity, draftValue, sizes, timers, difficulties, clamp, average,
     shuffle, order, fit, rosterProfile, chemistry, roundScore, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
 })();
 

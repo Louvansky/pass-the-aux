@@ -169,3 +169,7 @@
 @media (prefers-reduced-motion: reduce) {
   #music-draft * { animation: none; transition: none; }
 }
+.draft-scout-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.draft-scout-metrics div { display: grid; gap: 3px; padding: 7px; border: 1px solid var(--draft-line); border-radius: 7px; }
+.draft-scout-metrics strong { color: var(--draft-metal); }
+.draft-intelligence p + p { margin-top: 8px !important; }
