@@ -69,6 +69,10 @@ const DraftRules = (() => {
   function roundScore(category, artist, roster, priorities) {
     if (category === 'Chemistry') return clamp(chemistry(roster) * .75 + artist.ratings.Versatility * .25);
     const base = category === 'Challenge fit' ? fit(artist, priorities) : artist.ratings[category];
+    if (artist.ratingSource) {
+      if (category === 'Challenge fit') return clamp(base * .93 + chemistry(roster) * .07);
+      return clamp(base * .90 + chemistry(roster) * .10);
+    }
     return clamp(base * .78 + fit(artist, priorities) * .17 + chemistry(roster) * .05);
   }
 
@@ -212,11 +216,11 @@ const DraftRules = (() => {
     }).sort((a, b) => b.score - a.score)[0].artist;
   }
 
-  function scoreMatch(rounds, count) {
+  function scoreMatch(rounds, count, weighted = false) {
     const standings = Array.from({ length: count }, (_, player) => ({ player, wins: 0, total: 0 }));
-    rounds.forEach(scores => scores.forEach((score, player) => {
+    rounds.forEach((scores, round) => scores.forEach((score, player) => {
       standings[player].total += score;
-      if (score === Math.max(...scores)) standings[player].wins++;
+      if (score === Math.max(...scores)) standings[player].wins += weighted && round === categories.length - 1 ? 2 : 1;
     }));
     return standings.sort((a, b) => b.wins - a.wins || b.total - a.total);
   }

@@ -204,7 +204,17 @@ function scoreDraft(body) {
     }
     results.push({ category, scores });
   }
-  return { rounds: results, standings: rules.scoreMatch(results.map(round => round.scores), count) };
+  return { rounds: results, standings: rules.scoreMatch(results.map(round => round.scores), count, Boolean(settings.evaluation && settings.showdown === 'score')) };
 }
 
-module.exports = { validateDraft, generateDraft, scoreDraft };
+function searchDraftArtists(query, evaluation) {
+  const term = query.trim().toLowerCase();
+  return rankedArtists.filter(artist => artist.name.toLowerCase().includes(term))
+    .sort((a, b) => Number(b.name.toLowerCase().startsWith(term)) - Number(a.name.toLowerCase().startsWith(term)))
+    .slice(0, 10).map(artist => {
+      const { ratings, ratingSource } = rateArtist(artist, { evaluation });
+      return { id: artist.id, name: artist.name, ratings, ratingSource };
+    });
+}
+
+module.exports = { validateDraft, generateDraft, scoreDraft, searchDraftArtists };

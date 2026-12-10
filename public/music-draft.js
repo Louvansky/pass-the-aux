@@ -6,6 +6,7 @@
   const dashboard = document.querySelector('main.dashboard');
   const launcher = document.querySelector('#draft-launch');
   const activeKey = 'pass-the-aux.music-draft.v1';
+  const customKey = 'pass-the-aux.music-draft-ratings.v1';
   const recentKey = 'pass-the-aux.music-draft-recent.v1';
   let metadata;
   let state;
@@ -184,6 +185,11 @@
     humanCount.addEventListener('change', renderPlayers);
     cpuCount.addEventListener('change', renderPlayers);
     renderPlayers();
+    const evaluation = dropdown('evaluation', ['Career', 'Prime', 'Current'], settings.evaluation ?? 'Career');
+    const useCustom = document.createElement('input');
+    useCustom.type = 'checkbox';
+    useCustom.checked = Boolean(settings.overrides);
+    const custom = renderRatingEditor(evaluation, useCustom);
     const era = dropdown('era', metadata.eras, settings.era);
     const popularity = dropdown('popularity', metadata.artistPopularity, settings.popularity);
     const difficulty = dropdown('difficulty', rules.difficulties, settings.difficulty);
@@ -195,8 +201,8 @@
     const submit = node('button', 'draft-primary', 'Start Classic Draft');
     submit.type = 'submit';
     const form = node('form', 'draft-setup', panel('Draft settings', field('Challenge', challenge), prioritiesHelp, priorities, genres,
-      node('div', 'draft-settings', field('Era', era), field('Artist popularity', popularity), field('Roster size', size),
-        field('Pick timer', timer), field('CPU difficulty', difficulty), field('Draft order', order), field('Showdown', showdown))),
+      node('div', 'draft-settings', field('Artist evaluation', evaluation), field('Era', era), field('Artist popularity', popularity), field('Roster size', size),
+        field('Pick timer', timer), field('CPU difficulty', difficulty), field('Draft order', order), field('Showdown', showdown)), custom),
     panel('Front office', node('div', 'draft-settings', field('Human players', humanCount), field('CPU opponents', cpuCount)),
       participants, error, node('div', 'draft-actions', submit,
         button('Quick Draft', () => start(defaults(), error, form)), button('Return Home', home))));
@@ -224,7 +230,8 @@
         ({ name: name.value.trim(), label: label.value.trim(), cpu, position: positions[index] ?? index }));
       lineup.sort((a, b) => a.position - b.position);
       start({ genres: choices.filter(input => input.checked).map(input => input.value),
-        evaluation: 'Career', era: era.value, popularity: popularity.value, challenge: challenge.value, size: Number(size.value), timer: Number(timer.value),
+        evaluation: evaluation.value, era: era.value, popularity: popularity.value,
+        ...(useCustom.checked ? { overrides: read(customKey, {}) } : {}), challenge: challenge.value, size: Number(size.value), timer: Number(timer.value),
         difficulty: difficulty.value, order: order.value, showdown: showdown.value,
         ...(challenge.value === 'Custom Draft Challenge' ? { priorities: priorityFields.map(input => input.value).filter(Boolean) } : {}),
         participants: lineup.map(({ name, label, cpu }) => ({ name, label, cpu })) }, error, form);
@@ -242,6 +249,79 @@
         })) : '';
     room.replaceChildren(heading('Own the label', 'Draft a roster. Send your artists into the Record Label Showdown.'),
       resume, form);
+  }
+
+  function renderRatingEditor(evaluation, useCustom) {
+    const editor = node('details', 'draft-fieldset', text('summary', 'Customize artist ratings'));
+    const query = document.createElement('input');
+    query.type = 'search';
+    query.maxLength = 80;
+    const result = node('div', 'draft-custom-results');
+    const error = alert();
+    let turn = 0;
+    function edit(artist) {
+      const saved = read(customKey, {});
+      const inputs = rules.attributes.map(key => {
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = 1;
+        input.max = 99;
+        input.step = 1;
+        input.value = saved[artist.id]?.[key] ?? artist.ratings[key];
+        return { key, input };
+      });
+      result.replaceChildren(text('h3', artist.name), text('p', `Defaults · ${artist.ratingSource}`),
+        node('div', 'draft-settings', ...inputs.map(({ key, input }) => field(key, input))),
+        node('div', 'draft-actions', button('Save Ratings', () => {
+          const values = Object.fromEntries(inputs.filter(({ key, input }) => Number(input.value) !== artist.ratings[key])
+            .map(({ key, input }) => [key, Number(input.value)]));
+          if (inputs.some(({ input }) => !input.value || !input.checkValidity())) {
+            error.textContent = 'Enter whole numbers from 1 to 99.';
+            return;
+          }
+          const next = read(customKey, {});
+          if (Object.keys(values).length) next[artist.id] = values;
+          else delete next[artist.id];
+          if (Object.keys(next).length > 40) { error.textContent = 'Reset a saved artist first. You can customize up to 40.'; return; }
+          if (write(customKey, next)) { useCustom.checked = true; error.textContent = 'Ratings saved for future drafts.'; }
+          else error.textContent = 'This browser could not save the ratings.';
+        }, 'draft-primary'), button('Reset Artist', () => {
+          const next = read(customKey, {});
+          delete next[artist.id];
+          if (!write(customKey, next)) { error.textContent = 'This browser could not reset the ratings.'; return; }
+          edit(artist);
+          error.textContent = 'Artist defaults restored.';
+        })));
+    }
+    async function searchRatings() {
+      const sequence = ++turn;
+      if (query.value.trim().length < 2) { error.textContent = 'Enter at least two letters.'; return; }
+      try {
+        const parameters = new URLSearchParams({ q: query.value, evaluation: evaluation.value });
+        const data = await api(`/api/draft/artists?${parameters}`);
+        if (sequence !== turn) return;
+        error.textContent = data.artists.length ? '' : 'No matching artists.';
+        result.replaceChildren(node('div', 'draft-actions', ...data.artists.map(artist => button(artist.name, () => edit(artist)))));
+      } catch (failure) {
+        if (sequence === turn) error.textContent = failure.message;
+      }
+    }
+    query.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); searchRatings(); }
+    });
+    evaluation.addEventListener('change', () => { turn++; result.replaceChildren(); error.textContent = ''; });
+    editor.append(text('p', 'Prime and Current use curated period data where available and show a career fallback elsewhere.'),
+      node('label', 'draft-motion', useCustom, 'Use my custom ratings this draft'),
+      field('Search artist ratings', query), node('div', 'draft-actions', button('Search Ratings', searchRatings),
+        button('Reset All Ratings', () => {
+          if (!window.confirm('Reset all saved custom artist ratings?')) return;
+          if (!write(customKey, {})) { error.textContent = 'This browser could not reset the ratings.'; return; }
+          useCustom.checked = false;
+          turn++;
+          result.replaceChildren();
+          error.textContent = 'All defaults restored.';
+        })), error, result);
+    return editor;
   }
 
   async function start(settings, error, form) {
@@ -527,7 +607,9 @@
         text('p', projection.picks.length ? `Possible CPU picks · ${projection.picks.join(' / ')}` : 'No CPU picks projected before your next turn.'));
     });
     const inspector = panel('Artist room', detail, scouting, text('h3', 'Recent picks'), history);
-    const top = heading(`${player.label} on the clock`, state.settings.challenge);
+    const customDraft = Object.keys(state.settings.overrides ?? {}).length > 0;
+    const top = heading(`${player.label} on the clock`,
+      `${state.settings.challenge} · ${state.settings.evaluation ?? 'Career'} · ${customDraft ? 'Customized ratings' : 'Standard ratings'}`);
     room.replaceChildren(top, turnInfo, schedule, announcement,
       node('div', 'draft-room-grid', boardPanel, inspector),
       panel('Player rosters', node('div', 'draft-rosters', ...state.lineup.map((entry, i) => rosterCard(entry, i)))),
@@ -835,7 +917,9 @@
         if (state.choices.length === state.lineup.length && state.settings.showdown !== 'vote') completeRound();
         else { save(); render(); focusHeading(); }
       };
+      const points = state.settings.evaluation && state.settings.showdown === 'score' && category === 'Challenge fit' ? 2 : 1;
       const prompt = panel(`${player.label} chooses a representative`, text('p', matchNotes[category]),
+        text('p', `Worth ${points} standings ${points === 1 ? 'point' : 'points'} · Remaining: ${rules.categories.slice(index + 1).join(', ') || 'final category'}`),
         text('p', `Each artist can represent your label up to ${limit} ${limit === 1 ? 'time' : 'times'}.`));
       room.replaceChildren(top, prompt, commonActions());
       if (player.cpu) {
@@ -848,7 +932,10 @@
           const uses = limit - used(artist.id);
           const choice = button('', () => choose(artist), 'draft-artist');
           choice.append(rankingArtwork(artist), node('span', '', text('strong', artist.name),
-            text('small', `${uses} ${uses === 1 ? 'use' : 'uses'} left · Estimated ${rules.roundScore(category, artist, roster, state.priorities)}/99`)));
+            text('small', `${uses} ${uses === 1 ? 'use' : 'uses'} left · Estimated ${rules.roundScore(category, artist, roster, state.priorities)}/99`),
+            text('small', state.settings.showdown === 'vote' ? 'Players decide this category' :
+              `Lead ${Math.round(category === 'Challenge fit' ? rules.fit(artist, state.priorities) :
+                category === 'Chemistry' ? artist.ratings.Versatility : artist.ratings[category])} · Roster chemistry ${rules.chemistry(roster)}`)));
           return choice;
         });
         handoff.replaceWith(node('div', 'draft-artist-grid', ...options));
@@ -902,7 +989,7 @@
     const labelRows = node('ol', 'draft-standings', ...standings.map(({ player, wins, total }) => {
       const rank = standings.findIndex(entry => entry.wins === wins && entry.total === total) + 1;
       return node('li', rank === 1 ? 'draft-medal' : '', text('b', String(rank)),
-        text('strong', state.lineup[player].label), text('span', `${wins} categories · ${total} ${state.settings.showdown === 'vote' ? 'votes' : 'points'}`));
+        text('strong', state.lineup[player].label), text('span', `${wins} ${state.settings.evaluation && state.settings.showdown === 'score' ? 'category points' : 'categories'} · ${total} ${state.settings.showdown === 'vote' ? 'votes' : 'points'}`));
     }));
     const callouts = panel('Draft night honors', node('div', 'draft-awards',
       node('div', '', rankingArtwork(best.artist), text('h3', 'Best challenge fit'), text('p', best.artist.name)),
@@ -918,7 +1005,8 @@
       button('Return Home', home));
     const error = alert();
     const takeaway = tied.length > 1 ? 'The labels finished level on category wins and total points.' :
-      `${champion} took or tied the lead in ${standings[0].wins} of ${rules.categories.length} categories. ${state.settings.showdown === 'vote' ?
+      `${champion} finished with ${standings[0].wins} ${state.settings.evaluation && state.settings.showdown === 'score' ?
+        'category points' : 'category wins'}. ${state.settings.showdown === 'vote' ?
         'The standings reflect player ballots.' : 'Category wins come first, with total points breaking ties.'}`;
     room.replaceChildren(heading(champion, tied.length === 1 ? 'Record Label Showdown Champion' : 'Record Label Showdown Co-Champions'),
       text('p', takeaway), actions, error, panel('Final standings', labelRows), callouts,

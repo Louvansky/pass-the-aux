@@ -5,7 +5,7 @@ const { scoreAuxRound } = require('./aux-battle');
 const { analyzeListener } = require('./listener-profile');
 const { normalizeSongText } = require('./public/aux-ballot');
 
-const { generateDraft, scoreDraft } = require('./music-draft');
+const { generateDraft, scoreDraft, searchDraftArtists } = require('./music-draft');
 
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
@@ -71,6 +71,16 @@ app.post('/api/profile', requireJson, express.json({ limit: '28kb', inflate: fal
 });
 
 const parseDraft = express.json({ limit: '28kb', inflate: false });
+
+app.get('/api/draft/artists', (request, response) => {
+  const { q, evaluation } = request.query;
+  if (Object.keys(request.query).length !== 2 || typeof q !== 'string' || !q.trim() || q.length > 80 ||
+      !['Career', 'Prime', 'Current'].includes(evaluation) || request.headers['transfer-encoding'] ||
+      Number(request.headers['content-length']) > 0) {
+    return response.status(400).json({ error: 'Enter an artist name and choose a draft evaluation.' });
+  }
+  response.json({ artists: searchDraftArtists(q, evaluation) });
+});
 
 app.post('/api/draft', requireJson, parseDraft, (request, response) => {
   const result = generateDraft(request.body);
