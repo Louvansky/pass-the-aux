@@ -161,8 +161,8 @@ function draftBoard(settings, pool, seed) {
 }
 
 function scoreDraft(body) {
-  if (!isObject(body) || Object.keys(body).some(key => !['settings', 'seed', 'picks', 'rounds'].includes(key))) return { error: 'Send the draft settings, picks, and showdown rounds.' };
-  const { settings, seed, picks, rounds } = body;
+  if (!isObject(body) || Object.keys(body).some(key => !['settings', 'seed', 'picks', 'rounds', 'moves'].includes(key))) return { error: 'Send the draft settings, picks, and showdown rounds.' };
+  const { settings, seed, picks, rounds, moves = [] } = body;
   const error = validateDraft(settings);
   if (error) return { error };
   if (typeof seed !== 'string' || !/^[a-f0-9]{8}$/.test(seed)) return { error: 'Provide a valid draft draw.' };
@@ -175,8 +175,9 @@ function scoreDraft(body) {
     return { error: 'Provide a complete set of distinct, eligible draft picks.' };
   }
   if (!Array.isArray(rounds) || rounds.length !== rules.categories.length) return { error: 'Complete every showdown category.' };
-  const rosters = Array.from({ length: count }, () => []);
-  picks.forEach((id, index) => rosters[order[index]].push(pool.get(id)));
+  const managed = rules.rosterMoves(picks, moves, count, settings.size, pool.keys());
+  if (managed.error) return managed;
+  const rosters = managed.rosters.map(ids => ids.map(id => pool.get(id)));
   const uses = new Map();
   const results = [];
   for (const [index, round] of rounds.entries()) {

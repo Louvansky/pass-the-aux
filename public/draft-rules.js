@@ -146,6 +146,58 @@ const DraftRules = (() => {
     return ranked.sort((a, b) => b.score - a.score)[0].artist;
   }
 
+  function rosterMoves(picks, moves, count, size, board) {
+    const rosters = Array.from({ length: count }, () => []);
+    const turns = order(count, size);
+    picks.forEach((id, i) => rosters[turns[i]].push(id));
+    const available = new Set([...board].filter(id => !picks.includes(id)));
+    const signed = new Set();
+    const traded = new Set();
+    if (!Array.isArray(moves) || moves.length > count + Math.floor(count / 2)) return { error: 'Too many roster moves.' };
+    for (const move of moves) {
+      if (!move || typeof move !== 'object' || !Number.isInteger(move.player) || !rosters[move.player] ||
+          typeof move.give !== 'string' || typeof move.receive !== 'string') return { error: 'Invalid roster move.' };
+      const { type, player, partner, give, receive } = move;
+      const own = rosters[player];
+      const giving = own.indexOf(give);
+      if (giving < 0) return { error: 'The departing artist must be on the label roster.' };
+      if (type === 'sign') {
+        if (Object.keys(move).length !== 4 || signed.has(player) || !available.has(receive)) {
+          return { error: 'Each label can sign one available free agent.' };
+        }
+        signed.add(player);
+        available.delete(receive);
+        available.add(give);
+      } else if (type === 'trade') {
+        const other = rosters[partner];
+        if (Object.keys(move).length !== 5 || !Number.isInteger(partner) || !other || player === partner ||
+            traded.has(player) || traded.has(partner) || !other.includes(receive)) {
+          return { error: 'Each label can complete one valid one-for-one trade.' };
+        }
+        traded.add(player);
+        traded.add(partner);
+        other[other.indexOf(receive)] = give;
+      } else return { error: 'Unsupported roster move.' };
+      own[giving] = receive;
+    }
+    return { rosters, available, signed, traded };
+  }
+
+  function rosterQuality(roster, priorities) {
+    const categoryCeiling = average(categories.map(category =>
+      Math.max(...roster.map(artist => roundScore(category, artist, roster, priorities)))));
+    const spread = rosterProfile(roster);
+    const roleCoverage = new Set(roster.map(archetype)).size / roster.length;
+    return categoryCeiling * .55 + average(roster.map(artist => fit(artist, priorities))) * .17 +
+      average(roster.map(overall)) * .10 + chemistry(roster) * .08 +
+      average(spread.slice(-3).map(({ score }) => score)) * .07 + roleCoverage * 3;
+  }
+
+  function moveImpact(roster, outgoing, incoming, priorities) {
+    const next = roster.map(artist => artist.id === outgoing.id ? incoming : artist);
+    return rosterQuality(next, priorities) - rosterQuality(roster, priorities);
+  }
+
   const usageLimit = size => Math.ceil(categories.length / size);
 
   function cpuRepresentative(available, roster, categoryIndex, priorities, difficulty, random = Math.random) {
@@ -170,7 +222,7 @@ const DraftRules = (() => {
   }
 
   return { attributes, challenges, personalities, categories, roles, archetype, overall, identity, draftValue, sizes, timers, difficulties, clamp, average,
-    shuffle, order, fit, rosterProfile, chemistry, roundScore, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
+    shuffle, order, fit, rosterProfile, chemistry, roundScore, rosterMoves, moveImpact, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
 })();
 
 if (typeof module !== 'undefined') module.exports = DraftRules;

@@ -173,3 +173,10 @@
 .draft-scout-metrics div { display: grid; gap: 3px; padding: 7px; border: 1px solid var(--draft-line); border-radius: 7px; }
 .draft-scout-metrics strong { color: var(--draft-metal); }
 .draft-intelligence p + p { margin-top: 8px !important; }
+.draft-deal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.draft-deal-grid > div { display: grid; gap: 5px; }
+#music-draft .draft-deal-grid .result-artwork { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.draft-deal-grid > :first-child strong { color: #9de8b6; }
+.draft-deal-grid > :last-child strong { color: #ffb5ba; }
+.draft-management-editor { display: grid; gap: 10px; }
+.draft-management-editor:empty { display: none; }

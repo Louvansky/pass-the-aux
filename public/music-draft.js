@@ -258,7 +258,7 @@
       setupSettings = settings;
       const storedSettings = { ...settings, recent: recentBeforeDraw, participants: drawn.lineup.map(({ name, label, cpu }) => ({ name, label, cpu })) };
       state = { ...drawn, settings: storedSettings, picks: [], rounds: [], watch: {}, events: [], phase: 'draft', choices: [],
-        votes: [], skipMotion: false, deadline: 0 };
+        votes: [], moves: [], managementTurn: 0, proposals: {}, skipMotion: false, deadline: 0 };
       const recent = [...new Set([...drawn.board.map(artist => artist.id), ...recentBeforeDraw])].slice(0, 180);
       write(recentKey, recent);
       search = '';
@@ -283,7 +283,11 @@
   const currentPlayer = () => pickOrder()[state.picks.length];
   const artistFor = id => state.board.find(artist => artist.id === id);
   const availableArtists = () => state.board.filter(artist => !state.picks.includes(artist.id));
+  const managedRosters = () => rules.rosterMoves(state.picks, state.moves ?? [], state.lineup.length,
+    state.settings.size, state.board.map(artist => artist.id));
+
   const rosterFor = player => {
+    if (state.moves?.length) return managedRosters().rosters[player].map(artistFor);
     const order = pickOrder();
     return state.picks.flatMap((id, index) => order[index] === player ? [artistFor(id)] : []);
   };
@@ -328,7 +332,7 @@
     state.picks.push(id);
     state.deadline = 0;
     delete state.remaining;
-    if (state.picks.length === pickOrder().length) state.phase = 'showdown';
+    if (state.picks.length === pickOrder().length) state.phase = state.settings.evaluation ? 'management' : 'showdown';
     selected = undefined;
     page = 0;
     save();
@@ -552,6 +556,179 @@
     } else clock.textContent = 'Timer off';
   }
 
+  function renderManagement() {
+    const index = state.managementTurn;
+    if (index >= state.lineup.length) {
+      state.phase = 'showdown';
+      save();
+      render();
+      return;
+    }
+    const player = state.lineup[index];
+    const { rosters, available, signed, traded } = managedRosters();
+    const own = rosters[index].map(artistFor);
+    const assets = [...available].map(artistFor).sort((a, b) => rules.fit(b, state.priorities) - rules.fit(a, state.priorities));
+    const partnerIds = state.lineup.flatMap((_, i) => i !== index && !traded.has(i) ? [i] : []);
+    const displayMoves = state.moves.map(move => {
+      const receive = artistFor(move.receive).name;
+      const give = artistFor(move.give).name;
+      return text('li', move.type === 'sign' ? `${state.lineup[move.player].label} signed ${receive} and released ${give}.` :
+        `${state.lineup[move.player].label} traded ${give} for ${receive} from ${state.lineup[move.partner].label}.`);
+    });
+    const advance = () => {
+      delete state.pendingTrade;
+      state.managementTurn++;
+      save();
+      render();
+      focusHeading();
+    };
+    const apply = move => {
+      const next = rules.rosterMoves(state.picks, [...state.moves, move], state.lineup.length,
+        state.settings.size, state.board.map(artist => artist.id));
+      if (next.error) return false;
+      state.moves.push(move);
+      save();
+      return true;
+    };
+    const impact = (label, outgoing, incoming) => rules.moveImpact(rosters[label].map(artistFor), outgoing, incoming, state.priorities);
+    function bestTrade(partners) {
+      let best;
+      for (const partner of partners) for (const give of own) for (const receive of rosters[partner].map(artistFor)) {
+        const gain = impact(index, give, receive);
+        if (gain < .65) continue;
+        const other = impact(partner, receive, give);
+        if (other < .65 || (best && gain + other <= best.total)) continue;
+        best = { type: 'trade', player: index, partner, give: give.id, receive: receive.id, total: gain + other };
+      }
+      if (!best) return;
+      const { total, ...move } = best;
+      return move;
+    }
+    const front = panel(player.cpu ? `${player.label} is reviewing its roster` : `${player.label} front office`,
+      text('p', 'Each label can make one free-agent replacement and complete one one-for-one trade.'),
+      rosterCard(player, index));
+    const actions = node('div', 'draft-actions');
+    const editor = node('div', 'draft-management-editor');
+    front.append(editor, actions);
+    room.replaceChildren(heading('Roster management', 'Free agency and trade offers before the Record Label Showdown.'), front,
+      ...(displayMoves.length ? [panel('Transaction wire', node('ul', 'draft-history', ...displayMoves))] : []), commonActions());
+
+    function showOffer(move, { incoming = false, cpu = false } = {}) {
+      const receiver = incoming ? move.partner : move.player;
+      const other = incoming ? move.player : move.partner;
+      const outgoing = artistFor(incoming ? move.receive : move.give);
+      const entrant = artistFor(incoming ? move.give : move.receive);
+      const change = key => entrant.ratings[key] - outgoing.ratings[key];
+      const top = [...rules.attributes].sort((a, b) => change(b) - change(a));
+      const strongest = top[0];
+      const biggestCost = top.at(-1);
+      const preview = node('div', 'draft-deal-grid',
+        node('div', '', rankingArtwork(entrant), text('small', 'You receive'), text('h3', entrant.name),
+          text('strong', change(strongest) > 0 ? `+${change(strongest)} ${strongest}` : 'No attribute increase')),
+        node('div', '', rankingArtwork(outgoing), text('small', 'You give up'), text('h3', outgoing.name),
+          text('strong', change(biggestCost) < 0 ? `${change(biggestCost)} ${biggestCost}` : 'No attribute decrease')));
+      const gain = value => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+      const ownImpact = impact(receiver, outgoing, entrant);
+      const partnerImpact = other === undefined ? 0 : impact(other, entrant, outgoing);
+      const note = text('p', `Estimated roster impact ${gain(ownImpact)}${other === undefined ? '' :
+        ` · ${state.lineup[other].label} ${gain(partnerImpact)}`}`);
+      const status = alert();
+      const accept = () => {
+        if (move.type === 'trade' && !incoming) {
+          state.proposals[index] = true;
+          save();
+        }
+        if (cpu && partnerImpact < .35) {
+          status.textContent = `${state.lineup[other].label} rejected the deal. It does not improve their roster enough.`;
+          editor.querySelector('[data-accept]').disabled = true;
+          return;
+        }
+        if (move.type === 'trade' && !cpu && !incoming) {
+          editor.replaceChildren(text('p', `Pass the device to ${state.lineup[other].name} to review the deal.`),
+            button('Review Offer', () => showOffer(move, { incoming: true }), 'draft-primary'),
+            button('Cancel', () => { render(); focusHeading(); }));
+          return;
+        }
+        if (!apply(move)) {
+          status.textContent = 'That deal is no longer available.';
+          return;
+        }
+        if (player.cpu) advance();
+        else { render(); focusHeading(); }
+      };
+      const confirm = button(move.type === 'sign' ? 'Confirm Replacement' : cpu ? 'Send Trade Offer' : incoming ? 'Accept Trade' : 'Propose Trade', accept, 'draft-primary');
+      confirm.dataset.accept = 'true';
+      const cancel = button(move.type === 'sign' ? 'Cancel' : 'Reject / Cancel Trade', () => {
+        if (player.cpu) advance();
+        else { render(); focusHeading(); }
+      });
+      editor.replaceChildren(text('h3', incoming ? `${state.lineup[other].personality ?? state.lineup[other].label} wants to make a deal` :
+        move.type === 'sign' ? 'Review free-agent replacement' : 'Review the trade'),
+      preview, note, status, node('div', 'draft-actions', confirm, cancel));
+      actions.hidden = true;
+    }
+
+    function cpuHandoff(proposal) {
+      editor.replaceChildren(text('p', `Pass the device to ${state.lineup[proposal.partner].name}.`),
+        button('Review CPU Offer', () => showOffer(proposal, { incoming: true }), 'draft-primary'),
+        button('Skip Offer', advance));
+    }
+
+    if (player.cpu) {
+      if (state.pendingTrade) { cpuHandoff(state.pendingTrade); return; }
+      interval = setTimeout(() => {
+        if (!signed.has(index)) {
+          let best;
+          for (const outgoing of own) for (const incoming of assets) {
+            const gain = impact(index, outgoing, incoming);
+            if (gain > 1.15 && (!best || gain > best.gain)) best = { outgoing, incoming, gain };
+          }
+          if (best) {
+            apply({ type: 'sign', player: index, give: best.outgoing.id, receive: best.incoming.id });
+            render();
+            return;
+          }
+        }
+        const proposal = !traded.has(index) && !state.proposals[index] ? bestTrade(partnerIds) : null;
+        if (proposal) {
+          state.proposals[index] = true;
+          save();
+          if (state.lineup[proposal.partner].cpu) { apply(proposal); advance(); }
+          else {
+            state.pendingTrade = proposal;
+            save();
+            cpuHandoff(proposal);
+          }
+        } else advance();
+      }, 200);
+      return;
+    }
+
+    function configure(type) {
+      const give = dropdown('give', own.map(artist => ({ label: artist.name, value: artist.id })), own[0].id);
+      const partner = dropdown('partner', partnerIds.map(id => ({ label: state.lineup[id].label, value: id })), partnerIds[0]);
+      const receive = node('select', '');
+      receive.name = 'receive';
+      const update = () => {
+        const choices = type === 'sign' ? assets : rosters[Number(partner.value)].map(artistFor);
+        receive.replaceChildren(...choices.map(artist => new Option(artist.name, artist.id)));
+      };
+      update();
+      partner.addEventListener('change', update);
+      const review = button('Preview Deal', () => {
+        const move = { type, player: index, give: give.value, receive: receive.value,
+          ...(type === 'trade' ? { partner: Number(partner.value) } : {}) };
+        showOffer(move, { cpu: type === 'trade' && state.lineup[move.partner].cpu });
+      }, 'draft-primary');
+      editor.replaceChildren(node('div', 'draft-settings', field('Artist to release or exchange', give),
+        ...(type === 'trade' ? [field('Trade partner', partner)] : []), field('Artist to receive', receive)), review);
+      give.focus();
+    }
+    if (assets.length && !signed.has(index)) actions.append(button('Explore Free Agents', () => configure('sign')));
+    if (partnerIds.length && !traded.has(index) && !state.proposals[index]) actions.append(button('Explore a Trade', () => configure('trade')));
+    actions.append(button('Keep Roster & Continue', advance, 'draft-primary'));
+  }
+
   function commonActions() {
     const skip = document.createElement('input');
     skip.type = 'checkbox';
@@ -631,7 +808,7 @@
             const requestView = view;
             error.textContent = 'Checking the final score…';
             try {
-              const result = await api('/api/draft/showdown', { settings: state.settings, seed: state.seed, picks: state.picks, rounds: state.rounds });
+              const result = await api('/api/draft/showdown', { settings: state.settings, seed: state.seed, picks: state.picks, moves: state.moves ?? [], rounds: state.rounds });
               if (requestView !== view) return;
               state.result = result;
               state.phase = 'results';
@@ -753,6 +930,7 @@
     stopPreview();
     room.classList.toggle('draft-skip-motion', state.skipMotion);
     if (state.phase === 'draft') renderRoom();
+    else if (state.phase === 'management') renderManagement();
     else if (state.phase === 'showdown') renderShowdown();
     else renderResults();
   }
