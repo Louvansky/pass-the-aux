@@ -187,3 +187,17 @@ These scores describe choices made in the game and reflect the catalog's editori
 ## Pending features
 
 Gameplay for Music Tournament and Guess the Listener, persistent game history for the other modes is planned for later stages. The Recent Games panel still shows labeled examples. Artist drafting and playable tournaments are optional.
+
+## Music Draft
+
+Choose **Music Draft** on the homepage. **Quick Draft** starts a five-artist snake draft against one Competitive CPU. Classic Draft also supports 2–6 participants with a mix of humans and CPUs, custom record label names, adjustable pick timers, and manual or randomized starting order. You can save during the draft or showdown and resume on the same browser. There is one unfinished draft slot. Starting a new draft replaces it once the new draw succeeds.
+
+Each challenge changes the eligible artist pool or lets you set your own scoring priorities. The draft board balances selected genres and popularity tiers and favors artists outside recent boards. Use the artist room to compare ratings, listen with the existing YouTube player, and add artists to your watchlist. A timed-out turn locks an automatic pick. Narrow challenges may require a smaller roster.
+
+The **Record Label Showdown** has seven categories. Each artist can represent their label up to the ceiling of seven divided by roster size. Challenge fit is the weighted average of the configured priorities, weighted 3/2/1 or 2/1. The standard category score is 78% of the lead rating, 17% challenge fit, and 5% roster chemistry. The Chemistry category uses 75% roster chemistry and 25% representative versatility. Chemistry rewards complementary top attributes, style variety, and exact feature credits in the sourced catalog. Ratings are subjective game values derived from curated overrides and catalog tags.
+
+Three to six human players can use local voting instead. Each player casts one ballot for another label per category. Standings sort by category wins, then total points or votes. Equal scores at the top share the win.
+
+- `POST /api/draft` validates setup and returns the eligible draw, ordered participants, priorities, and draw seed. Insufficient pools return HTTP 422.
+- `POST /api/draft/showdown` takes the setup in draft order, draw seed, ordered artist IDs, and showdown representatives or ballots. It reconstructs the draw, checks roster membership and usage, and returns category scores and standings.
+- Run `npm run check:draft` for local API and scoring checks.

@@ -317,3 +317,23 @@ Local Express and Chrome checks passed at 1440, 390, and 320 pixels for all five
 | T124 | Filter the Hall of Fame, open a legacy record and a new record with a rematch, and download their posters on mobile. | Filters work; original results reopen; older missing details are marked or omitted; images export in the supported formats. | Pending |
 
 Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry entrances, belt rendering, hidden-tab and listening exclusions, postgame reflection, Revenge Round playback and awards, unchanged original champions, Hall of Fame filters, archive reopening after refresh, and square export with artwork blocked. A separate normal-motion run verified Skip Animations. The five-variation, multiplayer, Quick Fire and sharing regressions, all 1,100 catalog simulations, and Blind Rankings listening and Chaos fixture checks passed. The automated championship checks also cover all belt thresholds, per-player rivalry isolation, focused-time accumulation, eligibility, and decision-based awards. Live Vercel playback and printing with remote artwork remain unverified.
+
+## Music Draft manual verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| MD01 | Start Quick Draft. Draft an artist and wait for the CPU to pick. | Artist leaves the board immediately. Snake order reverses, rosters update, and the draft room shows the recent pick. | Pending |
+| MD02 | Set up two humans and one CPU with named labels and manual positions. Watchlist an artist with one player and draft them with another. | The draft follows the manual order and identifies the watchlist steal when it happens. | Pending |
+| MD03 | Compare Ultimate Trap Roster and R&B Superteam. Start a Custom Draft Challenge with duplicate priorities. Then select an incompatible genre and challenge. | The board changes across challenges. Invalid custom priorities and insufficient pools produce actionable errors. | Pending |
+| MD04 | Start with a 15-second timer. Watch an artist preview, switch with Another Song where offered, and let the timer expire. | Available clips switch within one player. The timer auto-picks once and the preview stops when the room moves on. | Pending |
+| MD05 | Save midway through the draft, reload, and resume. Repeat during the showdown. | Pick history, rosters, watchlists, and completed showdown categories persist. | Pending |
+| MD06 | Finish a showdown against CPU opponents. Try to reuse the same artist beyond the displayed limit. | The artist becomes ineligible. Opposing picks stay hidden until the reveal. Final standings and rosters match the completed categories. | Pending |
+| MD07 | Play with three human labels in voting mode. Check each ballot and compare vote totals. | Ballots exclude the voter’s label. Each voted category counts three ballots and displays ties when applicable. | Pending |
+| MD08 | Play on a phone with reduced motion enabled. Choose Rematch from results. | Screens fit the viewport and controls stay usable. Rematch retains the lineup and refreshes the board where the eligible pool allows it. | Pending |
+
+### Music Draft local verification
+
+- The Express API checks covered all 12 challenges and 11 genres, genre balance and recency, all roster sizes with six participants, score parity, representative limits, voting, and rejection of malformed, oversized, insufficient, duplicate, and unsupported input.
+- Local Chrome playthroughs completed a solo draft and showdown at 1440, 390, and 320 pixels, resumed saved progress, and drew a fresh rematch. A separate three-human game completed manual-order drafting and all seven voting rounds with no self-votes.
+- Local Chrome with mocked YouTube frames switched between three distinct clips in one iframe, removed it on timer expiry, and opened the existing game setup controls. Live YouTube playback and the deployed steps remain pending.
+- The existing catalog and championship checks passed.
