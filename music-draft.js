@@ -1,6 +1,8 @@
 'use strict';
 
+const { randomBytes } = require('node:crypto');
 const artists = require('./data/artists.json');
+const songs = require('./data/songs.json');
 const { entryGenres, validateGenres } = require('./music-genres');
 const { categories, draftArtist, matchesEntryEra } = require('./music');
 const rules = require('./public/draft-rules');
@@ -65,7 +67,22 @@ function themeMatches(artist, theme) {
   }
 }
 
-const rankedArtists = artists.map(artist => ({ ...artist, ratings: ratings(artist) }));
+const names = new Map(artists.map(artist => [artist.name.toLowerCase(), artist.id]));
+const partners = new Map(artists.map(artist => [artist.id, new Set()]));
+for (const song of songs) {
+  // Use exact, explicit feature credits in sourced catalog titles.
+  const credit = song.sourceUrl && song.title.match(/\((?:feat\.|ft\.)\s+([^()]+)\)/i);
+  if (!credit) continue;
+  for (const name of credit[1].split(/,\s*/)) {
+    const id = names.get(name.trim().toLowerCase());
+    if (!id || id === song.artistId || !partners.has(song.artistId)) continue;
+    partners.get(song.artistId).add(id);
+    partners.get(id).add(song.artistId);
+  }
+}
+const rankedArtists = artists.map(artist => ({ ...artist, ratings: ratings(artist),
+  collaborators: [...partners.get(artist.id)] }));
+
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const fields = ['genres', 'era', 'popularity', 'challenge', 'priorities', 'size', 'timer', 'difficulty',
   'order', 'showdown', 'participants', 'recent'];
@@ -78,7 +95,7 @@ function validateDraft(settings) {
   const genreError = validateGenres(settings);
   if (genreError) return genreError;
   if (!categories.eras.includes(settings.era) || !categories.artistPopularity.includes(settings.popularity)) return 'Choose a supported era and popularity.';
-  if (!Object.hasOwn(rules.challenges, settings.challenge)) return 'Choose a draft challenge.';
+  if (typeof settings.challenge !== 'string' || !Object.hasOwn(rules.challenges, settings.challenge)) return 'Choose a draft challenge.';
   if (settings.challenge === 'Custom Draft Challenge' && (!Array.isArray(settings.priorities) ||
       settings.priorities.length < 2 || settings.priorities.length > 3 || !unique(settings.priorities) ||
       settings.priorities.some(key => !rules.attributes.includes(key)))) return 'Choose two or three distinct custom priorities.';
@@ -116,9 +133,34 @@ function generateDraft(settings) {
     return { error: `Only ${pool.length} eligible artists for ${required} picks. Try a smaller roster, more genres, or wider filters.`, status: 422 };
   }
   const priorities = settings.priorities ?? rules.challenges[settings.challenge].weights;
+  const seed = randomBytes(4).toString('hex');
+  const theme = rules.challenges[settings.challenge].theme;
+  const moods = { summer: 'Turn-up', party: 'Turn-up', heartbreak: 'Heartbreak' };
+  const criteria = { Lyricism: 'Lyrical ability', Storytelling: 'Storytelling', Production: 'Production', Melody: 'Vocals' };
+  const listeningSettings = { ...settings, mood: moods[theme], category: criteria[priorities[0]] };
+  const board = draftBoard(settings, pool, seed).map(artist => {
+    const { id, name, ratings, subgenre, popularity, artwork, resultArtwork, listeningTracks, musicalStyles, otherGenres,
+      collaborators } = draftArtist(artist, listeningSettings);
+    return { id, name, title: name, artist: name, genre: artist.genre, ratings, subgenre, popularity,
+      artwork: resultArtwork ?? artwork, musicalStyles, otherGenres, listeningTracks, collaborators };
+  });
+  const personalities = rules.shuffle(Object.keys(rules.personalities));
+  const lineup = settings.participants.map(player => ({ ...player, name: player.name.trim(), label: player.label.trim(),
+    ...(player.cpu ? { personality: personalities.pop() } : {}) }));
+  return { seed, board, lineup: settings.order === 'random' ? rules.shuffle(lineup) : lineup, priorities, eligible: pool.length };
+}
+
+function draftBoard(settings, pool, seed) {
+  // Rebuild the same board for final validation without keeping server-side sessions.
+  let value = Number.parseInt(seed, 16);
+  const random = () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 0x100000000;
+  };
+  const required = settings.size * settings.participants.length;
   const recent = new Set(settings.recent);
   const limit = Math.min(pool.length, Math.max(required + 12, required * 2, 32));
-  const candidates = [false, true].map(wasRecent => rules.shuffle(pool.filter(artist => recent.has(artist.id) === wasRecent)));
+  const candidates = [false, true].map(wasRecent => rules.shuffle(pool.filter(artist => recent.has(artist.id) === wasRecent), random));
   const board = [];
   const counts = new Map();
   const tiers = new Map();
@@ -133,24 +175,20 @@ function generateDraft(settings) {
     const genre = genres.reduce((a, b) => (counts.get(a) ?? 0) <= (counts.get(b) ?? 0) ? a : b);
     counts.set(genre, (counts.get(genre) ?? 0) + 1);
     tiers.set(artist.popularity, (tiers.get(artist.popularity) ?? 0) + 1);
-    const { id, name, ratings, subgenre, popularity, artwork, resultArtwork, listeningTracks, musicalStyles, otherGenres } = draftArtist(artist, settings);
-    board.push({ id, name, title: name, artist: name, genre: artist.genre, ratings, subgenre, popularity,
-      artwork: resultArtwork ?? artwork, musicalStyles, otherGenres, listeningTracks });
+    board.push(artist);
   }
-  const personalities = rules.shuffle(Object.keys(rules.personalities));
-  const lineup = settings.participants.map(player => ({ ...player, name: player.name.trim(), label: player.label.trim(),
-    ...(player.cpu ? { personality: personalities.pop() } : {}) }));
-  return { board, lineup: settings.order === 'random' ? rules.shuffle(lineup) : lineup, priorities, eligible: pool.length };
+  return board;
 }
 
 function scoreDraft(body) {
-  if (!isObject(body) || Object.keys(body).some(key => !['settings', 'picks', 'rounds'].includes(key))) return { error: 'Send the draft settings, picks, and showdown rounds.' };
-  const { settings, picks, rounds } = body;
+  if (!isObject(body) || Object.keys(body).some(key => !['settings', 'seed', 'picks', 'rounds'].includes(key))) return { error: 'Send the draft settings, picks, and showdown rounds.' };
+  const { settings, seed, picks, rounds } = body;
   const error = validateDraft(settings);
   if (error) return { error };
+  if (typeof seed !== 'string' || !/^[a-f0-9]{8}$/.test(seed)) return { error: 'Provide a valid draft draw.' };
   const count = settings.participants.length;
   const order = rules.order(count, settings.size);
-  const pool = new Map(eligible(settings).map(artist => [artist.id, artist]));
+  const pool = new Map(draftBoard(settings, eligible(settings), seed).map(artist => [artist.id, artist]));
   if (!Array.isArray(picks) || picks.length !== order.length || !unique(picks) || picks.some(id => !pool.has(id))) {
     return { error: 'Provide a complete set of distinct, eligible draft picks.' };
   }

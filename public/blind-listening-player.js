@@ -18,7 +18,7 @@ function loadBlindYouTube() {
   return blindYouTubeReady;
 }
 
-function blindSoundtrack(item, turn, tracks, duration, remember) {
+function blindSoundtrack(item, turn, tracks, duration, remember, content = game?.content) {
   const state = turn.listening.get(item.id) ?? { track: null, seen: new Set(), failed: new Set() };
   turn.listening.set(item.id, state);
   const uniqueVideos = new Map();
@@ -74,7 +74,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
   another.classList.add('blind-another-song');
   const browse = document.createElement('details');
   browse.className = 'blind-track-list';
-  browse.append(textElement('summary', game.content === 'Artists' ? 'Browse Discography' : 'Browse Album Tracks'));
+  browse.append(textElement('summary', content === 'Artists' ? 'Browse Discography' : 'Browse Album Tracks'));
   const trackList = document.createElement('ul');
   const choices = tracks.map(track => {
     const row = document.createElement('li');
@@ -131,7 +131,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember) {
 
     fallback.replaceChildren();
     if (!inline && track) fallback.append(listeningLink(track));
-    if (!inline && game.content === 'Albums') {
+    if (!inline && content === 'Albums') {
       const full = listeningLink({ title: `${item.title} full album`, artist: item.artist });
       full.textContent = 'Listen to Full Album (opens in a new tab)';
       fallback.append(full);

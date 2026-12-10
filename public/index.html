@@ -24,7 +24,10 @@
   <script src="/head-history.js" defer></script>
   <script src="/head-revenge.js" defer></script>
   <script src="/head-share.js" defer></script>
+  <link rel="stylesheet" href="/music-draft.css">
   <script src="/script.js" defer></script>
+  <script src="/draft-rules.js" defer></script>
+  <script src="/music-draft.js" defer></script>
 </head>
 <body>
   <header class="site-header" id="home">
@@ -88,6 +91,7 @@
             </label>
           </div>
         </fieldset>
+        <button type="button" id="draft-launch" class="draft-launch"><strong>Music Draft</strong><span>Build a label. Beat the competition.</span></button>
       </section>
 
       <section class="panel setup" aria-labelledby="setup-title">
@@ -190,5 +194,6 @@
       <p>Choose a game mode and customize the setup. Pass the device between players during local group games. Rankings, challenges, and saved results are in development.</p>
     </section>
   </main>
+  <main id="music-draft" hidden aria-label="Music Draft"></main>
 </body>
 </html>

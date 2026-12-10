@@ -24,6 +24,11 @@ const DraftRules = (() => {
     'The Wildcard': 'Emotion',
   };
   const categories = ['Hitmaking', 'Lyricism', 'Versatility', 'Chemistry', 'Commercial appeal', 'Emotion', 'Challenge fit'];
+  const roles = {
+    'Cultural impact': 'Franchise artist', 'Commercial appeal': 'Franchise artist', Hitmaking: 'Hitmaker',
+    Lyricism: 'Lyricist', Storytelling: 'Lyricist', Melody: 'Melodic artist', Emotion: 'Melodic artist',
+    Production: 'Creative specialist', Versatility: 'Wildcard', 'Live performance': 'Wildcard',
+  };
   const sizes = [3, 5, 6, 8, 10];
   const timers = [0, 15, 30, 60];
   const difficulties = ['Casual', 'Competitive', 'Expert'];
@@ -54,8 +59,10 @@ const DraftRules = (() => {
     if (roster.length < 2) return 55;
     const specialties = new Set(roster.flatMap(artist => rosterProfile([artist]).slice(0, 2).map(({ key }) => key)));
     const styles = new Set(roster.map(artist => artist.subgenre));
-    return clamp(52 + 34 * Math.min(1, specialties.size / (roster.length + 2)) +
-      12 * Math.min(1, styles.size / roster.length));
+    const collaborations = roster.reduce((total, artist, index) => total +
+      roster.slice(index + 1).filter(other => artist.collaborators?.includes(other.id)).length, 0);
+    return clamp(52 + 28 * Math.min(1, specialties.size / (roster.length + 2)) +
+      12 * Math.min(1, styles.size / roster.length) + Math.min(7, 3 * collaborations));
   }
 
   function roundScore(category, artist, roster, priorities) {
@@ -113,7 +120,7 @@ const DraftRules = (() => {
     return standings.sort((a, b) => b.wins - a.wins || b.total - a.total);
   }
 
-  return { attributes, challenges, personalities, categories, sizes, timers, difficulties, clamp, average,
+  return { attributes, challenges, personalities, categories, roles, sizes, timers, difficulties, clamp, average,
     shuffle, order, fit, rosterProfile, chemistry, roundScore, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
 })();
 
