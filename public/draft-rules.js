@@ -46,6 +46,7 @@ const DraftRules = (() => {
     Math.floor(pick / count) % 2 ? count - 1 - pick % count : pick % count);
 
   function fit(artist, priorities) {
+    if (Number.isFinite(artist.challengeFit)) return artist.challengeFit;
     return average(priorities.map((key, index) => artist.ratings[key] * (priorities.length - index))) *
       (2 / (priorities.length + 1));
   }

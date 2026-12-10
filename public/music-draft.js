@@ -92,7 +92,7 @@
 
   function defaults() {
     return { genres: [...metadata.genres.filter(genre => genre !== 'All genres')], era: 'All Time',
-      popularity: 'Balanced mix', challenge: Object.keys(rules.challenges)[0], size: 5, timer: 0,
+      evaluation: 'Career', popularity: 'Balanced mix', challenge: Object.keys(rules.challenges)[0], size: 5, timer: 0,
       difficulty: 'Competitive', order: 'random', showdown: 'score',
       participants: [{ name: 'Player 1', label: 'Side A Records', cpu: false },
         { name: 'CPU 1', label: 'After Hours Records', cpu: true }] };
@@ -224,7 +224,7 @@
         ({ name: name.value.trim(), label: label.value.trim(), cpu, position: positions[index] ?? index }));
       lineup.sort((a, b) => a.position - b.position);
       start({ genres: choices.filter(input => input.checked).map(input => input.value),
-        era: era.value, popularity: popularity.value, challenge: challenge.value, size: Number(size.value), timer: Number(timer.value),
+        evaluation: 'Career', era: era.value, popularity: popularity.value, challenge: challenge.value, size: Number(size.value), timer: Number(timer.value),
         difficulty: difficulty.value, order: order.value, showdown: showdown.value,
         ...(challenge.value === 'Custom Draft Challenge' ? { priorities: priorityFields.map(input => input.value).filter(Boolean) } : {}),
         participants: lineup.map(({ name, label, cpu }) => ({ name, label, cpu })) }, error, form);
@@ -392,7 +392,8 @@
       detail.append(node('header', 'draft-artist', rankingArtwork(artist),
         node('div', '', focusTarget(text('h3', artist.name)), text('p', `${artist.subgenre} · ${artist.popularity}`))),
       text('p', `${rules.roles[rules.rosterProfile([artist])[0].key]} · Challenge fit ${Math.round(rules.fit(artist, state.priorities))} · Chemistry with this roster ${rules.chemistry([...rosterFor(index), artist])}`),
-      traits, text('p', 'Ratings are subjective game values based on curated examples and catalog tags.'));
+      traits, text('p', `Overall ability ${artist.ability ?? Math.round(rules.average(Object.values(artist.ratings)))} · ${artist.ratingSource ?? 'Original draft ratings'}`),
+      text('p', 'Ratings are subjective game values. Sparse tags receive conservative estimates.'));
       if (!player.cpu) {
         const isWatching = watchlist.includes(artist.id);
         const watch = button(isWatching ? 'Remove from Watchlist' : 'Add to Watchlist', () => {
