@@ -337,3 +337,22 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 - Local Chrome playthroughs completed a solo draft and showdown at 1440, 390, and 320 pixels, resumed saved progress, and drew a fresh rematch. A separate three-human game completed manual-order drafting and all seven voting rounds with no self-votes.
 - Local Chrome with mocked YouTube frames switched between three distinct clips in one iframe, removed it on timer expiry, and opened the existing game setup controls. Live YouTube playback and the deployed steps remain pending.
 - The existing catalog and championship checks passed.
+
+## Music Draft front-office verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| MDF01 | Compare Michael Jackson, Miley Cyrus, and NBA YoungBoy in Career rating search. | Hitmaking is 99 for Michael Jackson and 91 for Miley Cyrus. NBA YoungBoy has 94 versatility. Defaults stay stable. | Pending |
+| MDF02 | Open an artist in two challenges and inspect draft intelligence. | Career attributes stay consistent, while challenge fit and draft value reflect the objective and available board. CPU projections are labeled estimates. | Pending |
+| MDF03 | Draft at least two artists, then inspect the roster and shortlist. | Label identity, strengths, weaknesses, remaining archetypes, and ratings reflect the available artists and actual roster. | Pending |
+| MDF04 | Sign one free agent and attempt another replacement for the same label. | The first signing updates the roster and transaction wire. A second replacement is unavailable. | Pending |
+| MDF05 | Propose a player-to-player trade, save at handoff, reload, resume, and accept. | Both artist cards and projected impact are visible. The trade swaps the artists between current rosters. | Pending |
+| MDF06 | Offer a CPU a deal that weakens its roster, then start another draft and look for CPU offers. | The CPU can decline weak offers. When it proposes a mutual improvement for a human, the player can accept or skip. | Pending |
+| MDF07 | Enter an override, start a Prime or Current draft, and play through the showdown. Reset the override for the next game. | The first draft freezes the custom values. Curated variants and career fallbacks are labeled. The next draft uses defaults after reset. | Pending |
+| MDF08 | Finish a showdown after making a trade or signing. | Only final roster members can represent the label. Challenge Fit awards two standings points in simulated scoring. | Pending |
+
+### Music Draft front-office local verification
+
+- Automated Express checks audited stable core ratings for all 1,510 catalog artists, verified curated coverage across 11 genres, and checked example calibration, popularity independence for technical ratings, challenge fit, custom input validation, and legacy scoring.
+- Six-label simulations exercised every roster size. Endpoint checks covered accepted free-agent and trade replay, duplicate and invalid actions, valid final roster representatives, and browser/server scoring parity.
+- Local Chrome completed solo drafts with free-agent replacements, resume, rematch, and the showdown at 1440, 390, and 320 pixels. A three-human game exercised the custom rating editor, a confirmed trade after saving and reloading at the handoff, and all seven voting rounds. A mobile test used mocked YouTube frames for Another Song and timer cleanup. Deployed and live playback checks remain pending.

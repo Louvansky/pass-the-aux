@@ -194,10 +194,23 @@ Choose **Music Draft** on the homepage. **Quick Draft** starts a five-artist sna
 
 Each challenge changes the eligible artist pool or lets you set your own scoring priorities. The draft board balances selected genres and popularity tiers and favors artists outside recent boards. Use the artist room to compare ratings, listen with the existing YouTube player, and add artists to your watchlist. A timed-out turn locks an automatic pick. Narrow challenges may require a smaller roster.
 
-The **Record Label Showdown** has seven categories. Each artist can represent their label up to the ceiling of seven divided by roster size. Challenge fit is the weighted average of the configured priorities, weighted 3/2/1 or 2/1. The standard category score is 78% of the lead rating, 17% challenge fit, and 5% roster chemistry. The Chemistry category uses 75% roster chemistry and 25% representative versatility. Chemistry rewards complementary top attributes, style variety, and exact feature credits in the sourced catalog. Ratings are subjective game values derived from curated overrides and catalog tags.
+### Ratings and roster decisions
 
-Three to six human players can use local voting instead. Each player casts one ballot for another label per category. Standings sort by category wins, then total points or votes. Equal scores at the top share the win.
+The previous estimator used fixed low baselines for sparse tags and used popularity to inflate several headline ratings. New drafts use 38 individually curated profiles in [data/draft-ratings.json](data/draft-ratings.json), covering all 11 genres. Across the rest of the catalog, conservative estimates start near the low-to-mid 70s and use positive tag evidence. Popularity tier informs estimated commercial appeal, while technical attributes use separate inputs. Production and live performance estimates are conservative where evidence is sparse. Overall ability is the average of the ten attributes, independent of challenge and roster.
 
+The scale runs from below 60 for a significant weakness through 60–69 limited, 70–79 above average, 80–87 very good, 88–92 elite, 93–96 exceptional, and 97–99 generational. Challenge fit is a separate 0–100 value based on weighted challenge priorities and thematic suitability. Draft value also considers overall ability, roster needs, projected chemistry, and archetype scarcity. CPU-only availability estimates simulate eight possible draft runs. Human picks can change the outcome.
+
+Career is the default. Prime and Current apply curated period adjustments where available and clearly label career fallbacks. Current omits explicitly marked catalog entries. It does not infer retirement from age or silence. Current overrides use documented activity, including the 2026 Grammy coverage for [Kendrick Lamar](https://www.grammy.com/live-blog/2026-grammy-awards/) and [Bad Bunny](https://www.grammy.com/albums/debi-tirar-mas-fotos/). Custom ratings are opt-in and stored in the browser. Reset an individual artist or all overrides from setup. Each draft saves its own rating settings, and previously saved classic drafts retain their original scoring.
+
+After the final pick, each label can replace one artist with a free agent and make one one-for-one trade. Preview each offer to see attribute gains, losses, and estimated roster impact. Human recipients confirm on the shared device. CPU labels evaluate challenge fit, lineup gaps, archetype coverage, and chemistry before accepting or proposing deals. The server rebuilds the final rosters from the draft and transaction history before it scores the showdown.
+
+### Showdown scoring
+
+Each artist can represent their label up to the ceiling of seven divided by roster size. For new simulated drafts, five standard categories use 90% of the lead attribute and 10% roster chemistry. The Chemistry category uses 75% roster chemistry and 25% representative versatility. Challenge Fit uses 93% fit and 7% chemistry and awards two category standings points. Other categories award one. Challenge priorities are weighted 3/2/1 or 2/1 before thematic adjustments. Chemistry rewards complementary top attributes, style variety, and exact feature credits in the sourced catalog. Totals break ties in category standings points.
+
+Three to six human players can choose voting instead. Each player casts one ballot for another label per category. Winning or tying a category earns one point, and total ballots break ties. Equal standings at the top share the win.
+
+- `GET /api/draft/artists?q=…&evaluation=Career` returns up to ten catalog matches and their default ratings for the selected evaluation.
 - `POST /api/draft` validates setup and returns the eligible draw, ordered participants, priorities, and draw seed. Insufficient pools return HTTP 422.
-- `POST /api/draft/showdown` takes the setup in draft order, draw seed, ordered artist IDs, and showdown representatives or ballots. It reconstructs the draw, checks roster membership and usage, and returns category scores and standings.
-- Run `npm run check:draft` for local API and scoring checks.
+- `POST /api/draft/showdown` validates the saved setup, seed, ordered picks, optional roster transactions, and showdown representatives or ballots. It checks final roster membership and representative usage.
+- Run `npm run check:draft` for the local rating, draft, transaction, and scoring checks.

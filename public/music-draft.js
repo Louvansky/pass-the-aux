@@ -311,6 +311,7 @@
     });
     evaluation.addEventListener('change', () => { turn++; result.replaceChildren(); error.textContent = ''; });
     editor.append(text('p', 'Prime and Current use curated period data where available and show a career fallback elsewhere.'),
+      text('p', 'Rating scale: 97–99 generational, 93–96 exceptional, 88–92 elite, 80–87 very good, 70–79 above average, 60–69 limited, below 60 significant weakness.'),
       node('label', 'draft-motion', useCustom, 'Use my custom ratings this draft'),
       field('Search artist ratings', query), node('div', 'draft-actions', button('Search Ratings', searchRatings),
         button('Reset All Ratings', () => {
@@ -597,11 +598,13 @@
       const candidates = remaining.map(artist => ({ artist, ...rules.draftValue(artist, roster, remaining, state.priorities) }))
         .sort((a, b) => b.value - a.value);
       const archetypes = Map.groupBy(remaining, rules.archetype);
+      const steals = candidates.slice(0, 8).filter(({ artist }) => ['Underrated', 'Emerging', 'Regional'].includes(artist.popularity)).slice(0, 2);
       const opponentNeeds = state.lineup.flatMap((opponent, rival) => {
         const identity = rules.identity(rosterFor(rival));
         return rival !== index && identity ? [`${opponent.label} · ${identity.weak.key}`] : [];
       });
       scouting.append(text('p', `Scout recommends ${candidates.slice(0, 3).map(({ artist }) => artist.name).join(', ')}`),
+        ...(steals.length ? [text('p', `Potential value picks · ${steals.map(({ artist }) => artist.name).join(', ')}`)] : []),
         text('p', `By archetype · ${[...archetypes].map(([name, entries]) => `${name} ${entries.length}`).join(' / ')}`),
         text('p', opponentNeeds.length ? `Opponent needs · ${opponentNeeds.join(' / ')}` : 'Opponent needs appear as rosters take shape.'),
         text('p', projection.picks.length ? `Possible CPU picks · ${projection.picks.join(' / ')}` : 'No CPU picks projected before your next turn.'));
@@ -720,17 +723,18 @@
           state.proposals[index] = true;
           save();
         }
-        if (cpu && partnerImpact < .35) {
+        if (cpu && !rules.cpuAcceptsTrade(partnerImpact)) {
           status.textContent = `${state.lineup[other].label} rejected the deal. It does not improve their roster enough.`;
           editor.querySelector('[data-accept]').disabled = true;
           return;
         }
         if (move.type === 'trade' && !cpu && !incoming) {
-          editor.replaceChildren(text('p', `Pass the device to ${state.lineup[other].name} to review the deal.`),
-            button('Review Offer', () => showOffer(move, { incoming: true }), 'draft-primary'),
-            button('Cancel', () => { render(); focusHeading(); }));
+          state.pendingTrade = move;
+          save();
+          humanHandoff(move);
           return;
         }
+        delete state.pendingTrade;
         if (!apply(move)) {
           status.textContent = 'That deal is no longer available.';
           return;
@@ -741,6 +745,8 @@
       const confirm = button(move.type === 'sign' ? 'Confirm Replacement' : cpu ? 'Send Trade Offer' : incoming ? 'Accept Trade' : 'Propose Trade', accept, 'draft-primary');
       confirm.dataset.accept = 'true';
       const cancel = button(move.type === 'sign' ? 'Cancel' : 'Reject / Cancel Trade', () => {
+        delete state.pendingTrade;
+        save();
         if (player.cpu) advance();
         else { render(); focusHeading(); }
       });
@@ -748,6 +754,13 @@
         move.type === 'sign' ? 'Review free-agent replacement' : 'Review the trade'),
       preview, note, status, node('div', 'draft-actions', confirm, cancel));
       actions.hidden = true;
+    }
+
+    function humanHandoff(proposal) {
+      actions.hidden = true;
+      editor.replaceChildren(text('p', `Pass the device to ${state.lineup[proposal.partner].name} to review the deal.`),
+        button('Review Offer', () => showOffer(proposal, { incoming: true }), 'draft-primary'),
+        button('Cancel', () => { delete state.pendingTrade; save(); render(); focusHeading(); }));
     }
 
     function cpuHandoff(proposal) {
@@ -785,6 +798,8 @@
       }, 200);
       return;
     }
+
+    if (state.pendingTrade) { humanHandoff(state.pendingTrade); return; }
 
     function configure(type) {
       const give = dropdown('give', own.map(artist => ({ label: artist.name, value: artist.id })), own[0].id);

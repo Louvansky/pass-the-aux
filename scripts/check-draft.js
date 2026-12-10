@@ -4,6 +4,9 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const app = require('../server');
 const rules = require('../public/draft-rules');
+const artistCatalog = require('../data/artists.json');
+const curated = require('../data/draft-ratings.json');
+const { rateArtist, challengeFit } = require('../draft-ratings');
 const { genreNames, entryGenres } = require('../music-genres');
 
 const participants = Array.from({ length: 6 }, (_, index) =>
@@ -25,7 +28,7 @@ async function run() {
     return data;
   };
 
-  async function play(options) {
+  async function play(options, manage = false) {
     const { board, seed, lineup, priorities } = await post('/api/draft', options);
     assert.equal(new Set(board.map(artist => artist.id)).size, board.length);
     assert.equal(new Set(lineup.filter(player => player.cpu).map(player => player.personality)).size,
@@ -38,6 +41,15 @@ async function run() {
       rosters[player].push(artist);
       return artist.id;
     });
+    const moves = [];
+    if (manage) {
+      moves.push({ type: 'sign', player: 0, give: rosters[0][0].id, receive: remaining[0].id },
+        { type: 'trade', player: 0, partner: 1, give: remaining[0].id, receive: rosters[1][0].id });
+      const managed = rules.rosterMoves(picks, moves, lineup.length, options.size, board.map(artist => artist.id));
+      assert(!managed.error);
+      assert.equal(new Set(managed.rosters.flat()).size, picks.length);
+      managed.rosters.forEach((ids, player) => { rosters[player] = ids.map(id => board.find(artist => artist.id === id)); });
+    }
     const rounds = [];
     const used = new Map();
     for (let index = 0; index < rules.categories.length; index++) {
@@ -51,7 +63,7 @@ async function run() {
         { votes: lineup.map((_, index) => (index + 1) % lineup.length) } : {}) });
     }
     const payload = { settings: { ...options, participants: lineup.map(({ name, label, cpu }) => ({ name, label, cpu })) },
-      seed, picks, rounds };
+      seed, picks, moves, rounds };
     const result = await post('/api/draft/showdown', payload);
     result.rounds.forEach(({ category, scores }, index) => {
       assert.equal(category, rules.categories[index]);
@@ -62,6 +74,42 @@ async function run() {
   }
 
   try {
+    assert.equal(rules.cpuAcceptsTrade(-3), false);
+    assert.equal(rules.cpuAcceptsTrade(.4), true);
+    const testRounds = [[90, 80], [58, 65], [50, 60], [90, 88], [83, 81], [75, 82], [60, 92]];
+    assert.equal(rules.scoreMatch(testRounds, 2, true)[0].wins, 5);
+    const byId = new Map(artistCatalog.map(artist => [artist.id, artist]));
+    assert(Object.entries(curated).every(([id, record]) => byId.has(id) && record.career.length === rules.attributes.length));
+    assert.deepEqual(new Set(Object.keys(curated).map(id => byId.get(id).genre)), new Set(genreNames));
+    for (const artist of artistCatalog) {
+      const career = rateArtist(artist, { evaluation: 'Career' });
+      for (const value of Object.values(career.ratings)) assert(Number.isInteger(value) && value >= 1 && value <= 99);
+      assert.deepEqual(career.ratings, rateArtist(artist, { evaluation: 'Career', challenge: 'Ultimate Trap Roster' }).ratings);
+      const loweredTier = rateArtist({ ...artist, popularity: 'Underrated' }, { evaluation: 'Career' });
+      for (const key of ['Lyricism', 'Emotion', 'Versatility', 'Storytelling']) assert.equal(career.ratings[key], loweredTier.ratings[key]);
+    }
+    const michael = byId.get('artist-michael-jackson');
+    assert.equal(rateArtist(michael, {}).ratings.Hitmaking, 99);
+    assert.equal(rateArtist(michael, { evaluation: 'Current' }).eligible, false);
+    assert.equal(rateArtist(michael, { evaluation: 'Prime' }).ratings.Melody, 99);
+    const future = byId.get('artist-future');
+    assert.equal(challengeFit({ ...future, ...rateArtist(future, {}) }, 'trap', ['Production', 'Hitmaking'], true), 99);
+    assert.equal(challengeFit({ ...michael, ...rateArtist(michael, {}) }, 'trap', ['Production', 'Hitmaking'], false), 35);
+    const newer = await play({ ...settings, evaluation: 'Career', overrides: {
+      'artist-michael-jackson': { Production: 77 },
+    } }, true);
+    const badMove = structuredClone(newer.payload);
+    badMove.moves[1].receive = badMove.moves[1].give;
+    await post('/api/draft/showdown', badMove, 400);
+    const duplicateSign = structuredClone(newer.payload);
+    duplicateSign.moves.push({ type: 'sign', player: 0, give: duplicateSign.moves[1].receive, receive: duplicateSign.moves[0].give });
+    await post('/api/draft/showdown', duplicateSign, 400);
+    await post('/api/draft', { ...settings, evaluation: 'Prime', overrides: { 'artist-michael-jackson': { Melody: 100 } } }, 400);
+    await post('/api/draft', { ...settings, evaluation: 'Career', overrides: { 'unknown-artist': { Melody: 92 } } }, 400);
+    const lookup = await fetch(root + '/api/draft/artists?q=Michael%20Jackson&evaluation=Career');
+    assert.equal((await lookup.json()).artists[0].ratings.Hitmaking, 99);
+    const badLookup = await fetch(root + '/api/draft/artists?q=&evaluation=Career');
+    assert.equal(badLookup.status, 400);
     assert.deepEqual(rules.order(3, 3), [0, 1, 2, 2, 1, 0, 0, 1, 2]);
     const profiles = new Set();
     for (const challenge of Object.keys(rules.challenges)) {
@@ -82,7 +130,7 @@ async function run() {
     assert(board.every(artist => entryGenres(artist, multi).length));
     const later = await post('/api/draft', { ...settings, genres: multi, recent: board.map(artist => artist.id) });
     assert(!later.board.some(artist => board.some(previous => previous.id === artist.id)));
-    for (const size of rules.sizes) await play({ ...settings, size, participants, order: 'random' });
+    for (const size of rules.sizes) await play({ ...settings, size, participants, order: 'random', evaluation: 'Career' });
     const { payload } = await play(settings);
     const duplicate = structuredClone(payload);
     duplicate.picks[1] = duplicate.picks[0];
@@ -110,6 +158,7 @@ async function run() {
     await post('/api/draft', 'x'.repeat(29 * 1024), 413, true);
     await post('/api/draft', '{}', 415, true, 'text/plain');
     console.log('Music Draft API passed: 12 challenges, 11 genres, genre balance, recency, five roster sizes, six players, voting, scoring parity, and bad inputs.');
+    console.log('Rating and management audit passed: 1,510 career ratings, 11 curated genres, calibration anchors, period fallback, overrides, and server trade replay.');
   } finally {
     server.close();
   }

@@ -202,6 +202,8 @@ const DraftRules = (() => {
     return rosterQuality(next, priorities) - rosterQuality(roster, priorities);
   }
 
+  const cpuAcceptsTrade = expectedGain => expectedGain >= .35;
+
   const usageLimit = size => Math.ceil(categories.length / size);
 
   function cpuRepresentative(available, roster, categoryIndex, priorities, difficulty, random = Math.random) {
@@ -226,7 +228,7 @@ const DraftRules = (() => {
   }
 
   return { attributes, challenges, personalities, categories, roles, archetype, overall, identity, draftValue, sizes, timers, difficulties, clamp, average,
-    shuffle, order, fit, rosterProfile, chemistry, roundScore, rosterMoves, moveImpact, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
+    shuffle, order, fit, rosterProfile, chemistry, roundScore, rosterMoves, moveImpact, cpuAcceptsTrade, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
 })();
 
 if (typeof module !== 'undefined') module.exports = DraftRules;
