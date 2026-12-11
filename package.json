@@ -6,6 +6,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node server.js",
+    "check:album": "node scripts/check-album.js",
     "check:draft": "node scripts/check-draft.js",
     "check:catalog": "node scripts/check-catalog.js",
     "check:championship": "node scripts/check-championship.js",

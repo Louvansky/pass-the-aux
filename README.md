@@ -220,3 +220,27 @@ Three to six human players can choose voting instead. Each player casts one ball
 - `POST /api/draft` validates setup and returns the eligible draw, ordered participants, priorities, and draw seed. Insufficient pools return HTTP 422.
 - `POST /api/draft/showdown` validates the saved setup, seed, ordered picks, optional roster transactions, and showdown representatives or ballots. It checks final roster membership and representative usage.
 - Run `npm run check:draft` for the local rating, draft, transaction, and scoring checks.
+
+## Build Your Dream Album
+
+Open **Build Your Dream Album** from the game selection. Choose one of 14 briefs, five budgets, and a 7-, 10-, 12-, 15-, or 18-track format. A session supports 2–6 executives with at least one human. Three or more humans sharing a device can select voting. The game hides previous work during the handoff.
+
+Pick a primary audience and optional secondary audience in the brief. Hire one lead artist, up to three producers, and up to six optional guests. Year, genre, and popularity filters narrow the artist market. Audition existing catalog songs in the shared YouTube player. Then generate an editable fictional tracklist, move tracks by dragging or with the move buttons, and choose the singles, cover palette, and campaign. Use listening sessions to compare target audiences before releasing. A release can be saved, remixed from a copy, or exported as a cover or review PNG.
+
+All booking prices, attributes, reviews, chart positions, and audience figures are gameplay values. Producer skills are editorial ratings and credits are fictional session assignments. The catalog includes producers such as Teo Macero and Jean Hérard “Richie” Richard. [Miles Davis official archive](https://www.milesdavis.com/person/teo-macero/) · [KEMA profile](https://kemawards.com/atis/richie/)
+
+### Results and audience fit
+
+- Track attributes combine artist skills, a producer specialty match, guest blend, track purpose, mood, and recording investment with diminishing returns. Sequencing rewards an intentional opener, closer, varied purposes, and transitions that bridge large energy changes.
+- The 18 audience profiles weight different traits and genre affinity. Track responses account for core fan expectations, while album reception factors in singles, cohesion, the expansion strategy, and the selected rollout. Audience reach uses fictional size and discovery values, promotional fit, and release momentum. Loyalty and replay behavior affect retention. Marketing can move reach without improving track quality or critic projections.
+- The overall challenge score uses 58% challenge execution, 29% target satisfaction, and 13% creative quality. Challenge execution uses the brief’s three priorities weighted 3/2/1. With two audiences, target satisfaction uses a 73/27 split. Critic, fan, retention, expansion, and commercial scores are shown separately.
+- Release uncertainty is limited to seeded adjustments of up to two points on individual reported measures. CPU executives plan their projects against the same budget and scoring rules using different preferences and spending priorities. A release with no features still qualifies for the overall win.
+
+### Album API
+
+- `POST /api/album/setup` validates the session settings and returns a seed plus the producer catalog.
+- `POST /api/album/artists` searches a paginated artist market within the selected filters.
+- `POST /api/album/preview` validates a complete project and returns track and audience projections plus the budget breakdown.
+- `POST /api/album/release` validates all human projects and optional ballots, constructs budget-checked CPU opponents, and returns reviews and showdown standings.
+
+Run `npm run check:album` for the local API test suite.

@@ -384,10 +384,14 @@
       const fit = r.round(r.mean(goals.map(key => artist.ratings[r.traits[key]] ?? 74)));
       const collaborators = state.producers.filter(producer => producer.genres.some(genre => r.genresFor(artist).includes(genre)))
         .sort((a, b) => b.skills.quality - a.skills.quality).slice(0, 3);
+      const leadCredit = p().lead ? r.artistCost(state.artists[p().lead]) : 0;
+      const featureCredit = p().features.includes(artist.id) ? r.artistCost(artist, true) : 0;
+      const priceAfter = remaining() + leadCredit + featureCredit - r.artistCost(artist);
       const scout = panel(artist.name, text('p', `${artist.archetype} · ${artist.subgenre} · ${artist.ratingSource}`),
         text('p', `Brief fit ${fit} · Versatility ${artist.ratings.Versatility} · Commercial appeal ${artist.ratings['Commercial appeal']}`),
         text('p', artist.assessment || skills.slice(0, 3).map(([key, score]) => `${key} ${score}`).join(' / ')),
         text('p', collaborators.length ? `Try with ${collaborators.map(item => item.name).join(', ')} based on genre.` : 'The house studio team can cover this sound.'),
+        text('p', priceAfter >= 0 ? `Budget after signing as lead · ${r.dollars(priceAfter)}` : 'Signing as lead would exceed the budget.'),
         actions(button(`Sign Lead · ${r.dollars(r.artistCost(artist))}`, () => setLead(artist), 'album-primary'),
           button(`Sign Feature · ${r.dollars(r.artistCost(artist, true))}`, () => addGuest(artist))));
       if (preview) stopPreview();
@@ -490,8 +494,8 @@
         node('span', '', trackTitle, purposeLabel), current));
       row.open = trackOpen === index;
       row.addEventListener('toggle', () => { if (row.open) trackOpen = index; });
-      const note = node('div', 'album-track-note');
-      note.dataset.trackNote = String(index);
+      const trackNote = node('div', 'album-track-note');
+      trackNote.dataset.trackNote = String(index);
       const handle = node('span', 'album-track-handle', 'Drag to reorder');
       handle.draggable = true;
       handle.addEventListener('dragstart', event => {
@@ -520,14 +524,13 @@
         field('Featured artist', choose(optional(p().features.map(id => ({ value: id, label: state.artists[id].name })), 'Solo'),
           track.feature, value => updateTrack(index, 'feature', value))),
         field('Recording investment ($1,000s)', number(track.investment, 150, value => {
-          if (value - track.investment > remaining()) { noteMessage('That recording investment exceeds the remaining budget.'); return false; }
+          if (value - track.investment > remaining()) { note('That recording investment exceeds the remaining budget.'); return false; }
           updateTrack(index, 'investment', value);
           return true;
         })),
-        actions(up, down, handle)), note);
+        actions(up, down, handle)), trackNote);
       return row;
     });
-    function noteMessage(message) { if (status) status.textContent = message; }
     return panel('The tracklist', actions(button('Generate a Starting Tracklist', () => {
       if (!window.confirm('Replace the current tracklist and recording investments?')) return;
       p().tracks = r.generatedTracks(state.settings, p());
@@ -592,14 +595,17 @@
     const meter = root.querySelector('.album-budget meter');
     if (meter) meter.value = Math.max(0, budget() - remaining());
     if (!projection?.isConnected) return;
-    const result = r.projectAlbum(p(), catalog(), state.settings);
+    const draft = !p().tracks.length && p().lead && p().producers.length
+      ? { ...p(), tracks: r.generatedTracks(state.settings, p()) }
+      : p();
+    const result = r.projectAlbum(draft, catalog(), state.settings);
     if (!result) {
       projection.replaceChildren(text('p', 'Sign your lead and production team, then build a tracklist to see audience feedback.'));
       return;
     }
     const receptions = [p().audience, p().secondaryAudience].filter(Boolean);
-    projection.replaceChildren(node('div', 'album-metrics',
-      ...receptions.map(audience => metric(audience, `${result.receptions[audience].satisfaction}/100`)),
+    projection.replaceChildren(...(draft === p() ? [] : [text('p', 'Starter-track estimate based on your signed talent and creative brief.')]),
+      node('div', 'album-metrics', ...receptions.map(audience => metric(audience, `${result.receptions[audience].satisfaction}/100`)),
       metric('Core fanbase', `${result.receptions['Core artist fanbase'].satisfaction}/100`),
       metric('Projected reach', `${result.reach}/100`), metric('Cohesion', `${result.cohesion}/100`)),
       text('p', `Sequence ${result.sequence}/100 · Artistic quality ${result.creative}/100 · Challenge execution ${result.challenge}/100`));

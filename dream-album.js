@@ -4,7 +4,7 @@ const { randomBytes } = require('node:crypto');
 const artists = require('./data/artists.json');
 const producerData = require('./data/album-producers.json');
 const { categories, matchesEntryEra, draftArtist } = require('./music');
-const { genreNames, entryGenres, validateGenres } = require('./music-genres');
+const { entryGenres, validateGenres } = require('./music-genres');
 const { rateArtist } = require('./draft-ratings');
 const { archetype } = require('./public/draft-rules');
 const rules = require('./public/album-rules');
@@ -81,4 +81,4 @@ function studioArtists(body) {
   }) };
 }
 
-module.exports = { studioSetup, studioArtists, eligibleArtists, validateSetup, producerMap, byId, object, allowed, name, int, known, unique };
+module.exports = { studioSetup, studioArtists, eligibleArtists, validateSetup, producerMap, allowed, name, int, known, unique };

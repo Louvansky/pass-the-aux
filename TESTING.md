@@ -372,3 +372,23 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 - Express checks covered the expanded rating set, cross-challenge stability, separate popularity and technical inputs, CPU trap recognition, legacy draft compatibility, and existing transaction and scoring validation.
 - Local Chrome completed draft, roster management, showdown, rematch, and results at 1440, 390, and 320 pixels with no page overflow on the results screen. Graphic previews rendered at 1080×1080 and 1080×1920 with art requests blocked. A vertical PNG download passed.
 - Shared-device voting and trade resume passed. Another Song and playback cleanup passed with mocked YouTube frames. Deployed checks and live playback remain pending.
+
+## Dream Album manual verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DA01 | Start an Independent heartbreak project and use a sub-$500,000 roster. Try an unaffordable investment. | Legal expenses update the remaining budget. An unaffordable edit is rejected. | Pending |
+| DA02 | Filter the artist market to Haitian Kompa or Afrobeats. Inspect a matching lead and audition catalog songs. | Matching results show cost and strengths. Playback uses existing verified clips or search fallbacks. | Pending |
+| DA03 | Generate a 12-track project, rename two tracks, drag one, and move another with the keyboard-accessible controls. | Track titles and positions update. The selected singles follow the corresponding tracks. | Pending |
+| DA04 | Compare a Heartbreak listening session with Club and party crowds, then change the campaign. | Feedback names tracks from the current album, and promotion behaves differently across audiences. | Pending |
+| DA05 | Hire two producers and toggle the optional studio package. | The package reduces producer cost and lowers creativity slightly on out-of-direction tracks. | Pending |
+| DA06 | Complete a solo release with CPU executives, then inspect competing albums and awards. | The simulated projects follow the same budget and show categories, receptions, and standings. | Pending |
+| DA07 | Play with three human executives and enable voting. | Each ballot excludes its own project, and everyone can inspect the competing tracklists. | Pending |
+| DA08 | Save an active project on a phone, reload, finish the album, save it, and start a remix. | Active edits return after reload, graphics export, and the remix keeps the original saved release. | Pending |
+
+### Local Dream Album verification
+
+- The Express suite passed across all 11 genre filters, five album lengths, all 18 audience profiles, 14 configured briefs, and CPU fields of up to six executives. It checked campaign targeting, scoring separation, sequencing, seeded replay, vote validation, and malformed or oversized requests.
+- Chrome completed solo studio playthroughs at 1440, 390, and 320 pixels. Checks covered budget rejection, editing and reordering, listening feedback, resume, releases, PNG export with remote images blocked, and remixing while preserving the original. A separate desktop check dragged a track and confirmed its lead-single assignment followed it.
+- A three-human, 390-pixel run verified private handoffs, tracklist inspection, ballot restrictions, and tied standings. Music Draft and championship regression checks passed.
+- Live YouTube and deployed manual verification are pending.
