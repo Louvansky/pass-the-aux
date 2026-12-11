@@ -337,13 +337,19 @@
     renderStudio();
   }
   function changeProducer(id, add) {
-    if (add && (p().producers.length >= 3 || catalog().producers.get(id).cost > remaining())) {
+    const cost = catalog().producers.get(id).cost * (p().event ? .82 : 1);
+    if (add && (p().producers.length >= 3 || Math.ceil(cost) > remaining())) {
       note('This producer exceeds the three-producer limit or remaining budget.'); return;
     }
-    if (add) p().producers.push(id);
-    else p().producers = p().producers.filter(entry => entry !== id);
-    if (!p().producers.includes(p().executive)) p().executive = p().producers[0] ?? '';
+    const original = { producers: p().producers, event: p().event };
+    p().producers = add ? [...p().producers, id] : p().producers.filter(entry => entry !== id);
     if (p().producers.length < 2) p().event = '';
+    if (remaining() < 0) {
+      Object.assign(p(), original);
+      note('Dropping the studio package would exceed the budget. Lower another investment first.');
+      return;
+    }
+    if (!p().producers.includes(p().executive)) p().executive = p().producers[0] ?? '';
     p().tracks.forEach(track => { if (!p().producers.includes(track.producer)) track.producer = p().executive; });
     save();
     renderStudio();
@@ -747,7 +753,7 @@
     } catch (failure) { note(failure.message); }
   }
 
-  function downloadGraphic(album, coverOnly) {
+  async function downloadGraphic(album, coverOnly) {
     const [dark, light] = r.palettes[album.project.cover];
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
@@ -760,10 +766,20 @@
     gradient.addColorStop(1, light);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 1080, canvas.height);
+    const image = await draftSharePortrait(rankingArtworkSource(album.lead));
+    if (image) {
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(690, 452, 218, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 472, 234, 436, 436);
+      ctx.restore();
+    }
     ctx.strokeStyle = light;
     for (let i = 0; i < 8; i++) {
       ctx.beginPath();
-      ctx.arc(690, 452, 160 + i * 36, 0, Math.PI * 2);
+      ctx.arc(690, 452, (image ? 224 : 145) + i * 22, 0, Math.PI * 2);
       ctx.stroke();
     }
     const line = (value, y, size, color = '#fff4ed') => {
@@ -822,10 +838,10 @@
           `Strongest track · ${project.tracks[response.strongest].title}. This audience values ${r.audiences[name][0].join(', ')}.`),
         text('p', `Reach ${response.reach}/100 · Retention ${response.retention}/100`));
     })), node('div', 'album-metrics', metric('Retention', `${album.retention}/100`), metric('Audience expansion', `${album.expansion}/100`)));
-    const share = fold('Shareable graphics', actions(button('Download Album Cover', () => {
-      try { downloadGraphic(album, true); } catch (error) { note(error.message); }
-    }), button('Download Review Graphic', () => {
-      try { downloadGraphic(album, false); } catch (error) { note(error.message); }
+    const share = fold('Shareable graphics', actions(button('Download Album Cover', async () => {
+      try { await downloadGraphic(album, true); } catch (error) { note(error.message); }
+    }), button('Download Review Graphic', async () => {
+      try { await downloadGraphic(album, false); } catch (error) { note(error.message); }
     })));
     const human = !album.cpu;
     const tools = actions(...(human ? [button('Save Album Locally', () => note(saveRelease(entry, selected)), 'album-primary'),
