@@ -9,7 +9,7 @@ const { generateDraft, scoreDraft, searchDraftArtists } = require('./music-draft
 
 const album = require('./dream-album');
 const { previewAlbum } = require('./album-project');
-const { releaseAlbums } = require('./album-release');
+const { releaseAlbums, releaseDeluxe } = require('./album-release');
 
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
@@ -116,8 +116,14 @@ app.post('/api/album/preview', requireJson, parseDraft, (request, response) => {
   response.json(result);
 });
 
-app.post('/api/album/release', requireJson, express.json({ limit: '40kb', inflate: false }), (request, response) => {
+app.post('/api/album/release', requireJson, express.json({ limit: '64kb', inflate: false }), (request, response) => {
   const result = releaseAlbums(request.body);
+  if (result.error) return response.status(400).json(result);
+  response.json(result);
+});
+
+app.post('/api/album/deluxe', requireJson, parseDraft, (request, response) => {
+  const result = releaseDeluxe(request.body);
   if (result.error) return response.status(400).json(result);
   response.json(result);
 });

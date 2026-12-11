@@ -392,3 +392,21 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 - Chrome completed solo studio playthroughs at 1440, 390, and 320 pixels. Checks covered budget rejection, editing and reordering, listening feedback, resume, releases, PNG export with remote images blocked, and remixing while preserving the original. A separate desktop check dragged a track and confirmed its lead-single assignment followed it.
 - A three-human, 390-pixel run verified private handoffs, tracklist inspection, ballot restrictions, and tied standings. Music Draft and championship regression checks passed.
 - Live YouTube and deployed manual verification are pending.
+
+## Dream Album credits, tracklists, and deluxe verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DAE01 | Start Major Label at 15 tracks. Sign Drake and attempt to hire several elite producers and premium features. | Drake commits 42 of 100 credits. Remaining and reserved credits update, and unaffordable deals are rejected. | Pending |
+| DAE02 | Switch between a solo EP and a 25-track double album with the same budget. Add, cut, and drag tracks. | Recording and mastering expenses change with track count. The budget stays fixed, and singles follow the moved tracks. | Pending |
+| DAE03 | Assign a guest to two tracks on a single-song deal, then choose a three-song bundle. | The limit blocks the second assignment until the contract covers it. | Pending |
+| DAE04 | Use bulk tracklist tools and designate four distinct singles. Split a 25-track project into two discs. | Edits update projections immediately. Both discs and singles appear in the release tracklist. | Pending |
+| DAE05 | Finish a release with credits remaining. Start a deluxe and add 3–10 tracks. | Costs come from the same budget. Original tracks stay locked, the archive keeps the original scores, and the deluxe shows differences. | Pending |
+| DAE06 | Finish a release with little budget left and try to open a deluxe. | The studio explains why the remaining credits cannot cover three bonus tracks. | Pending |
+
+### Local verification
+
+- Five scripted builds covered Independent solo, Established production-first, Major Label commercial, Superstar feature-heavy, and Sandbox long solo. The 49-credit production-first build reached a 92 peak track score and 61 reach. The 76-credit commercial build peaked at 83 on tracks and reached 95 commercially.
+- Express checks passed for 11 genres, all budget tiers, flexible lengths, multi-single validation, producer and guest limits, oversized bodies, CPU budgets, and deluxe immutability.
+- Chrome checks passed at 1440, 390, and 320 pixels for the budget, saving, adding and cutting tracks, listening feedback, and a four-track deluxe that preserved the original release. A 390-pixel playthrough also verified a 25-track double album, bulk moods, four singles, and a same-length CPU rival.
+- Music Draft and championship regression checks passed. Deployed manual checks remain pending.

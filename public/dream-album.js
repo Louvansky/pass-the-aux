@@ -36,9 +36,14 @@
   };
   const sessionId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const p = () => state.projects[state.turn];
-  const catalog = () => ({ artists: new Map(Object.entries(state.artists)), producers: new Map(state.producers.map(producer => [producer.id, producer])) });
-  const budget = () => r.budgets[state.settings.budget];
-  const remaining = () => budget() - r.totalCost(p(), catalog()) - (!p().tracks.length ? state.settings.length * 4 : 0);
+  const catalog = () => ({ artists: new Map(Object.entries(state.artists)), producers: new Map(state.producers.map(producer => [producer.id, producer])), minLead: state.minLead });
+  const budget = () => r.budgetFor(state.settings.budget);
+  const ledger = () => r.budgetStatus(p(), catalog(), state.settings);
+  const remaining = () => ledger().discretionary;
+  const minimumTracks = () => state.deluxe ? state.deluxe.original.tracks.length + 3 : 5;
+  const maximumTracks = () => state.deluxe ? Math.min(40, state.deluxe.original.tracks.length + 10) : 30;
+  const lockedTracks = () => state.deluxe?.original.tracks.length ?? 0;
+  const price = (amount, entry) => entry?.result?.economy === 'credits' || !entry ? r.credits(amount) : '$' + (amount * 1000).toLocaleString('en-US');
   const text = (tag, value) => textElement(tag, value);
   const node = (tag, className, ...children) => {
     const element = document.createElement(tag);
@@ -153,11 +158,22 @@
   function renderSetup() {
     const saved = read(key, null);
     const savedAlbums = read(historyKey, []);
-    const settings = setupDefaults ?? { challenge: keys(r.challenges)[0], budget: 'Independent', length: 7,
+    const settings = setupDefaults ?? { challenge: keys(r.challenges)[0], budget: 'Independent', length: 15,
       genres: categories.genres.filter(genre => genre !== 'All genres'), era: 'All Time',
       popularity: 'Balanced mix', players: ['Executive 1'], cpus: 1, voting: false, events: true };
+    const budgetName = settings.budget === 'Unlimited' ? 'Sandbox' : settings.budget;
+    let preset = keys(r.presets).find(key => settings.length >= r.presets[key][0] && settings.length <= r.presets[key][1]);
+    const trackCount = choose(r.lengths, settings.length, value => { scout.length = Number(value); });
+    const changePreset = value => {
+      preset = value;
+      const [min, max] = r.presets[preset];
+      if (scout.length < min || scout.length > max) scout.length = preset === 'Standard album' ? 15 : min;
+      [...trackCount.options].forEach(option => { option.hidden = option.disabled = Number(option.value) < min || Number(option.value) > max; });
+      trackCount.value = scout.length;
+    };
     const chosen = new Set(settings.genres);
-    const scout = { ...settings, players: [...settings.players] };
+    const scout = { ...settings, budget: budgetName, players: [...settings.players] };
+    changePreset(preset);
     let audience = 'General music listeners';
     let secondary = '';
     let busy = false;
@@ -193,7 +209,7 @@
       try {
         const data = await request('/api/album/setup', next);
         if (current !== epoch) return;
-        state = { id: sessionId(), settings: next, seed: data.seed, producers: data.producers, artists: {}, projects:
+        state = { id: sessionId(), settings: next, seed: data.seed, producers: data.producers, minLead: data.minLead, economy: 'credits', artists: {}, projects:
           next.players.map((_, i) => r.newProject(i === 0 ? audience : 'General music listeners', i === 0 ? secondary : '')),
           turn: 0, step: 0, phase: 'studio', votes: [] };
         setupDefaults = next;
@@ -207,7 +223,7 @@
       state = saved;
       render(true);
     })) : saved ? panel('Unfinished session', text('p', saved.settings.challenge),
-      actions(button('Resume Session', () => { state = saved; resetTalent(); render(true); }, 'album-primary'),
+      actions(button('Resume Session', () => { resume(saved); }, 'album-primary'),
         button('Discard Session', () => {
           if (!window.confirm('Discard the unfinished album session?')) return;
           write(key, null);
@@ -221,8 +237,8 @@
       savedProject, archive,
       grid(panel('The brief',
         field('Album challenge', choose(keys(r.challenges), scout.challenge, set('challenge'))),
-        field('Fictional budget', choose(options(keys(r.budgets), name => `${name} · ${r.dollars(r.budgets[name])}`), scout.budget, set('budget'))),
-        grid(field('Track count', choose(r.lengths, scout.length, value => { scout.length = Number(value); })),
+        field('Fictional budget', choose(options(keys(r.budgets), name => `${name} · ${r.credits(r.budgets[name])}`), scout.budget, set('budget'))),
+        grid(field('Project preset', choose(keys(r.presets), preset, changePreset)), field('Exact track count', trackCount),
           field('Artist era', choose(categories.eras, scout.era, set('era')))),
         field('Artist popularity', choose(categories.artistPopularity, scout.popularity, set('popularity'))),
         actions(button('All genres', () => toggleGenres(true)), button('Clear', () => toggleGenres(false))),
@@ -236,8 +252,30 @@
       feedback, actions(start, button('Return Home', goHome))))], true);
   }
 
+  function resume(saved) {
+    state = saved;
+    if (!state.economy && !['results', 'vote'].includes(state.phase)) {
+      state.economy = 'credits';
+      if (state.settings.budget === 'Unlimited') state.settings.budget = 'Sandbox';
+      state.projects.forEach(project => {
+        for (const key of ['marketing', 'video', 'artwork', 'campaignSpend']) project[key] = Math.round(project[key] / 30);
+        project.tracks.forEach(track => { track.investment = Math.min(12, Math.round(track.investment / 12)); });
+        project.producerContracts = Object.fromEntries(project.producers.map(id => [id, 'Executive']));
+        project.featureContracts = Object.fromEntries(project.features.map(id => [id, 'Three-song bundle']));
+        project.extraSingles ??= [];
+        project.discBreak ??= null;
+      });
+      if (state.phase === 'release') { state.phase = 'studio'; state.step = 1; }
+      save();
+    }
+    resetTalent();
+    render(true);
+    if (state.phase === 'studio' && remaining() < 0) note('This saved draft now uses credits. Adjust the talent or tracklist to fit the new budget.');
+  }
+
   function resetTalent() { search = ''; boardPage = 0; audition = undefined; trackOpen = -1; }
   function navStep(step) {
+    if (state.deluxe && step < 2) return;
     if (step > state.step && !ready(state.step)) return;
     state.step = step;
     save();
@@ -247,13 +285,15 @@
     if (step === 0 && (!p().title.trim() || p().audience === p().secondaryAudience || p().direction === p().secondaryDirection)) {
       note('Enter an album title and choose distinct audiences and directions.'); return false;
     }
-    if (step === 1 && (!p().lead || !p().producers.length || !p().executive || remaining() < 0)) {
-      note('Sign a lead artist and at least one producer within the budget.'); return false;
+    if (step === 1 && (!p().lead || !p().producers.length || !p().executive || r.licensed(p()) < (p().tracks.length || state.settings.length) || remaining() < 0)) {
+      note('Sign a lead and enough producer coverage for every track within the budget.'); return false;
     }
-    if (step === 2 && (p().tracks.length !== state.settings.length || p().tracks.some(track => !track.title.trim() || !track.producer) || remaining() < 0)) {
+    if (step === 2 && (p().tracks.length < minimumTracks() || p().tracks.length > maximumTracks() || p().tracks.some(track => !track.title.trim() || !track.producer) ||
+      p().producers.some(id => !r.canUse(p(), 'producer', id)) || p().features.some(id => !r.canUse(p(), 'feature', id)) || remaining() < 0)) {
       note('Complete all tracks using signed producers and stay within budget.'); return false;
     }
-    if (step === 3 && (p().single === p().secondSingle || remaining() < 0)) {
+    if (step === 3 && (new Set([p().single, ...(p().secondSingle === null ? [] : [p().secondSingle]), ...(p().extraSingles ?? [])]).size !==
+      1 + Number(p().secondSingle !== null) + (p().extraSingles?.length ?? 0) || remaining() < 0)) {
       note('Choose distinct singles and stay within budget.'); return false;
     }
     return true;
@@ -265,14 +305,15 @@
     else refreshProjection();
   }
   function spend(property, cost) {
-    if (cost - p()[property] > remaining()) { note('That investment exceeds the remaining budget.'); return false; }
+    if (state.deluxe && cost < state.deluxe.original[property]) { note('The original release already committed those credits.'); return false; }
+    if (cost - p()[property] > Math.max(0, remaining())) { note('That investment exceeds the remaining budget.'); return false; }
     update(property, cost);
     return true;
   }
   function sessionNav() {
     return actions(...stages.map((name, index) => {
       const control = button(name, () => navStep(index));
-      control.disabled = index > state.step + 1;
+      control.disabled = index > state.step + 1 || Boolean(state.deluxe && index < 2);
       if (index === state.step) control.setAttribute('aria-current', 'step');
       return control;
     }));
@@ -315,46 +356,48 @@
     return display;
   }
 
+  function transact(change, message, redraw = true) {
+    const before = remaining();
+    const snapshot = copyData(p());
+    change();
+    if (remaining() < Math.min(0, before)) {
+      state.projects[state.turn] = snapshot;
+      note(message);
+      return false;
+    }
+    save();
+    if (redraw) renderStudio();
+    else refreshProjection();
+    return true;
+  }
   function setLead(artist) {
-    const former = p().lead ? r.artistCost(state.artists[p().lead]) : 0;
-    const recovered = p().features.includes(artist.id) ? r.artistCost(artist, true) : 0;
-    if (r.artistCost(artist) - former - recovered > remaining()) { note('The lead would exceed this budget.'); return; }
     state.artists[artist.id] = artist;
-    p().lead = artist.id;
-    p().features = p().features.filter(id => id !== artist.id);
-    p().tracks.forEach(track => { if (track.feature === artist.id) track.feature = ''; });
-    save();
-    renderStudio();
+    transact(() => {
+      p().lead = artist.id;
+      p().features = p().features.filter(id => id !== artist.id);
+      delete p().featureContracts[artist.id];
+      p().tracks.forEach(track => { if (track.feature === artist.id) track.feature = ''; });
+    }, 'That lead would use credits reserved for mandatory production.');
   }
-  function addGuest(artist) {
+  function addGuest(artist, plan) {
     if (artist.id === p().lead || p().features.includes(artist.id)) return;
-    if (p().features.length >= 6 || r.artistCost(artist, true) > remaining()) {
-      note('This feature exceeds the six-guest limit or remaining budget.'); return;
-    }
+    if (p().features.length >= 6) { note('This project already has six signed guests.'); return; }
     state.artists[artist.id] = artist;
-    p().features.push(artist.id);
-    save();
-    renderStudio();
+    transact(() => { p().features.push(artist.id); p().featureContracts[artist.id] = plan; },
+      'That feature would use credits reserved for mandatory production.');
   }
-  function changeProducer(id, add) {
-    const cost = catalog().producers.get(id).cost * (p().event ? .82 : 1);
-    if (add && (p().producers.length >= 3 || Math.ceil(cost) > remaining())) {
-      note('This producer exceeds the three-producer limit or remaining budget.'); return;
-    }
-    const original = { producers: p().producers, event: p().event };
-    p().producers = add ? [...p().producers, id] : p().producers.filter(entry => entry !== id);
-    if (p().producers.length < 2) p().event = '';
-    if (remaining() < 0) {
-      Object.assign(p(), original);
-      note('Dropping the studio package would exceed the budget. Lower another investment first.');
-      return;
-    }
-    if (!p().producers.includes(p().executive)) p().executive = p().producers[0] ?? '';
-    p().tracks.forEach(track => { if (!p().producers.includes(track.producer)) track.producer = p().executive; });
-    save();
-    renderStudio();
+  function changeProducer(id, add, plan) {
+    if (add && p().producers.length >= 3) { note('This project already has three producers.'); return; }
+    transact(() => {
+      p().producers = add ? [...p().producers, id] : p().producers.filter(entry => entry !== id);
+      if (add) p().producerContracts[id] = plan;
+      else delete p().producerContracts[id];
+      if (p().producers.length < 2) p().event = '';
+      if (!p().producers.includes(p().executive)) p().executive = p().producers[0] ?? '';
+      const choices = p().producers.filter(candidate => r.producerPlan(p(), candidate) === 'Executive');
+      p().tracks.forEach(track => { if (!p().producers.includes(track.producer)) track.producer = choices[0] ?? ''; });
+    }, 'This producer change would leave too few credits to finish the album.');
   }
-
   function artistCard(artist, descriptor, action) {
     const control = button('', action, 'album-tile');
     control.append(rankingArtwork(artist), node('span', '', text('strong', artist.name),
@@ -365,14 +408,26 @@
     const lead = state.artists[p().lead];
     const market = node('div', 'album-talent');
     const stage = panel('Artist roster', lead ? node('div', 'album-lead', rankingArtwork(lead),
-      node('div', '', text('strong', lead.name), text('p', `Lead artist · ${r.dollars(r.artistCost(lead))}`),
+      node('div', '', text('strong', lead.name), text('p', `Lead artist · ${r.credits(r.artistCost(lead))}`),
         text('p', `Core fan expectations · ${r.corePriorities(lead).map(pretty).join(' / ')}`))) : text('p', 'Choose the voice at the center of your album.'),
-    p().features.length ? actions(...p().features.map(id => button(`Release ${state.artists[id].name}`, () => {
-      p().features = p().features.filter(entry => entry !== id);
-      p().tracks.forEach(track => { if (track.feature === id) track.feature = ''; });
-      save();
-      renderStudio();
-    }))) : text('p', 'No guests signed. A solo album is eligible for the overall competition.'));
+    p().features.length ? node('div', 'album-stack', ...p().features.map(id => {
+      const artist = state.artists[id];
+      return node('div', 'album-producer', field(`Feature contract for ${artist.name}`, choose(options(keys(r.featurePlans),
+        plan => `${plan} · ${r.credits(r.featureCost(artist, plan))}`), r.featurePlan(p(), id), plan => {
+        if (p().tracks.filter(track => track.feature === id).length > r.featurePlans[plan]) {
+          renderStudio(); note('Reassign guest appearances before choosing a smaller contract.'); return;
+        }
+        if (!transact(() => { p().featureContracts[id] = plan; }, 'This feature would exceed the budget.')) {
+          renderStudio(); note('This feature would exceed the budget.');
+        }
+      })), button(`Release ${artist.name}`, () => {
+        p().features = p().features.filter(entry => entry !== id);
+        delete p().featureContracts[id];
+        p().tracks.forEach(track => { if (track.feature === id) track.feature = ''; });
+        save();
+        renderStudio();
+      }));
+    })) : text('p', 'No guests signed. A solo album is eligible for the overall competition.'));
     const artistFilter = string(search, 80, value => { search = value; }, 'search');
     artistFilter.addEventListener('keydown', event => {
       if (event.key === 'Enter') { boardPage = 0; load(); }
@@ -385,15 +440,17 @@
       const collaborators = state.producers.filter(producer => producer.genres.some(genre => r.genresFor(artist).includes(genre)))
         .sort((a, b) => b.skills.quality - a.skills.quality).slice(0, 3);
       const leadCredit = p().lead ? r.artistCost(state.artists[p().lead]) : 0;
-      const featureCredit = p().features.includes(artist.id) ? r.artistCost(artist, true) : 0;
-      const priceAfter = remaining() + leadCredit + featureCredit - r.artistCost(artist);
+      const featureCredit = p().features.includes(artist.id) ? r.featureCost(artist, r.featurePlan(p(), artist.id)) : 0;
+      const reservedLead = p().lead ? 0 : state.minLead ?? 0;
+      const priceAfter = remaining() + leadCredit + featureCredit + reservedLead - r.artistCost(artist);
       const scout = panel(artist.name, text('p', `${artist.archetype} · ${artist.subgenre} · ${artist.ratingSource}`),
         text('p', `Brief fit ${fit} · Versatility ${artist.ratings.Versatility} · Commercial appeal ${artist.ratings['Commercial appeal']}`),
         text('p', artist.assessment || skills.slice(0, 3).map(([key, score]) => `${key} ${score}`).join(' / ')),
         text('p', collaborators.length ? `Try with ${collaborators.map(item => item.name).join(', ')} based on genre.` : 'The house studio team can cover this sound.'),
-        text('p', priceAfter >= 0 ? `Budget after signing as lead · ${r.dollars(priceAfter)}` : 'Signing as lead would exceed the budget.'),
-        actions(button(`Sign Lead · ${r.dollars(r.artistCost(artist))}`, () => setLead(artist), 'album-primary'),
-          button(`Sign Feature · ${r.dollars(r.artistCost(artist, true))}`, () => addGuest(artist))));
+        text('p', priceAfter >= 0 ? `Budget after signing as lead · ${r.credits(priceAfter)}` : 'Signing as lead would exceed the budget.'),
+        actions(button(`Sign Lead · ${r.credits(r.artistCost(artist))}`, () => setLead(artist), 'album-primary'),
+          button(`Sign Single-Song Feature · ${r.credits(r.artistCost(artist, true))}`, () => addGuest(artist, 'Single song')),
+          button(`Sign Three-Song Bundle · ${r.credits(r.featureCost(artist, 'Three-song bundle'))}`, () => addGuest(artist, 'Three-song bundle'))));
       if (preview) stopPreview();
       market.querySelector('.album-scout')?.remove();
       scout.classList.add('album-scout');
@@ -414,7 +471,7 @@
         const response = await request('/api/album/artists', { settings: state.settings, query: search, page: boardPage });
         if (turn !== searchTurn || current !== epoch || !results.isConnected) return;
         const page = node('div', 'album-market-grid', ...response.artists.map(artist =>
-          artistCard(artist, `${artist.genre} · ${r.dollars(r.artistCost(artist))} lead`, () => scoutArtist(artist))));
+          artistCard(artist, `${artist.genre} · ${r.credits(r.artistCost(artist))} lead`, () => scoutArtist(artist))));
         const previous = button('Previous', () => { boardPage--; load(); });
         const next = button('Next', () => { boardPage++; load(); });
         previous.disabled = boardPage === 0;
@@ -431,20 +488,28 @@
     });
     const producerList = node('div', 'album-producers');
     const producerOptions = choose(optional(sorted.filter(producer => !p().producers.includes(producer.id))
-      .map(producer => ({ value: producer.id, label: `${producer.name} · ${r.dollars(producer.cost)} • ${producer.genres.join('/') || 'Flexible'}` })), 'Select a producer'), '', id => {
+      .map(producer => ({ value: producer.id, label: `${producer.name} · ${r.credits(r.producerCost(producer))} executive • ${producer.genres.join('/') || 'Flexible'}` })), 'Select a producer'), '', id => {
       const item = state.producers.find(entry => entry.id === id);
       quote.replaceChildren(...(item ? [text('p', `Quality ${item.skills.quality} · Cohesion ${item.skills.cohesion} · Atmosphere ${item.skills.atmosphere} · Experimentation ${item.skills.experiment} · Versatility ${item.skills.versatility} · Commercial ${item.skills.commercial}`),
-        button(`Hire ${item.name}`, () => changeProducer(item.id, true), 'album-primary')] : []));
+        ...keys(r.producerPlans).map(plan => button(`Hire ${item.name} · ${plan} · ${r.credits(r.producerCost(item, plan))}`,
+          () => changeProducer(item.id, true, plan), plan === 'Executive' ? 'album-primary' : ''))] : []));
     });
     const quote = node('div', 'album-producer-quote');
     for (const id of p().producers) {
       const producer = catalog().producers.get(id);
       producerList.append(node('div', 'album-producer',
-        node('div', '', text('strong', producer.name), text('small', `${r.dollars(producer.cost)} · ${producer.genres.join('/') || 'Flexible'}`)),
+        node('div', '', text('strong', producer.name), text('small', `${r.producerPlan(p(), id)} · ${r.credits(r.producerCost(producer, r.producerPlan(p(), id)))} · ${producer.genres.join('/') || 'Flexible'}`),
+          field(`Contract for ${producer.name}`, choose(keys(r.producerPlans), r.producerPlan(p(), id), plan => {
+            const count = p().tracks.filter(track => track.producer === id).length;
+            if (count > r.producerPlans[plan]) { renderStudio(); note('Reassign tracks before choosing a smaller contract.'); return; }
+            if (!transact(() => { p().producerContracts[id] = plan; }, 'This contract would exceed the budget.')) {
+              renderStudio(); note('This contract would exceed the budget.');
+            }
+          }))),
         button('Remove', () => changeProducer(id, false))));
     }
     const event = state.settings.events && p().producers.length >= 2 ?
-      fold('Fictional event · studio package', text('p', 'Bundle two or more producers for an 18% discount. The package uses one studio workflow, so left-field tracks have slightly less room to experiment.'),
+      fold('Fictional event · studio package', text('p', 'Bundle two or more producers for up to 18% off, rounded to whole credits. The package uses one studio workflow, so left-field tracks have slightly less room to experiment.'),
         field('Accept studio package', check(p().event === 'Studio package', active => {
           if (!active) {
             const previous = p().event;
@@ -464,30 +529,128 @@
           ({ value: id, label: catalog().producers.get(id).name })), p().executive, value => update('executive', value)))] : []), event)));
   }
 
+  function preserveSingles(change) {
+    const old = [p().single, p().secondSingle, ...p().extraSingles].map(index => p().tracks[index]);
+    change();
+    const next = old.map(track => p().tracks.indexOf(track));
+    p().single = Math.max(0, next[0]);
+    p().secondSingle = next[1] >= 0 && next[1] !== p().single ? next[1] : null;
+    p().extraSingles = next.slice(2).filter(index => index >= 0 && index !== p().single && index !== p().secondSingle);
+  }
   function moveTrack(from, to) {
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || !p().tracks[from] || !p().tracks[to]) return;
-    const first = p().tracks[p().single];
-    const second = p().tracks[p().secondSingle];
-    const [track] = p().tracks.splice(from, 1);
-    p().tracks.splice(to, 0, track);
-    p().single = p().tracks.indexOf(first);
-    p().secondSingle = second ? p().tracks.indexOf(second) : null;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || from < lockedTracks() || to < lockedTracks() ||
+        !p().tracks[from] || !p().tracks[to]) return;
+    preserveSingles(() => p().tracks.splice(to, 0, ...p().tracks.splice(from, 1)));
     trackOpen = to;
     save();
     renderStudio();
     root.querySelectorAll('.album-track summary')[to]?.focus();
   }
+  function baseProducer() {
+    return p().producers.find(id => r.producerPlans[r.producerPlan(p(), id)] >
+      p().tracks.filter(track => track.producer === id).length) ?? '';
+  }
+  function newTrack(index, bonus = false) {
+    return { title: bonus ? `Bonus Session ${index - lockedTracks() + 1}` : `Studio Session ${index + 1}`,
+      purpose: bonus ? 'Bonus track' : 'Storytelling record', mood: p().direction,
+      feature: '', producer: baseProducer(), investment: 0 };
+  }
   function updateTrack(index, key, value) {
+    if (index < lockedTracks()) return;
+    if (['producer', 'feature'].includes(key) && value) {
+      const plan = key === 'producer' ? r.producerPlans[r.producerPlan(p(), value)] : r.featurePlans[r.featurePlan(p(), value)];
+      const used = p().tracks.filter((track, location) => location !== index && track[key] === value).length;
+      if (used >= plan) { renderStudio(); note('That contract has no unused track slots.'); return; }
+    }
     p().tracks[index][key] = value;
     save();
     refreshProjection();
   }
+  function adjustDiscs(previousLength = 0) {
+    if (p().tracks.length < 23) p().discBreak = null;
+    else if (p().discBreak === null && previousLength < 23) p().discBreak = Math.floor(p().tracks.length / 2);
+    else if (p().discBreak !== null) p().discBreak = Math.min(p().discBreak, p().tracks.length - 5);
+  }
+  function removeTrack(index) {
+    if (index < lockedTracks() || p().tracks.length <= minimumTracks()) return;
+    const previous = p().tracks.length;
+    preserveSingles(() => p().tracks.splice(index, 1));
+    adjustDiscs(previous);
+    trackOpen = Math.min(index, p().tracks.length - 1);
+    save();
+    renderStudio();
+  }
+
+  function trackControls() {
+    const producers = p().producers.map(id => ({ value: id, label: catalog().producers.get(id).name }));
+    let choice = p().executive;
+    let mood = p().direction;
+    const split = p().tracks.length >= 23 ? field('Disc 2 starts at track', choose(optional(options(
+      Array.from({ length: p().tracks.length - 9 }, (_, index) => index + 5), n => n + 1), 'Single disc'),
+      p().discBreak ?? '', value => update('discBreak', value ? Number(value) : null, true))) : '';
+    const add = button('Add Track', () => {
+      if (p().tracks.length >= maximumTracks()) return;
+      if (state.deluxe && !baseProducer()) { note('Extend a producer agreement for more bonus tracks.'); return; }
+      const index = p().tracks.length;
+      trackOpen = index;
+      if (transact(() => { p().tracks.push(newTrack(index, Boolean(state.deluxe))); adjustDiscs(index); },
+        'There are not enough credits to record, mix, master and produce another track.')) {
+        root.querySelectorAll('.album-track summary')[index]?.focus();
+      }
+    }, 'album-primary');
+    add.disabled = p().tracks.length >= maximumTracks();
+    const bulk = fold('Bulk tracklist tools', grid(
+      field('Bulk producer', choose(producers, choice, value => { choice = value; })),
+      field('Bulk mood', choose(keys(r.directions), mood, value => { mood = value; }))),
+    actions(button('Assign Producer to Editable Tracks', () => {
+      const fixed = p().tracks.slice(0, lockedTracks()).filter(track => track.producer === choice).length;
+      if (fixed + p().tracks.length - lockedTracks() > r.producerPlans[r.producerPlan(p(), choice)]) {
+        note('Choose an executive producer contract for this many tracks.'); return;
+      }
+      p().tracks.slice(lockedTracks()).forEach(track => { track.producer = choice; });
+      save();
+      renderStudio();
+    }), button('Apply Mood to Editable Tracks', () => {
+      p().tracks.slice(lockedTracks()).forEach(track => { track.mood = mood; });
+      save();
+      renderStudio();
+    })));
+    const generate = button('Generate a Starting Tracklist', () => {
+      if (!window.confirm('Replace the editable tracks and their recording investments?')) return;
+      if (lockedTracks()) {
+        const length = p().tracks.length;
+        p().tracks = p().tracks.slice(0, lockedTracks());
+        while (p().tracks.length < length) p().tracks.push(newTrack(p().tracks.length, true));
+        p().extraSingles = p().extraSingles.filter(index => index < lockedTracks());
+      } else {
+        p().tracks = r.generatedTracks(state.settings, p(), p().tracks.length);
+        p().single = 1;
+        p().secondSingle = null;
+        p().extraSingles = [];
+      }
+      trackOpen = -1;
+      save();
+      renderStudio();
+    });
+    const extend = state.deluxe ? p().producers.filter(id => r.producerPlan(p(), id) !== 'Executive').map(id => {
+      const producer = catalog().producers.get(id);
+      const extra = r.producerCost(producer) - r.producerCost(producer, r.producerPlan(p(), id));
+      return button(`Extend ${producer.name} · up to ${r.credits(extra)}`, () => transact(() => {
+        p().producerContracts[id] = 'Executive';
+      }, 'This producer extension exceeds the remaining budget.'));
+    }) : [];
+    const advice = node('div', 'album-track-advice');
+    advice.dataset.trackAdvice = 'true';
+    return node('div', 'album-stack', actions(add, generate, ...extend), split, bulk, advice);
+  }
+
   function tracklist() {
-    if (!p().tracks.length) { p().tracks = r.generatedTracks(state.settings, p()); save(); }
+    if (!p().tracks.length) { p().tracks = r.generatedTracks(state.settings, p()); adjustDiscs(); save(); }
     const tracks = p().tracks.map((track, index) => {
+      const locked = index < lockedTracks();
       const numberLabel = text('span', String(index + 1).padStart(2, '0'));
       const trackTitle = text('strong', track.title);
-      const purposeLabel = text('small', track.purpose);
+      const purposeLabel = text('small', `${track.purpose}${locked ? ' · Original release' : ''}`);
       const current = text('b', '—');
       current.dataset.trackScore = String(index);
       const row = node('details', 'album-track', node('summary', '', numberLabel,
@@ -497,7 +660,7 @@
       const trackNote = node('div', 'album-track-note');
       trackNote.dataset.trackNote = String(index);
       const handle = node('span', 'album-track-handle', 'Drag to reorder');
-      handle.draggable = true;
+      handle.draggable = !locked;
       handle.addEventListener('dragstart', event => {
         dragIndex = index;
         event.dataTransfer.setData('text/plain', String(index));
@@ -513,33 +676,40 @@
       });
       const up = button('Move up', () => moveTrack(index, index - 1));
       const down = button('Move down', () => moveTrack(index, index + 1));
-      up.disabled = index === 0;
+      up.disabled = index <= lockedTracks();
+      const remove = button('Remove Track', () => removeTrack(index));
+      remove.disabled = p().tracks.length <= minimumTracks();
+      const replace = button('Replace with Alternate Take', () => {
+        const priorities = [...r.audiences[p().audience][0], ...r.challenges[state.settings.challenge]];
+        const options = keys(r.purposes).filter(purpose => purpose !== track.purpose &&
+          !['Intro', 'Outro'].includes(purpose)).sort((a, b) => r.purposes[b].filter(value => priorities.includes(value)).length -
+          r.purposes[a].filter(value => priorities.includes(value)).length);
+        Object.assign(track, { title: `Alternate Take ${index + 1}`, purpose: options[0],
+          mood: p().secondaryDirection || p().direction, feature: '', investment: 0 });
+        save();
+        renderStudio();
+      });
+      if (locked) { row.append(trackNote); return row; }
       down.disabled = index === p().tracks.length - 1;
       row.append(grid(
         field('Track title', string(track.title, 72, value => { updateTrack(index, 'title', value); trackTitle.textContent = value || 'Untitled'; })),
         field('Purpose', choose(keys(r.purposes), track.purpose, value => { updateTrack(index, 'purpose', value); purposeLabel.textContent = value; })),
         field('Mood', choose(keys(r.directions), track.mood, value => updateTrack(index, 'mood', value))),
-        field('Producer', choose(p().producers.map(id => ({ value: id, label: catalog().producers.get(id).name })), track.producer,
+        field('Producer', choose(optional(p().producers.map(id => ({ value: id, label: catalog().producers.get(id).name })), 'Unassigned'), track.producer,
           value => updateTrack(index, 'producer', value))),
         field('Featured artist', choose(optional(p().features.map(id => ({ value: id, label: state.artists[id].name })), 'Solo'),
           track.feature, value => updateTrack(index, 'feature', value))),
-        field('Recording investment ($1,000s)', number(track.investment, 150, value => {
-          if (value - track.investment > remaining()) { note('That recording investment exceeds the remaining budget.'); return false; }
+        field('Recording investment (credits)', number(track.investment, 12, value => {
+          if (value - track.investment > Math.max(0, remaining())) { note('That recording investment exceeds the remaining budget.'); return false; }
           updateTrack(index, 'investment', value);
           return true;
         })),
-        actions(up, down, handle)), trackNote);
+        actions(up, down, handle, replace, remove)), trackNote);
       return row;
     });
-    return panel('The tracklist', actions(button('Generate a Starting Tracklist', () => {
-      if (!window.confirm('Replace the current tracklist and recording investments?')) return;
-      p().tracks = r.generatedTracks(state.settings, p());
-      p().single = 1;
-      p().secondSingle = null;
-      trackOpen = -1;
-      save();
-      renderStudio();
-    })), ...tracks);
+    return panel(`The tracklist · ${p().tracks.length} tracks`, trackControls(),
+      ...tracks.flatMap((track, index) => p().discBreak === index ? [text('h3', 'Disc 2'), track] :
+        p().discBreak && index === 0 ? [text('h3', 'Disc 1'), track] : [track]));
   }
 
   function rollout() {
@@ -547,12 +717,21 @@
     const projected = r.projectAlbum(p(), catalog(), state.settings);
     const currentSingle = projected?.receptions[p().audience].strongest;
     const pricing = [['marketing', 'Marketing'], ['video', 'Music video'], ['artwork', 'Album artwork'], ['campaignSpend', 'Campaign funding']];
+    const lead = choose(singleOptions, p().single, value => update('single', Number(value)));
+    const second = choose(optional(singleOptions), p().secondSingle ?? '', value => update('secondSingle', value === '' ? null : Number(value)));
+    lead.disabled = second.disabled = Boolean(state.deluxe);
     const controls = panel('Release desk',
-      grid(field('Lead single', choose(singleOptions, p().single, value => update('single', Number(value)))),
-        field('Second single', choose(optional(singleOptions), p().secondSingle ?? '', value => update('secondSingle', value === '' ? null : Number(value)))),
-        field('Release strategy', choose(keys(r.releases), p().release, value => update('release', value))),
-        field('Promotional channel', choose(keys(r.campaigns), p().campaign, value => update('campaign', value))),
-        ...pricing.map(([key, label]) => field(`${label} ($1,000s)`, number(p()[key], 1500, cost => spend(key, cost))))),
+      grid(field('Lead single', lead), field('Second single', second),
+        ...[0, 1, 2].map(index => field(`Additional single ${index + 1}`, choose(optional(singleOptions),
+          p().extraSingles[index] ?? '', value => {
+            const next = [...p().extraSingles];
+            if (value === '') next.splice(index, 1);
+            else next[index] = Number(value);
+            update('extraSingles', next.filter(Number.isInteger), true);
+          }))),
+        ...(state.deluxe ? [] : [field('Release strategy', choose(keys(r.releases), p().release, value => update('release', value))),
+          field('Promotional channel', choose(keys(r.campaigns), p().campaign, value => update('campaign', value)))]),
+        ...pricing.map(([key, label]) => field(`${label} (credits)`, number(p()[key], 150, cost => spend(key, cost))))),
       text('p', 'Promotion affects fictional reach. Your mix, performances, and sequencing determine the artistic score.'));
     const feedback = node('div', 'album-feedback');
     const sessionAudience = choose(keys(r.audiences), p().audience, () => {});
@@ -568,11 +747,12 @@
           text('p', `“${p().tracks[view.weakest].title}” drew the weakest response. ${view.campaignMatch ?
             'The promotional channel already matches this audience.' : 'Try a more relevant promotional channel if reaching this group is important.'}`));
       }), feedback));
-    if (state.settings.events && Number.isInteger(currentSingle) && currentSingle !== p().single) {
+    if (!state.deluxe && state.settings.events && Number.isInteger(currentSingle) && currentSingle !== p().single) {
       controls.append(fold('Fictional event · the label wants a different single',
         text('p', `“${p().tracks[currentSingle].title}” tested strongest with ${p().audience.toLowerCase()}. Switching may improve target reception and change which track represents the album commercially.`),
         actions(button('Use the Recommended Single', () => {
           if (p().secondSingle === currentSingle) p().secondSingle = null;
+          p().extraSingles = p().extraSingles.filter(index => index !== currentSingle);
           update('single', currentSingle, true);
         }), button('Keep My Single', event => { event.currentTarget.closest('details').remove(); }))));
     }
@@ -590,17 +770,17 @@
     return node('div', 'album-metric', text('small', label), text('strong', String(value)));
   }
   function refreshProjection() {
-    const budgetIndicator = root.querySelector('.album-budget strong');
-    if (budgetIndicator) budgetIndicator.textContent = r.dollars(remaining());
-    const meter = root.querySelector('.album-budget meter');
-    if (meter) meter.value = Math.max(0, budget() - remaining());
+    const indicator = root.querySelector('.album-budget');
+    if (indicator) drawLedger(indicator);
     if (!projection?.isConnected) return;
     const draft = !p().tracks.length && p().lead && p().producers.length
       ? { ...p(), tracks: r.generatedTracks(state.settings, p()) }
       : p();
     const result = r.projectAlbum(draft, catalog(), state.settings);
     if (!result) {
-      projection.replaceChildren(text('p', 'Sign your lead and production team, then build a tracklist to see audience feedback.'));
+      projection.replaceChildren(text('p', 'Assign signed producers to all tracks to see complete audience feedback.'));
+      root.querySelectorAll('[data-track-score]').forEach(item => { item.textContent = '—'; });
+      root.querySelectorAll('[data-track-note], [data-track-advice]').forEach(item => item.replaceChildren());
       return;
     }
     const receptions = [p().audience, p().secondaryAudience].filter(Boolean);
@@ -609,6 +789,28 @@
       metric('Core fanbase', `${result.receptions['Core artist fanbase'].satisfaction}/100`),
       metric('Projected reach', `${result.reach}/100`), metric('Cohesion', `${result.cohesion}/100`)),
       text('p', `Sequence ${result.sequence}/100 · Artistic quality ${result.creative}/100 · Challenge execution ${result.challenge}/100`));
+    const advice = root.querySelector('[data-track-advice]');
+    if (advice) {
+      const order = result.tracks.map((track, index) => ({ track, index })).filter(({ index }) => index >= lockedTracks());
+      const weak = [...order].sort((a, b) => a.track.overall - b.track.overall)[0];
+      const hit = [...order].sort((a, b) => b.track.hooks - a.track.hooks)[0];
+      const earlier = new Set();
+      const repeats = p().tracks.flatMap((track, index) => {
+        const key = [track.purpose, track.mood, track.producer, track.feature].join('/');
+        const duplicate = earlier.has(key);
+        earlier.add(key);
+        return duplicate && index >= lockedTracks() ? [index] : [];
+      });
+      const candidate = repeats.find(index => index !== p().single) ?? weak?.index;
+      const shortened = copyData(p());
+      if (candidate !== undefined) shortened.tracks.splice(candidate, 1);
+      const savings = candidate === undefined ? 0 : r.totalCost(p(), catalog()) - r.totalCost(shortened, catalog());
+      advice.replaceChildren(text('strong', 'Studio notes'),
+        ...(weak ? [text('p', `Weakest editable track · ${p().tracks[weak.index].title} (${weak.track.overall}/100) · ${pretty(weak.track.weakest)} needs attention.`)] : []),
+        ...(hit ? [text('p', `Potential single · ${p().tracks[hit.index].title} (${hit.track.hooks} hooks).`)] : []),
+        ...(repeats.length ? [text('p', `Similar purpose, mood and credits · tracks ${repeats.slice(0, 8).map(index => index + 1).join(', ')}.`)] : []),
+        ...(p().tracks.length > minimumTracks() && savings > 0 ? [text('p', `Optional cut · ${p().tracks[candidate].title} frees ${r.credits(savings)}. Talent contracts are still committed.`)] : []));
+    }
     for (const score of root.querySelectorAll('[data-track-score]')) {
       score.textContent = `${result.tracks[Number(score.dataset.trackScore)].overall}/100`;
     }
@@ -621,26 +823,36 @@
     }
   }
 
+  function drawLedger(indicator) {
+    const values = ledger();
+    const wasOpen = indicator.querySelector('details')?.open ?? false;
+    const items = () => node('div', 'album-ledger', ...[
+      ['Total budget', values.total], ['Spent', values.spent], ['Available', values.available],
+      ['Reserved to finish', values.reserve], ['Discretionary', values.discretionary], ['Estimated at completion', values.completion],
+    ].map(([label, amount]) => metric(label, r.credits(amount))));
+    const mobile = node('details', 'album-wallet', text('summary', `Discretionary budget · ${r.credits(values.discretionary)}`), items());
+    mobile.open = wasOpen;
+    indicator.replaceChildren(items(), mobile, ...(values.discretionary <= 5 ? [
+      text('p', values.discretionary < 0 ? 'Over budget. Shorten the album or reduce spending before release.' :
+        'Tight budget. Mandatory costs come first. Keep some credits for promotion or a deluxe.') ] : []));
+  }
+
   function renderStudio(scroll = false) {
-    const spending = node('div', 'album-budget', text('span', 'Fictional budget remaining'), text('strong', r.dollars(remaining())));
-    if (Number.isFinite(budget())) {
-      const meter = Object.assign(document.createElement('meter'), { min: 0, max: budget(), value: Math.max(0, budget() - remaining()) });
-      meter.setAttribute('aria-label', 'Fictional budget used');
-      spending.append(meter);
-    }
+    const spending = node('div', 'album-budget');
+    drawLedger(spending);
     status = node('p', 'album-status');
     status.setAttribute('role', 'alert');
     projection = node('div', 'album-projection');
     const content = [vision, talent, tracklist, rollout][state.step]();
     const next = state.step === 3 ? button('Prepare Release', () => {
-      if (![0, 1, 2, 3].every(ready)) return;
+      if (!(state.deluxe ? [2, 3] : [0, 1, 2, 3]).every(ready)) return;
       state.phase = 'release';
       save();
       render(true);
     }, 'album-primary') : button(`Continue to ${stages[state.step + 1]}`, () => navStep(state.step + 1), 'album-primary');
-    const nextActions = actions(...(state.step ? [button('Back', () => navStep(state.step - 1))] : []),
+    const nextActions = actions(...(state.step > (state.deluxe ? 2 : 0) ? [button('Back', () => navStep(state.step - 1))] : []),
       next, button('Save & Return Home', goHome));
-    show([openTitle(stages[state.step], `${state.settings.challenge} · ${state.settings.players[state.turn]}`),
+    show([openTitle(state.deluxe ? `Deluxe · ${stages[state.step]}` : stages[state.step], `${state.settings.challenge} · ${state.settings.players[state.turn]}`),
       spending, sessionNav(), status, content, panel('Simulated audience projection', projection), nextActions], scroll);
     refreshProjection();
   }
@@ -651,10 +863,10 @@
     const lead = entries.artists.get(project.lead);
     const producer = entries.producers.get(project.executive);
     const position = state.turn + 1;
-    const final = position === state.settings.players.length;
+    const final = state.deluxe || position === state.settings.players.length;
     const error = node('p', 'album-status');
     error.setAttribute('role', 'alert');
-    const release = button(final ? 'Drop the Albums' : 'Lock Album & Pass Device', async () => {
+    const release = button(state.deluxe ? 'Release Deluxe Edition' : final ? 'Drop the Albums' : 'Lock Album & Pass Device', async () => {
       if (!final) {
         state.turn++;
         state.step = 0;
@@ -673,7 +885,7 @@
         text('p', `Executive producer · ${producer.name}`),
         text('p', `Features · ${project.features.map(id => entries.artists.get(id).name).join(', ') || 'Solo album'}`),
         text('p', `${project.tracks.length} tracks · ${project.direction}`),
-        text('p', `Total production budget used · ${r.dollars(r.totalCost(project, entries))}`),
+        text('p', `Total production budget used · ${r.credits(r.totalCost(project, entries))}`),
         text('p', `Lead single · ${project.tracks[project.single].title}`),
         text('p', `Primary audience · ${project.audience}`), error,
         actions(release, button('Back to Rollout', () => { state.phase = 'studio'; save(); render(true); }),
@@ -682,12 +894,24 @@
 
   async function submitRelease(control, error, finalVotes = false) {
     if (control.disabled) return;
+    if (finalVotes && !state.economy && state.result?.votePending) {
+      const standings = state.result.albums.map((_, index) => ({ index, score: state.votes.filter(vote => vote === index).length }))
+        .sort((a, b) => b.score - a.score);
+      state.result = { ...state.result, standings, leaders: standings.filter(item => item.score === standings[0].score).map(item => item.index),
+        votePending: false };
+      state.phase = 'results';
+      save();
+      render(true);
+      return;
+    }
     control.disabled = true;
     const active = epoch;
     error.textContent = 'Preparing the simulated release…';
     try {
-      const result = await request('/api/album/release', { settings: state.settings, projects: state.projects, seed: state.seed,
-        ...(finalVotes ? { votes: state.votes } : {}) });
+      const result = state.deluxe ? await request('/api/album/deluxe', { settings: state.deluxe.settings,
+        original: state.deluxe.original, project: p(), seed: state.deluxe.seed, index: state.deluxe.index }) :
+        await request('/api/album/release', { settings: state.settings, projects: state.projects, seed: state.seed,
+          ...(finalVotes ? { votes: state.votes } : {}) });
       if (active !== epoch) return;
       state.result = result;
       state.phase = result.votePending ? 'vote' : 'results';
@@ -697,10 +921,17 @@
   }
 
   function trackSummary(album) {
-    return node('ol', 'album-release-tracks', ...album.project.tracks.map((track, index) =>
-      node('li', '', node('span', '', text('strong', track.title),
-        text('small', `${track.purpose} · ${track.mood}${album.project.single === index ? ' · Lead single' : ''}`)),
-      text('b', `${album.tracks[index].overall}/100`))));
+    const { project } = album;
+    const rows = project.tracks.map((track, index) => node('li', '', node('span', '', text('strong', track.title),
+      text('small', `${track.purpose} · ${track.mood}${project.single === index ? ' · Lead single' :
+        [project.secondSingle, ...(project.extraSingles ?? [])].includes(index) ? ' · Single' : ''}`)),
+      text('b', `${album.tracks[index].overall}/100`)));
+    const split = project.discBreak;
+    if (!split) return node('ol', 'album-release-tracks', ...rows);
+    const second = node('ol', 'album-release-tracks', ...rows.slice(split));
+    second.start = split + 1;
+    return node('div', 'album-stack', text('h3', 'Disc 1'), node('ol', 'album-release-tracks', ...rows.slice(0, split)),
+      text('h3', 'Disc 2'), second);
   }
 
   function renderVote() {
@@ -751,12 +982,71 @@
         note(message + ' Save space before revising so the original release can be kept.');
         return;
       }
-      state = { id: sessionId(), settings, seed: studio.seed, producers: studio.producers, artists: copyData(entry.artists),
-        projects: [copyData(entry.result.albums[selected].project)], phase: 'studio', turn: 0, step: 2, votes: [] };
+      const project = copyData(entry.result.albums[selected].project);
+      project.extraSingles ??= [];
+      project.discBreak ??= null;
+      project.producerContracts ??= {};
+      project.featureContracts ??= {};
+      if (entry.result.economy !== 'credits') {
+        for (const key of ['marketing', 'video', 'artwork', 'campaignSpend']) project[key] = Math.round(project[key] / 30);
+        project.tracks.forEach(track => { track.investment = Math.min(12, Math.round(track.investment / 12)); });
+        project.producerContracts = Object.fromEntries(project.producers.map(id => [id, 'Executive']));
+        project.featureContracts = Object.fromEntries(project.features.map(id => [id, 'Three-song bundle']));
+      }
+      state = { id: sessionId(), settings, seed: studio.seed, producers: studio.producers, minLead: studio.minLead, economy: 'credits', artists: copyData(entry.artists),
+        projects: [project], phase: 'studio', turn: 0, step: 2, votes: [] };
       resetTalent();
       save();
       render(true);
     } catch (failure) { note(failure.message); }
+  }
+
+  async function startDeluxe(entry, index) {
+    const before = entry.result.albums[index];
+    const original = copyData(before.project);
+    const next = copyData(original);
+    next.title = `${original.title.slice(0, 62)} (Deluxe)`;
+    const originalSettings = copyData(entry.settings);
+    const settings = { ...originalSettings, players: [before.player], cpus: 1, voting: false };
+    const active = ++epoch;
+    try {
+      const studio = await request('/api/album/setup', settings);
+      if (active !== epoch) return;
+      const availableCatalog = { artists: new Map(Object.entries(entry.artists)),
+        producers: new Map(studio.producers.map(producer => [producer.id, producer])) };
+      const tracks = next.tracks;
+      let extended;
+      for (let i = 0; i < 3; i++) {
+        let producer = next.producers.find(id => tracks.filter(track => track.producer === id).length <
+          r.producerPlans[r.producerPlan(next, id)]);
+        if (!producer) {
+          const extraCost = id => {
+            const contract = availableCatalog.producers.get(id);
+            return r.producerCost(contract) - r.producerCost(contract, r.producerPlan(next, id));
+          };
+          producer = [...next.producers].sort((a, b) => extraCost(a) - extraCost(b))[0];
+          next.producerContracts ??= {};
+          next.producerContracts[producer] = 'Executive';
+          extended = availableCatalog.producers.get(producer).name;
+        }
+        tracks.push({ title: `Bonus Session ${i + 1}`, purpose: 'Bonus track', mood: next.secondaryDirection || next.direction,
+          producer, feature: '', investment: 0 });
+      }
+      if (tracks.length >= 23 && !next.discBreak) next.discBreak = Math.floor(tracks.length / 2);
+      if (r.totalCost(next, availableCatalog) > r.budgetFor(settings.budget)) {
+        note('The original release left too few credits to record and finish three deluxe tracks.');
+        return;
+      }
+      const saved = saveRelease(entry, index);
+      if (saved.startsWith('Local storage')) { note(saved + ' Free up space before starting a deluxe.'); return; }
+      state = { id: sessionId(), settings, seed: entry.seed, producers: studio.producers, minLead: studio.minLead,
+        economy: 'credits', artists: copyData(entry.artists), projects: [next], phase: 'studio', turn: 0, step: 2, votes: [],
+        deluxe: { original, index, seed: entry.seed, settings: originalSettings } };
+      resetTalent();
+      save();
+      render(true);
+      if (extended) note(`${extended}’s agreement was extended to cover the bonus tracks. The additional cost is included in your budget.`);
+    } catch (error) { note(error.message); }
   }
 
   async function downloadGraphic(album, coverOnly) {
@@ -818,7 +1108,14 @@
     const review = text('p', `${album.lead.name} delivered a record strongest in ${album.strengths.join(' and ')}. ${pretty(album.weakness)} left the most room for improvement.`);
     status = text('p', '');
     status.setAttribute('role', 'status');
-    const podium = panel('Album Showdown standings', node('ol', 'album-standings', ...result.standings.map(({ index, score }) => {
+    const podium = result.deluxe ? panel('Deluxe versus original',
+      text('p', `${result.deluxe.original} · ${result.deluxe.added} bonus tracks · ${r.credits(result.deluxe.spent)} added`),
+      node('div', 'album-metrics', ...Object.entries(result.deluxe.deltas).map(([key, value]) =>
+        metric(pretty(key), `${value > 0 ? '+' : ''}${value.toLocaleString()}`))),
+      text('p', result.deluxe.deltas.target > 0 && result.deluxe.deltas.cohesion >= 0 ? 'The bonus material grew the target audience without weakening cohesion.' :
+        result.deluxe.deltas.cohesion < 0 ? 'The bonus material weakened cohesion. Compare the extra reach with the cost of a longer record.' :
+          'The new edition held its focus. Compare its reach and challenge score with the original.')) :
+    panel('Album Showdown standings', node('ol', 'album-standings', ...result.standings.map(({ index, score }) => {
       const peer = result.albums[index];
       const control = button(`${peer.project.title} · ${peer.player} · ${score}${entry.settings.voting ? ' votes' : '/100'}`,
         () => renderResults(entry, index, archived));
@@ -851,22 +1148,23 @@
     })));
     const human = !album.cpu;
     const tools = actions(...(human ? [button('Save Album Locally', () => note(saveRelease(entry, selected)), 'album-primary'),
-      button('Remix This Album', () => restart(entry, true, selected))] : []),
+      ...(!result.deluxe ? [button('Remix This Album', () => restart(entry, true, selected)),
+        ...(result.economy === 'credits' ? [button('Build Deluxe Edition', () => startDeluxe(entry, selected))] : [])] : [])] : []),
     button('Replay Challenge', () => restart(entry, false)), button('Create Another Album', () => { setupDefaults = undefined; renderSetup(); }),
     ...(archived ? [button('Back to Studio Setup', renderSetup)] : []), button('Return Home', goHome));
-    show([openTitle(album.title, leader ? `${project.title} won the Album Showdown` : `Showdown winner · ${winners}`, 'PASS THE AUX / ALBUM RELEASE'),
+    show([openTitle(album.title, result.deluxe ? `${project.title} · Deluxe release` : leader ? `${project.title} won the Album Showdown` : `Showdown winner · ${winners}`, 'PASS THE AUX / ALBUM RELEASE'),
       grid(cover(project, album.lead, 'album-release-cover'), panel(project.title, text('p', `${album.lead.name} · ${album.player}`), review,
         node('div', 'album-metrics', metric('Overall', album.overall), metric('Critics', album.critic), metric('Fans', album.fan),
           metric('Creative quality', album.creative), metric('Challenge', album.challenge), metric('Commercial', album.reach)),
         text('p', `Highest-rated track · ${project.tracks[album.best].title}`),
         text('p', `Weakest track · ${project.tracks[album.weakest].title}`), text('p', move),
-        ...(album.bestValue ? [text('p', `Best value acquisition · ${album.bestValue.name} (${r.dollars(album.bestValue.cost)}). Added ${album.bestValue.gain} projected creative points across its credited tracks against the simulation baseline.`)] : []),
+        ...(album.bestValue ? [text('p', `Best value acquisition · ${album.bestValue.name} (${price(album.bestValue.cost, entry)}). Added ${album.bestValue.gain} projected creative points across its credited tracks against the simulation baseline.`)] : []),
         status, tools)),
       audiencePanel,
       grid(panel('Fictional first-week performance',
         node('div', 'album-metrics', metric('Streams', album.streams.toLocaleString()), metric('Sales', album.sales.toLocaleString()), metric('Chart', `#${album.chart}`))),
-      panel('Budget breakdown', text('strong', r.dollars(spent)),
-        ...Object.entries(album.spending).map(([label, value]) => text('p', `${label} · ${r.dollars(value)}`)))),
+      panel('Budget breakdown', text('strong', price(spent, entry)),
+        ...Object.entries(album.spending).map(([label, value]) => text('p', `${label} · ${price(value, entry)}`)))),
       podium, trackPanel, share], true);
   }
 

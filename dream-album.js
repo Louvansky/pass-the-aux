@@ -33,7 +33,7 @@ function validateSetup(settings) {
   }
   const genres = validateGenres(settings);
   if (genres) return genres;
-  if (!known(rules.challenges, settings.challenge) || !known(rules.budgets, settings.budget) ||
+  if (!known(rules.challenges, settings.challenge) || (!known(rules.budgets, settings.budget) && settings.budget !== 'Unlimited') ||
       !rules.lengths.includes(settings.length) || !categories.eras.includes(settings.era) ||
       !categories.artistPopularity.includes(settings.popularity)) return 'Choose a valid challenge, budget, track count, era, and popularity.';
   if (!Array.isArray(settings.players) || !int(settings.players.length, 1, 6) ||
@@ -56,10 +56,11 @@ function studioSetup(settings) {
   const error = validateSetup(settings);
   if (error) return { error };
   const candidates = eligibleArtists(settings);
-  if (!candidates.some(artist => rules.artistCost(artist) + 20 + 4 * settings.length <= rules.budgets[settings.budget])) {
-    return { error: 'No lead artists match these filters and budget. Try broader filters or a larger budget.', status: 422 };
+  const minLead = Math.min(...candidates.map(artist => rules.artistCost(artist)));
+  if (!Number.isFinite(minLead) || minLead + rules.foundation(settings.length) + 4 > rules.budgetFor(settings.budget)) {
+    return { error: 'No lead artists fit this track count and budget. Shorten the project, broaden the filters, or choose a larger budget.', status: 422 };
   }
-  return { seed: randomBytes(8).toString('hex'), eligible: candidates.length, producers };
+  return { seed: randomBytes(8).toString('hex'), eligible: candidates.length, producers, minLead };
 }
 
 function studioArtists(body) {

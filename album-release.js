@@ -1,6 +1,7 @@
 'use strict';
 
 const studio = require('./dream-album');
+const { isDeepStrictEqual } = require('node:util');
 const { validateProject, projectCatalog } = require('./album-project');
 const rules = require('./public/album-rules');
 
@@ -34,55 +35,61 @@ function buildCpu(settings, catalog, profile, random) {
     settings.challenge === 'Gospel Masterpiece' ? 'Gospel listeners' :
       settings.challenge === 'Global Crossover' ? 'International listeners' : 'General music listeners';
   const p = { ...rules.newProject(audience, secondary === audience ? '' : secondary), title, expansion, campaign, release };
-  const budget = rules.budgets[settings.budget];
-  const envelope = Number.isFinite(budget) ? budget : 3500;
+  const budget = rules.budgetFor(settings.budget);
+  const envelope = Number.isFinite(budget) ? budget : 150;
   const preferences = [...rules.challenges[settings.challenge], ...rules.audiences[audience][0]];
   p.direction = rules.recommendedDirection(preferences);
   p.secondaryDirection = personality === 'Experimental Producer' && p.direction !== 'Experimental' ? 'Experimental' : '';
   const favoriteGenres = rules.audiences[audience][2] ?? [];
   const artists = [...catalog.artists.values()];
-  const leads = artists.filter(artist => rules.artistCost(artist) + 20 + settings.length * 4 <= budget);
+  const length = settings.length;
+  const mandatory = rules.foundation(length);
+  const leads = artists.filter(artist => rules.artistCost(artist) + 4 + mandatory <= budget);
   const { traits } = rules;
   const leadScore = artist => rules.mean(preferences.map(key => artist.ratings[traits[key]] ?? 75)) +
     (rules.genresFor(artist).some(genre => favoriteGenres.includes(genre)) ? 5 : 0) -
-    rules.artistCost(artist) / (personality === 'Budget Genius' ? 24 : envelope < 1000 ? 39 : 140) +
-    (personality === 'Superstar Collector' ? .18 * artist.ratings['Commercial appeal'] : 0) + random() * 6;
+    rules.artistCost(artist) / (personality === 'Budget Genius' ? 1.6 : envelope < 70 ? 2.6 : 7.5) +
+    (personality === 'Superstar Collector' ? .34 * artist.ratings['Commercial appeal'] : 0) + random() * 6;
   const lead = byScore(leads, leadScore)[0];
   p.lead = lead.id;
-  const room = envelope - rules.artistCost(lead) - settings.length * 4;
+  const room = envelope - rules.artistCost(lead) - mandatory;
   const productionKeys = preferences.map(key => ({ production: 'quality', emotion: 'atmosphere', creativity: 'experiment',
     hooks: 'commercial', versatility: 'versatility', cohesion: 'cohesion' })[key]).filter(Boolean);
-  const rankedProducers = byScore([...catalog.producers.values()].filter(producer => producer.cost <= room),
+  const rankedProducers = byScore([...catalog.producers.values()].filter(producer => rules.producerCost(producer) <= room),
     producer => .5 * producer.skills.quality + .35 * rules.mean((productionKeys.length ? productionKeys : ['cohesion'])
       .map(key => producer.skills[key])) + (producer.genres.some(genre => rules.genresFor(lead).includes(genre)) ? 14 : 0) -
-      (budget < 1000 ? producer.cost * .045 : 0));
+      rules.producerCost(producer) * (personality === 'Budget Genius' ? 1.4 : budget < 70 ? .85 : .4));
   p.producers = [rankedProducers[0].id];
   p.executive = p.producers[0];
-  if (room >= 450 && ['Experimental Producer', 'Artistic Visionary', 'Superstar Collector'].includes(personality)) {
-    const extra = rankedProducers.find(producer => producer.id !== p.executive && producer.cost + rankedProducers[0].cost < room * .6);
+  if (room >= 30 && ['Experimental Producer', 'Artistic Visionary', 'Superstar Collector'].includes(personality)) {
+    const extra = rankedProducers.find(producer => producer.id !== p.executive && rules.producerCost(producer, 'Five-track package') + rules.producerCost(rankedProducers[0]) < room * .64);
     if (extra) p.producers.push(extra.id);
   }
   let remaining = envelope - rules.artistCost(lead) -
-    p.producers.reduce((sum, id) => sum + catalog.producers.get(id).cost, 0) - settings.length * 4;
+    p.producers.reduce((sum, id) => sum + rules.producerCost(catalog.producers.get(id), rules.producerPlan(p, id)), 0) - mandatory;
   const guest = byScore(artists.filter(artist => artist.id !== p.lead && rules.artistCost(artist, true) <= remaining * .39),
     artist => rules.mean(preferences.map(key => artist.ratings[traits[key]] ?? 75)) +
       (expansion === 'Cross into another genre' && artist.genre !== lead.genre ? 9 : 0) -
-      rules.artistCost(artist, true) / 55)[0];
+      rules.artistCost(artist, true) / 5)[0];
   if (guest && !['Underground Purist', 'Budget Genius', 'Storytelling Specialist'].includes(personality)) {
     p.features.push(guest.id);
     remaining -= rules.artistCost(guest, true);
   }
   p.tracks = rules.generatedTracks(settings, p);
-  const spendPerTrack = Math.min(42, Math.max(0, Math.floor(remaining * (personality === 'Budget Genius' ? .17 : .36) / settings.length)));
-  p.tracks.forEach(track => { track.investment = spendPerTrack; });
-  remaining -= spendPerTrack * settings.length;
+  if (length >= 23) p.discBreak = Math.floor(length / 2);
+  const pool = Math.floor(remaining * (personality === 'Commercial Executive' ? .25 : .52));
+  const priorities = [...p.tracks].sort((a, b) => Number(b.purpose === 'Lead single') - Number(a.purpose === 'Lead single') ||
+    Number(b.purpose === 'Emotional centerpiece' || b.purpose === 'Lyrical showcase') -
+      Number(a.purpose === 'Emotional centerpiece' || a.purpose === 'Lyrical showcase'));
+  for (let i = 0; i < pool; i++) priorities[i % priorities.length].investment++;
+  remaining -= pool;
   const projection = rules.projectAlbum(p, catalog, settings);
   p.single = projection.receptions[audience].strongest;
   p.secondSingle = ['Commercial Executive', 'Hitmaking Specialist'].includes(personality) && p.single !== 1 ? 1 : null;
-  p.marketing = Math.min(300, Math.floor(remaining * (personality === 'Budget Genius' ? .12 : .3)));
-  p.video = Math.min(250, Math.floor(remaining * (campaign === 'Music video' ? .24 : .09)));
-  p.campaignSpend = Math.min(200, Math.floor(remaining * .17));
-  p.artwork = Math.min(85, Math.floor(remaining * .07));
+  p.marketing = Math.min(35, Math.floor(remaining * (personality === 'Commercial Executive' ? .46 : .24)));
+  p.video = Math.min(30, Math.floor(remaining * (campaign === 'Music video' ? .26 : .09)));
+  p.campaignSpend = Math.min(28, Math.floor(remaining * (personality === 'Commercial Executive' ? .24 : .15)));
+  p.artwork = Math.min(10, Math.floor(remaining * .07));
   p.cover = Object.keys(rules.palettes)[Math.floor(random() * 4)];
   return p;
 }
@@ -96,14 +103,14 @@ function bestValue(project, catalog, settings, projected) {
     const artist = catalog.artists.get(id);
     const gain = project.tracks.reduce((sum, track, i) => sum + (track.feature === id ?
       impact(projected.tracks[i], { ...track, feature: '' }) : 0), 0);
-    return { name: artist.name, cost: rules.artistCost(artist, true), gain };
+    return { name: artist.name, cost: rules.featureCost(artist, rules.featurePlan(project, id)), gain };
   });
   const baseline = [...catalog.producers.values()].find(producer => producer.name === 'House studio team');
   project.producers.filter(id => id !== baseline.id).forEach(id => {
     const producer = catalog.producers.get(id);
     const gain = project.tracks.reduce((sum, track, i) => sum + (track.producer === id ?
       impact(projected.tracks[i], { ...track, producer: baseline.id }) : 0), 0);
-    acquisitions.push({ name: producer.name, cost: Math.round(producer.cost * (project.event ? .82 : 1)), gain });
+    acquisitions.push({ name: producer.name, cost: Math.ceil(rules.producerCost(producer, rules.producerPlan(project, id)) * (project.event ? .82 : 1)), gain });
   });
   const best = acquisitions.filter(item => item.gain >= 1).sort((a, b) => b.gain / b.cost - a.gain / a.cost)[0];
   return best ? { ...best, gain: Math.round(best.gain) } : null;
@@ -123,7 +130,7 @@ function review(project, settings, catalog, random) {
   const challenge = rules.round(estimate.challenge + swing());
   const overall = rules.round(.58 * challenge + .29 * target + .13 * estimate.creative);
   const reach = rules.round(estimate.reach + swing());
-  const streams = Math.round((reach / 100) ** 2.55 * (1.3 + primary.size / 50) * 3500000 / 1000) * 1000;
+  const streams = Math.round((reach / 100) ** 2.55 * (1.3 + primary.size / 50) * (1 + Math.min(.22, Math.max(0, project.tracks.length - 7) * .012) * estimate.sequence / 100) * 3500000 / 1000) * 1000;
   const sales = Math.round(streams / (100 + primary.replay) * (.52 + reach / 155));
   const chart = Math.max(1, Math.round(103 - reach * .99 - target * .055));
   const strongest = Object.entries(dimensions).sort((a, b) => b[1] - a[1]);
@@ -182,12 +189,16 @@ function releaseAlbums(body) {
       votes.some((vote, voter) => !studio.int(vote, 0, projects.length - 1) || vote === voter))) {
     return { error: 'Each player can vote once for another album.' };
   }
+  const baseLength = Math.round(rules.mean(projects.map(project => project.tracks.length)));
+  const cpuLength = rules.lengths.filter(length => [...catalog.artists.values()].some(artist =>
+    rules.artistCost(artist) + 4 + rules.foundation(length) <= rules.budgetFor(settings.budget)))
+    .sort((a, b) => Math.abs(a - baseLength) - Math.abs(b - baseLength))[0];
   const random = seeded(seed);
   const cpus = byScore(executives, () => random()).slice(0, settings.cpus);
   const albums = projects.map((project, index) => ({ ...review(project, settings, catalog, seeded(seed + index)),
     player: settings.players[index].trim(), cpu: false }));
   cpus.forEach((profile, index) => {
-    const project = buildCpu(settings, catalog, profile, random);
+    const project = buildCpu({ ...settings, length: cpuLength }, catalog, profile, random);
     const error = validateProject(project, settings, catalog);
     if (error) throw new Error(error);
     albums.push({ ...review(project, settings, catalog, seeded(seed + 'cpu' + index)), player: profile[0], cpu: true });
@@ -197,7 +208,40 @@ function releaseAlbums(body) {
     .sort((a, b) => b.score - a.score || (!settings.voting ? albums[b.index].challenge - albums[a.index].challenge : 0));
   const leaders = standings.filter(entry => entry.score === standings[0].score &&
     (settings.voting || albums[entry.index].challenge === albums[standings[0].index].challenge)).map(entry => entry.index);
-  return { albums, standings, leaders, awards: compete(albums), votePending: settings.voting && votes === undefined };
+  return { economy: 'credits', albums, standings, leaders, awards: compete(albums), votePending: settings.voting && votes === undefined };
 }
 
-module.exports = { releaseAlbums };
+function releaseDeluxe(body) {
+  if (!studio.allowed(body, ['settings', 'original', 'project', 'seed', 'index']) ||
+      typeof body.seed !== 'string' || !/^[0-9a-f]{16}$/.test(body.seed) || !studio.int(body.index, 0, 5)) {
+    return { error: 'Send the original release and its deluxe edition.' };
+  }
+  const { settings, original, project, seed, index } = body;
+  const error = studio.validateSetup(settings);
+  if (error) return { error };
+  if (index >= settings.players.length) return { error: 'Choose a human release to expand.' };
+  const catalog = projectCatalog(settings);
+  const invalid = validateProject(original, settings, catalog) ?? validateProject(project, settings, catalog, 40);
+  if (invalid) return { error: invalid };
+  const added = project.tracks.length - original.tracks.length;
+  if (added < 3 || added > 10 || !isDeepStrictEqual(original.tracks, project.tracks.slice(0, original.tracks.length))) {
+    return { error: 'Keep the original tracks and append 3–10 new tracks, up to 40 total.' };
+  }
+  const fixedKeys = Object.keys(original).filter(key => !['title', 'tracks', 'extraSingles', 'discBreak', 'producerContracts', 'marketing', 'video', 'campaignSpend', 'artwork', 'cover'].includes(key));
+  const downgraded = original.producers.some(id => rules.producerPlans[rules.producerPlan(project, id)] <
+    rules.producerPlans[rules.producerPlan(original, id)]);
+  if (downgraded || fixedKeys.some(key => !isDeepStrictEqual(original[key], project[key])) ||
+      ['marketing', 'video', 'artwork', 'campaignSpend'].some(key => project[key] < original[key])) {
+    return { error: 'Keep your original agreements and spending. The deluxe uses the budget left over from that release.' };
+  }
+  const before = review(original, settings, catalog, seeded(seed + index));
+  const after = { ...review(project, settings, catalog, seeded(seed + index)), player: settings.players[index], cpu: false };
+  const budgetChange = rules.totalCost(project, catalog) - rules.totalCost(original, catalog);
+  const deltas = { challenge: after.challenge - before.challenge, target: after.target - before.target,
+    reach: after.reach - before.reach, cohesion: after.dimensions.cohesion - before.dimensions.cohesion,
+    streams: after.streams - before.streams };
+  return { economy: 'credits', albums: [after], standings: [], leaders: [], awards: [], votePending: false,
+    deluxe: { added, spent: budgetChange, deltas, original: original.title } };
+}
+
+module.exports = { releaseAlbums, releaseDeluxe };

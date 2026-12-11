@@ -78,3 +78,20 @@
 }
 @media (prefers-reduced-motion: reduce) { .album-release-cover { animation: none; } }
 #dream-album.album-skip-motion .album-release-cover { animation: none; }
+.album-budget .album-ledger { width: 100%; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
+.album-budget .album-ledger strong { font-size: 1rem; }
+.album-track-advice { display: grid; gap: 4px; padding: 8px; border-left: 2px solid var(--studio-gold); }
+.album-track-advice:empty { display: none; }
+@media (max-width: 650px) {
+  .album-budget { position: static; }
+  .album-budget .album-ledger { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+.album-budget .album-wallet { display: none; }
+@media (max-width: 650px) {
+  .album-budget { position: sticky; }
+  .album-budget > .album-ledger { display: none; }
+  .album-budget .album-wallet { display: block; width: 100%; }
+  .album-wallet summary { min-height: 24px; cursor: pointer; color: var(--studio-gold); font-weight: 750; }
+  .album-wallet[open] .album-ledger { margin-top: 6px; }
+  .album-budget > p { font-size: .82rem; }
+}
