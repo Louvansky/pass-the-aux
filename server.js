@@ -8,6 +8,7 @@ const { normalizeSongText } = require('./public/aux-ballot');
 const { generateDraft, scoreDraft, searchDraftArtists } = require('./music-draft');
 
 const album = require('./dream-album');
+const { previewAlbum } = require('./album-project');
 
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
@@ -104,6 +105,12 @@ app.post('/api/album/setup', requireJson, parseDraft, (request, response) => {
 
 app.post('/api/album/artists', requireJson, parseDraft, (request, response) => {
   const result = album.studioArtists(request.body);
+  if (result.error) return response.status(400).json(result);
+  response.json(result);
+});
+
+app.post('/api/album/preview', requireJson, parseDraft, (request, response) => {
+  const result = previewAlbum(request.body);
   if (result.error) return response.status(400).json(result);
   response.json(result);
 });
