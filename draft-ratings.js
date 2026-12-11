@@ -1,19 +1,20 @@
 'use strict';
 
 const curated = require('./data/draft-ratings.json');
+const expanded = require('./data/draft-ratings-expanded.json');
 const artists = require('./data/artists.json');
 const rules = require('./public/draft-rules');
 
 const known = new Set(artists.map(artist => artist.id));
 const tierAppeal = { 'Very mainstream': 88, 'Low-key mainstream': 79, Regional: 75, Emerging: 69, Underrated: 69 };
 
-function estimate(artist) {
+function estimate(artist, expandedCalibration) {
   const tags = new Set([...(artist.characteristics ?? []), ...(artist.moods ?? []), ...(artist.situations ?? [])]);
   const has = (...values) => values.some(value => tags.has(value));
   const crossover = Math.min(9, (artist.otherGenres?.length ?? 0) * 3);
   const styleRange = Math.min(7, Math.max(0, (artist.musicalStyles?.length ?? 1) - 1) * 2);
   return {
-    Hitmaking: 73 + 8 * Number(has('Replay value', 'Turn-up')),
+    Hitmaking: (expandedCalibration && artist.popularity === 'Very mainstream' ? 85 : 73) + 8 * Number(has('Replay value', 'Turn-up')),
     Lyricism: 73 + 11 * Number(has('Lyrical ability', 'Lyrical content')),
     Melody: 73 + 12 * Number(has('Melody', 'Vocals')),
     Storytelling: 72 + 13 * Number(has('Storytelling')),
@@ -27,11 +28,12 @@ function estimate(artist) {
 }
 
 function rateArtist(artist, settings) {
-  const record = curated[artist.id];
+  const expandedCalibration = settings.calibration === 'Expanded';
+  const record = curated[artist.id] ?? (expandedCalibration ? expanded[artist.id] : undefined);
   const mode = settings.evaluation ?? 'Career';
   const period = record?.[mode.toLowerCase()];
   const custom = settings.overrides?.[artist.id];
-  const base = record ? Object.fromEntries(rules.attributes.map((key, index) => [key, record.career[index]])) : estimate(artist);
+  const base = record ? Object.fromEntries(rules.attributes.map((key, index) => [key, record.career[index]])) : estimate(artist, expandedCalibration);
   const ratings = { ...base, ...(mode === 'Career' ? {} : period), ...custom };
   return { ratings, ability: Math.round(rules.average(Object.values(ratings))), eligible: mode !== 'Current' || !record?.currentExcluded,
     ratingSource: custom ? 'Customized' : mode !== 'Career' && period ? `Curated ${mode.toLowerCase()}` :

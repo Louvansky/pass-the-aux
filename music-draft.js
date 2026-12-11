@@ -14,12 +14,7 @@ function themeMatches(artist, theme) {
   const tags = [...artist.moods, ...artist.situations, ...artist.characteristics];
   switch (theme) {
     case 'summer': return tags.includes('Turn-up') && (tags.includes('Melody') || artist.popularity === 'Very mainstream');
-    case 'trap': return /trap/i.test([artist.subgenre, ...artist.musicalStyles].join(' ')) ||
-      ['Future', 'Travis Scott', 'Young Thug', 'Gucci Mane', 'T.I.', 'Jeezy', 'Migos', 'Lil Baby',
-        '21 Savage', 'Metro Boomin', 'Gunna', 'Lil Durk', 'Moneybagg Yo', '2 Chainz', 'Waka Flocka Flame',
-        'Chief Keef', 'Playboi Carti', 'Lil Uzi Vert', 'Young Dolph', 'Key Glock', 'Kodak Black',
-        'Juicy J', 'Three 6 Mafia', 'Yo Gotti', 'Offset', 'Quavo', 'Takeoff', 'Southside', 'Mike WiLL Made-It',
-        'Zaytoven', 'Fetty Wap', 'Young Nudy', 'Lil Gotit', 'Lil Keed'].includes(artist.name);
+    case 'trap': return rules.isTrap(artist);
     case 'heartbreak': return tags.includes('Heartbreak') || (tags.includes('Reflection') && tags.includes('Romantic'));
     case 'underground': return ['Underrated', 'Regional', 'Emerging'].includes(artist.popularity);
     case 'lyrical': return artist.ratings.Storytelling >= 64 || artist.ratings.Lyricism >= 77;
@@ -50,7 +45,7 @@ const rankedArtists = artists.map(artist => ({ ...artist, ratings: legacyRatings
 
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const fields = ['genres', 'era', 'popularity', 'challenge', 'priorities', 'size', 'timer', 'difficulty',
-  'order', 'showdown', 'participants', 'recent', 'evaluation', 'overrides'];
+  'order', 'showdown', 'participants', 'recent', 'evaluation', 'overrides', 'calibration'];
 const validName = name => typeof name === 'string' && name.trim().length > 0 && name.length <= 32 &&
   !/[\u0000-\u001f\u007f]/.test(name);
 const unique = items => new Set(items).size === items.length;
@@ -68,6 +63,9 @@ function validateDraft(settings) {
   if (!rules.sizes.includes(settings.size) || !rules.timers.includes(settings.timer) ||
       !rules.difficulties.includes(settings.difficulty) || !['manual', 'random'].includes(settings.order) ||
       !['score', 'vote'].includes(settings.showdown)) return 'Choose supported draft rules.';
+  if (settings.calibration !== undefined && (settings.calibration !== 'Expanded' || !settings.evaluation)) {
+    return 'Choose a supported rating calibration.';
+  }
   if (settings.evaluation !== undefined && !['Career', 'Prime', 'Current'].includes(settings.evaluation)) {
     return 'Choose Career, Prime, or Current evaluation.';
   }
@@ -212,7 +210,7 @@ function searchDraftArtists(query, evaluation) {
   return rankedArtists.filter(artist => artist.name.toLowerCase().includes(term))
     .sort((a, b) => Number(b.name.toLowerCase().startsWith(term)) - Number(a.name.toLowerCase().startsWith(term)))
     .slice(0, 10).map(artist => {
-      const { ratings, ratingSource } = rateArtist(artist, { evaluation });
+      const { ratings, ratingSource } = rateArtist(artist, { evaluation, calibration: 'Expanded' });
       return { id: artist.id, name: artist.name, ratings, ratingSource };
     });
 }

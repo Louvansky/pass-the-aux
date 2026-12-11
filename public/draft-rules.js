@@ -85,12 +85,21 @@ const DraftRules = (() => {
   const overall = artist => artist.ability ?? Math.round(average(Object.values(artist.ratings)));
   const archetypeCache = new WeakMap();
   function archetype(artist) {
+    if (artist.id === 'artist-dj-khaled') return 'Creative executive';
     if (!archetypeCache.has(artist)) {
       const highest = attributes.reduce((best, key) => artist.ratings[key] > artist.ratings[best] ? key : best);
       archetypeCache.set(artist, archetypes[highest]);
     }
     return archetypeCache.get(artist);
   }
+
+  const trapNames = new Set(['Future', 'Travis Scott', 'Young Thug', 'Gucci Mane', 'T.I.', 'Jeezy', 'Migos', 'Lil Baby',
+    '21 Savage', 'Metro Boomin', 'Gunna', 'Lil Durk', 'Moneybagg Yo', '2 Chainz', 'Waka Flocka Flame',
+    'Chief Keef', 'Playboi Carti', 'Lil Uzi Vert', 'Young Dolph', 'Key Glock', 'Kodak Black', 'Juicy J',
+    'Three 6 Mafia', 'Yo Gotti', 'Offset', 'Quavo', 'Takeoff', 'Southside', 'Mike WiLL Made-It',
+    'Zaytoven', 'Fetty Wap', 'Young Nudy', 'Lil Gotit', 'Lil Keed']);
+  const isTrap = artist => trapNames.has(artist.name) ||
+    [artist.subgenre, ...(artist.musicalStyles ?? [])].some(style => /trap/i.test(style ?? ''));
 
   function identity(roster) {
     if (!roster.length) return null;
@@ -100,10 +109,11 @@ const DraftRules = (() => {
       Production: 'Production House', 'Live performance': 'Live Circuit', 'Cultural impact': 'Cultural Collective',
       'Commercial appeal': 'Commercial Powerhouse' };
     let title = labels[strengths[0].key];
-    if (roster.filter(artist => /trap/i.test(artist.subgenre) || artist.challengeFit >= 93 &&
-        ['artist-future', 'artist-young-thug', 'artist-gunna', 'artist-travis-scott', 'artist-metro-boomin'].includes(artist.id)).length > roster.length / 2) title = 'Trap Powerhouse';
-    else if (roster.filter(artist => ['Regional', 'Underrated', 'Emerging'].includes(artist.popularity)).length > roster.length / 2 &&
-        strengths[0].score >= 78) title = 'Underground Movement';
+    if (roster.length >= 2 && roster.filter(isTrap).length > roster.length / 2) title = 'Trap Powerhouse';
+    else if (roster.length >= 3 && roster.filter(artist => ['Regional', 'Underrated', 'Emerging'].includes(artist.popularity) &&
+        attributes.some(key => key !== 'Commercial appeal' && artist.ratings[key] >= 88)).length >= Math.ceil(roster.length * .75)) {
+      title = 'Underground Movement';
+    }
     else if (new Set(roster.map(artist => artist.genre)).size >= 3 && chemistry(roster) >= 78) title = 'Global Superteam';
     return { title, strong: strengths[0], weak: strengths.at(-1) };
   }
@@ -132,7 +142,7 @@ const DraftRules = (() => {
       const trait = key ? artist.ratings[key] : fit(artist, priorities);
       const bonus = {
         'The Hidden Gem Scout': artist.popularity === 'Underrated' ? 14 : artist.popularity === 'Regional' ? 8 : 0,
-        'The Trap Executive': /trap/i.test(artist.subgenre) ? 13 : 0,
+        'The Trap Executive': isTrap(artist) ? 16 : 0,
         'The Chemistry Builder': chemistryGain * .8,
         'The Strategist': (need - 55) * .35,
         'The Superstar Collector': artist.popularity === 'Very mainstream' ? 10 : 0,
@@ -227,7 +237,7 @@ const DraftRules = (() => {
     return standings.sort((a, b) => b.wins - a.wins || b.total - a.total);
   }
 
-  return { attributes, challenges, personalities, categories, roles, archetype, overall, identity, draftValue, sizes, timers, difficulties, clamp, average,
+  return { attributes, challenges, personalities, categories, roles, archetype, overall, isTrap, identity, draftValue, sizes, timers, difficulties, clamp, average,
     shuffle, order, fit, rosterProfile, chemistry, roundScore, rosterMoves, moveImpact, cpuAcceptsTrade, cpuPick, usageLimit, cpuRepresentative, scoreMatch };
 })();
 

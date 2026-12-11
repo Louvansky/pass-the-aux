@@ -93,7 +93,7 @@
 
   function defaults() {
     return { genres: [...metadata.genres.filter(genre => genre !== 'All genres')], era: 'All Time',
-      evaluation: 'Career', popularity: 'Balanced mix', challenge: Object.keys(rules.challenges)[0], size: 5, timer: 0,
+      evaluation: 'Career', calibration: 'Expanded', popularity: 'Balanced mix', challenge: Object.keys(rules.challenges)[0], size: 5, timer: 0,
       difficulty: 'Competitive', order: 'random', showdown: 'score',
       participants: [{ name: 'Player 1', label: 'Side A Records', cpu: false },
         { name: 'CPU 1', label: 'After Hours Records', cpu: true }] };
@@ -230,7 +230,7 @@
         ({ name: name.value.trim(), label: label.value.trim(), cpu, position: positions[index] ?? index }));
       lineup.sort((a, b) => a.position - b.position);
       start({ genres: choices.filter(input => input.checked).map(input => input.value),
-        evaluation: evaluation.value, era: era.value, popularity: popularity.value,
+        evaluation: evaluation.value, calibration: 'Expanded', era: era.value, popularity: popularity.value,
         ...(useCustom.checked ? { overrides: read(customKey, {}) } : {}), challenge: challenge.value, size: Number(size.value), timer: Number(timer.value),
         difficulty: difficulty.value, order: order.value, showdown: showdown.value,
         ...(challenge.value === 'Custom Draft Challenge' ? { priorities: priorityFields.map(input => input.value).filter(Boolean) } : {}),
