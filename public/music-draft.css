@@ -180,3 +180,314 @@
 .draft-deal-grid > :last-child strong { color: #ffb5ba; }
 .draft-management-editor { display: grid; gap: 10px; }
 .draft-management-editor:empty { display: none; }
+
+/* Broadcast presentation */
+body.draft-active { background: radial-gradient(ellipse at 50% 0, #26153c, #100d18 40%, #090810 78%); }
+#music-draft {
+  --draft-line: #463359;
+  --draft-metal: #ffd393;
+  width: min(1450px, calc(100% - 48px));
+}
+#music-draft .draft-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(26px, 5vw, 73px);
+  background: radial-gradient(ellipse at 85% 0%, #7137ad, transparent 63%),
+    linear-gradient(110deg, #170f27, #211139);
+  border: 0;
+  border-bottom: 3px solid #ad7bf5;
+  border-radius: 7px 7px 26px 7px;
+}
+#music-draft .draft-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-linear-gradient(125deg, transparent 0 37px, #dca5ff1a 38px 39px, transparent 40px 66px);
+  mask-image: linear-gradient(90deg, transparent 20%, black);
+  pointer-events: none;
+}
+#music-draft .draft-entry h1, #music-draft .draft-showdown-hero h1, #music-draft .draft-final-title h1 {
+  letter-spacing: -.07em;
+  font-size: clamp(2.45rem, 7.5vw, 6.8rem);
+  text-transform: uppercase;
+  line-height: .91;
+}
+#music-draft .draft-clock-hero h1 { font-size: clamp(1.6rem, 4.2vw, 3.8rem); }
+#music-draft .draft-clock-hero { padding-block: clamp(18px, 3vw, 38px); }
+#music-draft .draft-executive { border-color: var(--draft-metal); }
+.draft-room-grid { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
+.draft-room-grid > .draft-panel:first-child {
+  background: linear-gradient(150deg, #211431, #100d19 65%);
+  border-top: 3px solid #ce9eff;
+}
+.draft-room-grid > .draft-panel:first-child .draft-artist-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#music-draft .draft-artist:has(.draft-player-card) {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: block;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+#music-draft .draft-artist[aria-pressed="true"] .draft-player-card {
+  box-shadow: 0 0 0 2px #e6c0ff, 0 0 18px #c170fa66;
+}
+.draft-player-card {
+  --tier: #9983b5;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, var(--tier), #16101c 35%);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tier) 26%, #110d19), #120d1d 57%);
+  color: #fff;
+  border-radius: 10px 10px 17px 6px;
+  overflow: hidden;
+}
+.tier-generational { --tier: #ffce81; }
+.tier-superstar { --tier: #d492ff; }
+.tier-elite { --tier: #78d5ea; }
+.tier-specialist { --tier: #87e5ba; }
+.tier-emerging-talent { --tier: #ab9ac2; }
+.draft-card-portrait {
+  position: relative;
+  display: block;
+  min-width: 0;
+  isolation: isolate;
+}
+#music-draft .draft-card-portrait .result-artwork {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 4;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tier), #181123 45%), #120d1c 70%);
+}
+#music-draft .draft-card-portrait .result-artwork img { object-position: center 35%; }
+.draft-card-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, #100a18ef);
+  pointer-events: none;
+}
+.draft-card-grade, .draft-card-portrait > small {
+  position: absolute;
+  z-index: 1;
+  line-height: 1;
+}
+.draft-card-grade {
+  display: grid;
+  text-align: center;
+  gap: 2px;
+  top: 5px;
+  left: 5px;
+  border: 1px solid var(--tier);
+  border-radius: 7px 7px 11px 3px;
+  background: #120b1ded;
+  padding: 5px;
+  color: var(--tier);
+}
+.draft-card-grade b { font-size: clamp(1.15rem, 2vw, 1.75rem); }
+.draft-card-grade small { font-size: .58rem; }
+.draft-card-portrait > small {
+  bottom: 5px;
+  right: 6px;
+  left: 6px;
+  color: var(--tier) !important;
+  font-size: .67rem;
+  font-weight: 850;
+  text-align: right;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.draft-card-info { display: grid; gap: 3px; padding: 8px; line-height: 1.26; }
+.draft-card-info > small { font-size: .73rem; }
+.draft-card-info > :last-child { color: var(--tier); }
+.draft-announcement {
+  background: linear-gradient(95deg, #402055, #171020 60%);
+  min-height: 85px;
+  border-inline-start-color: var(--draft-metal);
+}
+#music-draft .draft-announcement .result-artwork { width: 64px; height: 64px; }
+.draft-announcement strong { display: block; font-size: clamp(1.16rem, 3vw, 2rem); }
+.draft-announcement small, .draft-round-reveal > small {
+  color: var(--draft-metal) !important;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: .055em;
+}
+.draft-ticker { padding: 0; list-style: none; }
+.draft-ticker li { border-inline-start: 2px solid #956fc4; padding-inline-start: 8px; }
+.draft-ticker span, .draft-ticker strong { display: block; }
+.draft-schedule p { font-size: .84rem; }
+.draft-label {
+  border-top: 3px solid var(--label-color);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--label-color) 18%, #120c1d), #110d19 65%);
+}
+.draft-label-title, .draft-franchise { display: flex; align-items: center; gap: 10px; }
+.draft-label-title > b {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--label-color);
+  border-radius: 8px 8px 12px 2px;
+  color: var(--label-color);
+}
+.draft-franchise { padding-block: 5px; border-bottom: 1px solid var(--draft-line); }
+.draft-franchise strong, .draft-franchise small { display: block; }
+.draft-roster .draft-fold { padding: 6px; }
+.draft-support { display: grid; gap: 6px; }
+.draft-support-artist { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 6px; }
+#music-draft .draft-support-artist .result-artwork { width: 34px; height: 34px; min-width: 0; }
+.draft-chemistry { display: grid; gap: 3px; }
+.draft-chemistry meter { width: 100%; accent-color: var(--label-color); }
+.draft-market, .draft-honor { display: grid; gap: 7px; align-content: start; }
+.draft-market-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.draft-market-grid .draft-card-portrait { max-height: 190px; overflow: hidden; }
+#music-draft .draft-deal-grid .result-artwork { max-height: 315px; }
+.draft-versus {
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 3vw, 35px);
+  background: radial-gradient(ellipse at 50% 5%, #462169, #130d1e 75%);
+  border-bottom: 2px solid #c69bea;
+  border-radius: 10px;
+}
+.draft-versus > strong {
+  font-size: clamp(2rem, 8vw, 5rem);
+  line-height: 1;
+  text-align: center;
+  font-style: italic;
+  color: var(--draft-metal);
+}
+.draft-versus > p { text-align: center; }
+.draft-scoreboard {
+  display: grid;
+  gap: 6px;
+  background: #180e26;
+  border: 1px solid #684586;
+  border-top: 3px solid #d29aff;
+  border-radius: 9px;
+  padding: 9px 14px;
+}
+.draft-scoreboard h2 { font-size: 1rem; }
+.draft-scoreboard > div, .draft-final-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 7px;
+}
+.draft-scoreboard > div > div, .draft-final-metrics > div {
+  display: grid;
+  gap: 3px;
+  background: #1f152d;
+  border-inline-start: 2px solid #9667ca;
+  padding: 7px;
+}
+.draft-scoreboard b { font-size: 1.45rem; color: var(--draft-metal); }
+.draft-round-reveal .draft-match-list b { animation: draft-reveal .34s ease-out both; }
+#music-draft > .draft-panel .draft-artist-grid:has(.draft-player-card) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.draft-showdown-lines { display: grid; }
+.draft-finale {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(10px, 4vw, 50px);
+  padding: clamp(16px, 5vw, 65px);
+  border: 1px solid #a97b47;
+  border-top: 4px solid #ffd393;
+  border-bottom-width: 4px;
+  border-radius: 10px 10px 28px 10px;
+  background: radial-gradient(ellipse at 85% 24%, #916132, transparent 60%), linear-gradient(125deg, #271630, #130b23 61%);
+  animation: draft-reveal .4s ease-out both;
+}
+.draft-final-title { display: grid; gap: 9px; }
+#music-draft .draft-final-title h1 { color: #ffda9b; font-size: clamp(2.25rem, 7.5vw, 7rem); }
+#music-draft .draft-final-title h2 { font-size: clamp(1.3rem, 4vw, 3.1rem); }
+.draft-defeat {
+  border-color: #a68cce;
+  background: radial-gradient(ellipse at 85% 30%, #483c80, transparent 60%), linear-gradient(135deg, #161426, #130c21);
+}
+#music-draft .draft-defeat h1 { color: #d8cbff; }
+.draft-trophy { display: grid; gap: 6px; min-width: 0; text-align: center; }
+#music-draft .draft-trophy .result-artwork {
+  width: min(100%, 310px);
+  height: auto;
+  aspect-ratio: 1;
+  justify-self: center;
+  border: 4px solid var(--draft-metal);
+  border-radius: 14px 14px 56px 14px;
+  box-shadow: 0 0 40px #fec86b3a;
+}
+.draft-honor {
+  padding: 10px;
+  border: 1px solid #76563b;
+  border-top: 2px solid var(--draft-metal);
+  border-radius: 8px 8px 18px 8px;
+  background: #120c1e;
+}
+.draft-honor h3 { font-size: .97rem; }
+.draft-fold > summary { font-weight: 750; }
+.draft-fold:not([open]) { gap: 0; }
+.draft-fold canvas { display: block; max-width: min(100%, 540px); height: auto; border: 1px solid var(--draft-line); }
+.draft-fold textarea { width: 100%; min-height: 155px; color: inherit; background: #180f27; }
+
+@media (max-width: 1050px) {
+  .draft-room-grid > .draft-panel:first-child .draft-artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 820px) {
+  .draft-room-grid { grid-template-columns: minmax(0, 1fr); }
+  .draft-room-grid > :nth-child(2) { grid-row: auto; }
+  .draft-room-grid:has(.draft-inspect > header) > :nth-child(2) { grid-row: 1; }
+  .draft-turn { position: sticky; top: 3px; z-index: 3; background: #21172df5; }
+}
+@media (max-width: 500px) {
+  #music-draft { width: calc(100% - 18px); }
+  #music-draft .draft-room-grid > .draft-panel:first-child .draft-artist-grid,
+  .draft-market-grid, .draft-scoreboard > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draft-finale { grid-template-columns: minmax(0, 1fr); }
+  #music-draft .draft-trophy .result-artwork { width: min(100%, 210px); }
+  .draft-field input, .draft-field select { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #music-draft .draft-finale, #music-draft .draft-round-reveal .draft-match-list b { animation: none; }
+}
+#music-draft.draft-skip-motion .draft-finale,
+#music-draft.draft-skip-motion .draft-round-reveal .draft-match-list b { animation: none; }
+#music-draft .result-artwork[data-initials]:not(:has(img)) {
+  display: grid;
+  place-items: center;
+  background-image: radial-gradient(circle at 42% 38%, #5f4886, #1d152d 68%);
+}
+#music-draft .result-artwork[data-initials]:not(:has(img))::after {
+  content: attr(data-initials);
+  color: #e4c8fa;
+  font-size: clamp(1.35rem, 4vw, 3rem);
+  font-weight: 850;
+  letter-spacing: -.05em;
+}
+.draft-lineup-visual { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.draft-champion-lineup .draft-lineup-full {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+  align-items: start;
+}
+.draft-lineup-full .draft-support {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  align-items: start;
+}
+.draft-lineup-full .draft-player-card { height: auto; }
+.draft-lineup-full .draft-card-portrait { max-height: 210px; overflow: hidden; }
+@media (max-width: 500px) {
+  .draft-champion-lineup .draft-lineup-full { grid-template-columns: minmax(0, 1fr); }
+  .draft-champion-lineup .draft-lineup-full > .draft-player-card { max-width: 210px; justify-self: center; }
+}

@@ -6,6 +6,12 @@
   const dashboard = document.querySelector('main.dashboard');
   const launcher = document.querySelector('#draft-launch');
   const activeKey = 'pass-the-aux.music-draft.v1';
+  const soundsKey = 'pass-the-aux.music-draft-sound.v1';
+  const colorsKey = 'pass-the-aux.music-draft-colors.v1';
+  const colors = ['#b38bff', '#63dacb', '#f0b867', '#ef9cad', '#84b9ff', '#b1d681'];
+  const colorNames = ['Violet', 'Teal', 'Gold', 'Rose', 'Blue', 'Lime'];
+  let audio;
+  let sounds = false;
   const customKey = 'pass-the-aux.music-draft-ratings.v1';
   const recentKey = 'pass-the-aux.music-draft-recent.v1';
   let metadata;
@@ -15,6 +21,7 @@
   let pending;
   let view = 0;
   let setupSettings;
+  let presentedPhase;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let search = '';
   let sort = 'Challenge fit';
@@ -50,6 +57,61 @@
   const focusTarget = element => { element.tabIndex = -1; return element; };
   function focusHeading() { room.querySelector('h1')?.focus({ preventScroll: true }); }
 
+  sounds = read(soundsKey, false);
+
+  function draftCue(kind) {
+    if (!sounds || audio?.state !== 'running') return;
+    const notes = { pick: [220, 330], major: [196, 294, 392], trade: [294, 440], reveal: [262, 392, 523],
+      win: [262, 330, 392, 523, 659] }[kind] ?? [];
+    notes.forEach((frequency, index) => {
+      const time = audio.currentTime + index * .065;
+      const tone = audio.createOscillator();
+      const envelope = audio.createGain();
+      tone.frequency.value = frequency;
+      tone.type = index === 0 ? 'sine' : 'triangle';
+      envelope.gain.setValueAtTime(.001, time);
+      envelope.gain.exponentialRampToValueAtTime(.055, time + .018);
+      envelope.gain.exponentialRampToValueAtTime(.001, time + .19);
+      tone.connect(envelope).connect(audio.destination);
+      tone.start(time);
+      tone.stop(time + .2);
+    });
+  }
+
+  function activateDraftAudio() {
+    if (!sounds || !window.AudioContext) return;
+    try { audio ??= new AudioContext(); audio.resume().catch(() => {}); } catch { /* Sound is optional. */ }
+  }
+
+  function draftArtwork(artist) {
+    const art = rankingArtwork(artist);
+    art.dataset.initials = artist.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+    return art;
+  }
+
+  function artistTile(artist, status, content = null) {
+    const overall = rules.overall(artist);
+    const strengths = rules.rosterProfile([artist]).slice(0, 2);
+    const tier = overall >= 94 ? 'Generational' : overall >= 90 ? 'Superstar' : overall >= 86 ? 'Elite' :
+      strengths[0].score >= 88 ? 'Specialist' : 'Emerging Talent';
+    return node('span', `draft-player-card tier-${tier.toLowerCase().replace(' ', '-')}`,
+      node('span', 'draft-card-portrait', draftArtwork(artist), node('span', 'draft-card-grade', text('b', String(overall)),
+        text('small', 'OVR')), text('small', tier)),
+      node('span', 'draft-card-info', text('strong', artist.name), text('small', rules.archetype(artist)),
+        text('small', strengths.map(({ key, score }) => `${key} ${score}`).join(' · ')),
+        text('small', `Fit ${Math.round(rules.fit(artist, state.priorities))} · ${status}`), ...(content ? [content] : [])));
+  }
+
+  function franchise(roster) {
+    return [...roster].sort((a, b) => Number(rules.archetype(a) === 'Creative executive') -
+      Number(rules.archetype(b) === 'Creative executive') || rules.overall(b) - rules.overall(a) ||
+      rules.fit(b, state.priorities) - rules.fit(a, state.priorities))[0];
+  }
+
+  function fold(title, ...children) {
+    return node('details', 'draft-panel draft-fold', text('summary', title), ...children);
+  }
+
   async function api(path, payload) {
     const response = await fetch(path, payload === undefined ? undefined : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -79,6 +141,7 @@
     stopClock();
     stopPreview();
     room.hidden = true;
+    presentedPhase = undefined;
     dashboard.hidden = false;
     document.body.classList.remove('draft-active');
     room.replaceChildren();
@@ -247,7 +310,9 @@
           renderSetup();
           focusHeading();
         })) : '';
-    room.replaceChildren(heading('Own the label', 'Draft a roster. Send your artists into the Record Label Showdown.'),
+    const intro = heading('Own the label', 'Draft a roster. Send your artists into the Record Label Showdown.');
+    intro.classList.add('draft-entry');
+    room.replaceChildren(intro,
       resume, form);
   }
 
@@ -395,13 +460,15 @@
       index !== player && state.watch[index]?.includes(id) ? [name] : []);
     const roster = rosterFor(player);
     const weakness = rules.rosterProfile(roster).at(-1);
+    const unexpected = personality && rules.fit(artist, state.priorities) + 10 <
+      Math.max(...availableArtists().map(entry => rules.fit(entry, state.priorities)));
     let detail = `${label} adds ${artist.name}.`;
     if (stolen.length) detail = `${label} took ${artist.name} off ${stolen.join(' and ')}’s watchlist.`;
     else if (previous.length === 2 && previous.every(entry => entry.subgenre === artist.subgenre)) {
       detail = `A run on ${artist.subgenre}: ${artist.name} makes three straight.`;
     } else if (personality === 'The Hidden Gem Scout' && artist.popularity === 'Underrated') {
       detail = `${personality} is backing an underrated pick in ${artist.name}.`;
-    } else if (personality && rules.fit(artist, state.priorities) + 10 < Math.max(...availableArtists().map(entry => rules.fit(entry, state.priorities)))) {
+    } else if (unexpected) {
       detail = `${personality} passed on higher challenge ratings to take ${artist.name}.`;
     } else if (personality && roster.length && artist.ratings[weakness.key] >= weakness.score + 12) {
       detail = `${personality} added ${artist.name} to improve ${weakness.key.toLowerCase()}.`;
@@ -409,7 +476,13 @@
       const specialty = rules.rosterProfile([artist])[0].key;
       detail = `${personality} chose ${artist.name}, whose best draft rating is ${specialty.toLowerCase()}.`;
     } else if (auto) detail = `Time expired. ${label} auto-picked ${artist.name}.`;
-    state.events.push({ id, player, detail, steal: Boolean(stolen.length) });
+    const value = rules.draftValue(artist, roster, availableArtists(), state.priorities).value;
+    const headline = !state.picks.length ? 'With the first overall pick' : stolen.length ? 'They took your pick' :
+      rules.overall(artist) >= 90 ? 'A superstar is off the board' : previous.length === 2 &&
+      previous.every(entry => entry.subgenre === artist.subgenre) ? 'A run on the board' : unexpected ? 'An unexpected selection' :
+      !roster.length ? 'The foundation is set' : 'The pick is in';
+    state.events.push({ id, player, detail, headline, value, steal: Boolean(stolen.length) });
+    draftCue(!state.picks.length || rules.overall(artist) >= 90 ? 'major' : 'pick');
     state.picks.push(id);
     state.deadline = 0;
     delete state.remaining;
@@ -425,15 +498,36 @@
     const roster = rosterFor(index);
     const profile = rules.rosterProfile(roster);
     const identity = rules.identity(roster);
-    const card = node('article', 'draft-roster', text('h3', player.label),
-      text('p', [player.name, player.personality].filter(Boolean).join(' · ')));
-    const artists = node('ul', 'draft-roster-list');
-    roster.forEach(artist => artists.append(node('li', '', rankingArtwork(artist), node('span', '',
-      text('strong', artist.name), text('small', rules.roles[rules.rosterProfile([artist])[0].key])))));
-    card.append(artists, text('p', `${roster.length}/${state.settings.size} artists`));
+    const initials = player.label.split(/\s+/).slice(0, 3).map(word => word[0]).join('').toUpperCase();
+    const card = node('article', 'draft-roster draft-label',
+      node('div', 'draft-label-title', text('b', initials), node('div', '', text('h3', player.label),
+        text('p', [player.name, player.personality].filter(Boolean).join(' · ')))));
+    const savedColors = read(colorsKey, {});
+    const color = colors.indexOf(savedColors[player.label]) >= 0 ? savedColors[player.label] : colors[index];
+    card.style.setProperty('--label-color', color);
+    const lead = franchise(roster);
+    if (lead) {
+      const lineup = node('div', 'draft-support');
+      for (const artist of roster.filter(artist => artist !== lead)) {
+        lineup.append(full ? artistTile(artist, 'Supporting artist') :
+          node('div', 'draft-support-artist', rankingArtwork(artist), text('strong', artist.name), text('small', String(rules.overall(artist)))));
+      }
+      const lineupDetails = fold('Inspect the lineup', node('div', `draft-lineup-visual${full ? ' draft-lineup-full' : ''}`,
+        artistTile(lead, 'Franchise artist'), lineup));
+      lineupDetails.open = full;
+      card.append(node('div', 'draft-franchise', rankingArtwork(lead),
+        node('div', '', text('small', 'Franchise artist'), text('strong', lead.name), text('small', `${rules.overall(lead)} OVR`))), lineupDetails);
+    }
+    const accent = dropdown('accent', colors.map((value, i) => ({ value, label: colorNames[i] })), color);
+    accent.addEventListener('change', () => {
+      card.style.setProperty('--label-color', accent.value);
+      write(colorsKey, Object.fromEntries([...Object.entries(read(colorsKey, {})), [player.label, accent.value]]));
+    });
+    card.append(text('p', `${roster.length}/${state.settings.size} artists`), fold('Label colors', field('Accent color', accent)));
     if (identity) card.append(text('strong', identity.title), text('p', `Strength · ${profile[0].key} ${profile[0].score}`),
       text('p', `Room to improve · ${profile.at(-1).key} ${profile.at(-1).score}`),
-      text('p', `Chemistry · ${rules.chemistry(roster)}`));
+      node('div', 'draft-chemistry', text('small', `Chemistry ${rules.chemistry(roster)}`),
+        Object.assign(document.createElement('meter'), { min: 0, max: 99, value: rules.chemistry(roster), ariaLabel: 'Roster chemistry' })));
     if (full) card.append(text('p', `Specialties · ${[...new Set(roster.map(artist => rules.rosterProfile([artist])[0].key))].join(', ')}`));
     return card;
   }
@@ -487,8 +581,11 @@
     const schedule = node('div', 'draft-schedule', text('p', upcoming.length ? `Up next · ${upcoming.join(' / ')}` : 'Final pick · Last chance to cover a roster weakness'),
       text('p', `Starting order · ${state.lineup.map(entry => entry.label).join(' / ')}`));
     const recent = state.events.at(-1);
-    const announcement = recent ? node('div', 'draft-announcement', rankingArtwork(artistFor(recent.id)),
-      node('div', '', text('strong', pick === 1 ? 'First overall pick' : recent.steal ? 'Draft steal' : 'Latest pick'), text('p', recent.detail))) : '';
+    const latest = recent && artistFor(recent.id);
+    const announcement = recent ? node('div', 'draft-announcement',
+      rankingArtwork(latest), node('div', '', text('small', `Pick ${pick} · ${recent.headline ?? 'The pick is in'}`),
+        text('strong', latest.name), text('p', `${state.lineup[recent.player].label} · ${rules.overall(latest)} OVR · ${rules.archetype(latest)}`),
+        text('p', recent.detail))) : '';
     if (announcement) announcement.setAttribute('role', 'status');
 
     const board = node('div', 'draft-board');
@@ -571,8 +668,9 @@
           detail.querySelector('h3')?.focus();
         }, 'draft-artist');
         pickArtist.setAttribute('aria-pressed', String(selected === artist.id));
-        pickArtist.append(rankingArtwork(artist), node('span', '', text('strong', artist.name),
-          text('small', `${artist.subgenre} · ${Math.round(sort === 'Name' ? rules.fit(artist, state.priorities) : value(artist))}${watchlist.includes(artist.id) ? ' · ★' : ''}`)));
+        pickArtist.append(artistTile(artist, watchlist.includes(artist.id) ? 'Watchlisted' : 'Available',
+          sort !== 'Name' && sort !== 'Challenge fit' && sort !== 'Overall ability'
+            ? text('small', `${sort} ${Math.round(value(artist))}`) : null));
         list.append(pickArtist);
       });
       const previous = button('Previous', () => { page--; renderBoard(); board.querySelector('h3').focus(); });
@@ -585,9 +683,9 @@
     sorter.addEventListener('change', () => { sort = sorter.value; page = 0; renderBoard(); });
     filters.addEventListener('change', () => { boardFilter = filters.value; page = 0; renderBoard(); });
     renderBoard();
-    const history = node('ol', 'draft-history');
+    const history = node('ol', 'draft-history draft-ticker');
     state.events.slice(-5).reverse().forEach(event => {
-      history.append(text('li', event.detail));
+      history.append(node('li', '', text('strong', event.headline ?? 'Draft pick'), text('span', event.detail)));
     });
     const boardPanel = panel('Available artists', node('div', 'draft-settings', field('Search artist or style', lookup),
       field('Sort by', sorter), field('Board filter', filters)), board);
@@ -609,11 +707,12 @@
         text('p', opponentNeeds.length ? `Opponent needs · ${opponentNeeds.join(' / ')}` : 'Opponent needs appear as rosters take shape.'),
         text('p', projection.picks.length ? `Possible CPU picks · ${projection.picks.join(' / ')}` : 'No CPU picks projected before your next turn.'));
     });
-    const inspector = panel('Artist room', detail, scouting, text('h3', 'Recent picks'), history);
+    const inspector = panel('Scouting desk', detail, scouting, text('h3', 'Live draft ticker'), history);
     const customDraft = Object.keys(state.settings.overrides ?? {}).length > 0;
     const top = heading(`${player.label} on the clock`,
       `${state.settings.challenge} · ${state.settings.evaluation ?? 'Career'} · ${customDraft ? 'Customized ratings' : 'Standard ratings'}`);
-    room.replaceChildren(top, turnInfo, schedule, announcement,
+    top.classList.add('draft-clock-hero');
+    room.replaceChildren(top, turnInfo, announcement, schedule,
       node('div', 'draft-room-grid', boardPanel, inspector),
       panel('Player rosters', node('div', 'draft-rosters', ...state.lineup.map((entry, i) => rosterCard(entry, i)))),
       commonActions());
@@ -672,6 +771,7 @@
         state.settings.size, state.board.map(artist => artist.id));
       if (next.error) return false;
       state.moves.push(move);
+      draftCue('trade');
       save();
       return true;
     };
@@ -695,7 +795,9 @@
     const actions = node('div', 'draft-actions');
     const editor = node('div', 'draft-management-editor');
     front.append(editor, actions);
-    room.replaceChildren(heading('Roster management', 'Free agency and trade offers before the Record Label Showdown.'), front,
+    const top = heading('Roster management', 'Free agency and trade offers before the Record Label Showdown.');
+    top.classList.add('draft-executive');
+    room.replaceChildren(top, front,
       ...(displayMoves.length ? [panel('Transaction wire', node('ul', 'draft-history', ...displayMoves))] : []), commonActions());
 
     function showOffer(move, { incoming = false, cpu = false } = {}) {
@@ -708,9 +810,9 @@
       const strongest = top[0];
       const biggestCost = top.at(-1);
       const preview = node('div', 'draft-deal-grid',
-        node('div', '', rankingArtwork(entrant), text('small', 'You receive'), text('h3', entrant.name),
+        node('div', '', artistTile(entrant, 'You receive'),
           text('strong', change(strongest) > 0 ? `+${change(strongest)} ${strongest}` : 'No attribute increase')),
-        node('div', '', rankingArtwork(outgoing), text('small', 'You give up'), text('h3', outgoing.name),
+        node('div', '', artistTile(outgoing, 'You give up'),
           text('strong', change(biggestCost) < 0 ? `${change(biggestCost)} ${biggestCost}` : 'No attribute decrease')));
       const gain = value => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
       const ownImpact = impact(receiver, outgoing, entrant);
@@ -752,7 +854,9 @@
       });
       editor.replaceChildren(text('h3', incoming ? `${state.lineup[other].personality ?? state.lineup[other].label} wants to make a deal` :
         move.type === 'sign' ? 'Review free-agent replacement' : 'Review the trade'),
-      preview, note, status, node('div', 'draft-actions', confirm, cancel));
+      text('p', [state.lineup[receiver].label, other === undefined ? 'Free-agent market' : state.lineup[other].label].join(' / ')),
+      preview, note, ...(incoming && player.cpu ? [text('p', `${player.personality} projects a roster improvement for both labels.`)] : []),
+      status, node('div', 'draft-actions', confirm, cancel));
       actions.hidden = true;
     }
 
@@ -819,6 +923,27 @@
       }, 'draft-primary');
       editor.replaceChildren(node('div', 'draft-settings', field('Artist to release or exchange', give),
         ...(type === 'trade' ? [field('Trade partner', partner)] : []), field('Artist to receive', receive)), review);
+      if (type === 'sign') {
+        const upgrades = node('div', 'draft-market');
+        const repaint = () => {
+          const outgoing = artistFor(give.value);
+          const choices = assets.map(artist => ({ artist, gain: impact(index, outgoing, artist) }))
+            .sort((a, b) => b.gain - a.gain).slice(0, 3);
+          upgrades.replaceChildren(text('h3', 'Free-agent market'), node('div', 'draft-market-grid',
+            ...choices.map(({ artist, gain }) => {
+              const choose = button('', event => {
+                receive.value = artist.id;
+                upgrades.querySelectorAll('button').forEach(control => control.setAttribute('aria-pressed', String(control === event.currentTarget)));
+              }, 'draft-artist');
+              choose.append(artistTile(artist, `${gain >= 0 ? '+' : ''}${gain.toFixed(1)} roster impact`));
+              choose.setAttribute('aria-pressed', String(receive.value === artist.id));
+              return choose;
+            })));
+        };
+        repaint();
+        give.addEventListener('change', repaint);
+        editor.insertBefore(upgrades, review);
+      }
       give.focus();
     }
     if (assets.length && !signed.has(index)) actions.append(button('Explore Free Agents', () => configure('sign')));
@@ -835,7 +960,16 @@
       room.classList.toggle('draft-skip-motion', skip.checked);
       save();
     });
-    return node('footer', 'draft-actions', button('Save & Return Home', home),
+    const sound = document.createElement('input');
+    sound.type = 'checkbox';
+    sound.checked = sounds;
+    sound.addEventListener('change', () => {
+      sounds = sound.checked;
+      write(soundsKey, sounds);
+      activateDraftAudio();
+    });
+    return node('footer', 'draft-actions draft-controls', button('Save & Return Home', home),
+      node('label', 'draft-motion', sound, 'Draft sound effects'),
       node('label', 'draft-motion', skip, 'Skip animations'),
       state.storageWarning ? text('p', 'This browser could not save the draft. Keep this page open to continue.') : '');
   }
@@ -862,6 +996,14 @@
     return { category, scores };
   }
 
+  function liveScoreboard(count) {
+    const standings = rules.scoreMatch(state.rounds.slice(0, count).map((round, i) => scoreRound(i, round).scores),
+      state.lineup.length, Boolean(state.settings.evaluation && state.settings.showdown === 'score' && count === rules.categories.length));
+    return node('section', 'draft-scoreboard', text('h2', 'Live scoreboard'), node('div', '',
+      ...standings.map(entry => node('div', '', text('strong', state.lineup[entry.player].label),
+        text('b', String(entry.wins)), text('small', `${entry.total} ${state.settings.showdown === 'vote' ? 'votes' : 'score'}`)))));
+  }
+
   function roundPanel(index) {
     const round = state.rounds[index];
     const { category, scores } = state.result?.rounds[index] ?? scoreRound(index, round);
@@ -873,7 +1015,14 @@
     const spread = [...scores].sort((a, b) => b - a);
     const margin = spread[0] - spread[1];
     const explanation = round.votes ? 'Players voted on the shared device.' : matchNotes[category];
-    return panel(category, text('strong', title), text('p', margin ? `${explanation} Winning margin: ${margin}.` : explanation), list);
+    const previous = index ? rules.scoreMatch(state.rounds.slice(0, index).map((entry, i) => scoreRound(i, entry).scores), state.lineup.length) : [];
+    const winnerIndex = scores.indexOf(Math.max(...scores));
+    const comeback = margin && previous.length && previous[0].wins - (previous.find(entry => entry.player === winnerIndex)?.wins ?? 0) >= 2;
+    const drama = !margin ? 'Dead even' : comeback ? 'Fighting back' : margin <= (round.votes ? 1 : 3) ? 'Won by a hair' :
+      margin >= (round.votes ? 3 : 12) ? 'Statement win' : 'Category decision';
+    const result = panel(category, text('small', drama), text('strong', title), text('p', margin ? `${explanation} Winning margin: ${margin}.` : explanation), list);
+    result.classList.add('draft-round-reveal');
+    return result;
   }
 
   function completeRound() {
@@ -882,6 +1031,7 @@
     state.choices = [];
     state.votes = [];
     state.reveal = true;
+    draftCue('reveal');
     save();
     render();
     focusHeading();
@@ -894,9 +1044,18 @@
       ? `Category ${index} of ${rules.categories.length} complete`
       : `Category ${index + 1} of ${rules.categories.length} · ${category}`);
     const limit = rules.usageLimit(state.settings.size);
+    top.classList.add('draft-showdown-hero');
+    if (!index && !state.showdownIntroduced && !state.choices.length) {
+      const entries = state.lineup.map((player, i) => rosterCard(player, i, true));
+      room.replaceChildren(top, node('div', 'draft-versus', text('p', state.settings.challenge),
+        text('strong', 'VS'), node('div', 'draft-rosters', ...entries)),
+        button('Begin Showdown', () => { state.showdownIntroduced = true; save(); render(); focusHeading(); }, 'draft-primary'), commonActions());
+      return;
+    }
+    const scoreboard = liveScoreboard(index);
     if (state.reveal) {
       const error = alert();
-      room.replaceChildren(top, roundPanel(index - 1), node('div', 'draft-actions',
+      room.replaceChildren(top, scoreboard, roundPanel(index - 1), node('div', 'draft-actions',
         index === rules.categories.length
           ? button('Reveal Final Standings', async event => {
             const control = event.currentTarget;
@@ -909,6 +1068,7 @@
               if (requestView !== view) return;
               state.result = result;
               state.phase = 'results';
+              if (result.standings.some(entry => entry.wins === result.standings[0].wins && entry.total === result.standings[0].total && !state.lineup[entry.player].cpu)) draftCue('win');
               save();
               render();
               focusHeading();
@@ -936,7 +1096,7 @@
       const prompt = panel(`${player.label} chooses a representative`, text('p', matchNotes[category]),
         text('p', `Worth ${points} standings ${points === 1 ? 'point' : 'points'} · Remaining: ${rules.categories.slice(index + 1).join(', ') || 'final category'}`),
         text('p', `Each artist can represent your label up to ${limit} ${limit === 1 ? 'time' : 'times'}.`));
-      room.replaceChildren(top, prompt, commonActions());
+      room.replaceChildren(top, scoreboard, prompt, commonActions());
       if (player.cpu) {
         prompt.append(text('p', `${player.personality} is choosing…`));
         interval = setTimeout(() => choose(rules.cpuRepresentative(available, roster, index, state.priorities, state.settings.difficulty)), 180);
@@ -946,11 +1106,11 @@
         const options = available.map(artist => {
           const uses = limit - used(artist.id);
           const choice = button('', () => choose(artist), 'draft-artist');
-          choice.append(rankingArtwork(artist), node('span', '', text('strong', artist.name),
+          choice.append(artistTile(artist, 'Eligible', node('span', 'draft-showdown-lines',
             text('small', `${uses} ${uses === 1 ? 'use' : 'uses'} left · Estimated ${rules.roundScore(category, artist, roster, state.priorities)}/99`),
             text('small', state.settings.showdown === 'vote' ? 'Players decide this category' :
               `Lead ${Math.round(category === 'Challenge fit' ? rules.fit(artist, state.priorities) :
-                category === 'Chemistry' ? artist.ratings.Versatility : artist.ratings[category])} · Roster chemistry ${rules.chemistry(roster)}`)));
+                category === 'Chemistry' ? artist.ratings.Versatility : artist.ratings[category])} · Roster chemistry ${rules.chemistry(roster)}`))));
           return choice;
         });
         handoff.replaceWith(node('div', 'draft-artist-grid', ...options));
@@ -980,7 +1140,7 @@
       options[0]?.focus();
     }, 'draft-primary');
     ballot.append(handoff);
-    room.replaceChildren(top, ballot, commonActions());
+    room.replaceChildren(top, scoreboard, ballot, commonActions());
   }
 
   function renderResults() {
@@ -1006,12 +1166,34 @@
       return node('li', rank === 1 ? 'draft-medal' : '', text('b', String(rank)),
         text('strong', state.lineup[player].label), text('span', `${wins} ${state.settings.evaluation && state.settings.showdown === 'score' ? 'category points' : 'categories'} · ${total} ${state.settings.showdown === 'vote' ? 'votes' : 'points'}`));
     }));
-    const callouts = panel('Draft night honors', node('div', 'draft-awards',
-      node('div', '', rankingArtwork(best.artist), text('h3', 'Best challenge fit'), text('p', best.artist.name)),
-      ...(bestSteal ? [node('div', '', rankingArtwork(bestSteal.artist), text('h3', 'Biggest watchlist steal'), text('p', bestSteal.artist.name))] : []),
-      node('div', '', rankingArtwork(artistFor(leaders[0][0])), text('h3', leaders.length === 1 ? 'Showdown MVP' : 'Showdown co-MVPs'),
-        text('p', leaders.map(([id]) => artistFor(id).name).join(' / ')))));
-    const rounds = node('details', 'draft-panel', text('summary', 'Category-by-category results'),
+    const honors = new Map();
+    const award = (artist, title, explanation) => {
+      const entries = honors.get(artist.id) ?? [];
+      entries.push({ title, explanation });
+      honors.set(artist.id, entries);
+    };
+    leaders.forEach(([id, stats]) => award(artistFor(id), leaders.length > 1 ? 'Showdown co-MVP' : 'Showdown MVP',
+      `${stats.wins} category leads or ties · ${stats.points} ${state.settings.showdown === 'vote' ? 'votes' : 'showdown score'}.`));
+    award(best.artist, 'Best challenge fit', `${Math.round(rules.fit(best.artist, state.priorities))}/100 fit when drafted.`);
+    if (bestSteal) award(bestSteal.artist, 'Biggest watchlist steal', state.events[bestSteal.index].detail);
+    const valuePick = allPicks.filter(({ index }) => Number.isFinite(state.events[index].value) && index >= state.lineup.length)
+      .sort((a, b) => state.events[b.index].value - state.events[a.index].value)[0];
+    if (valuePick) award(valuePick.artist, 'Best value after Round 1', `Pick ${valuePick.index + 1} · ${state.events[valuePick.index].value} draft value when selected.`);
+    const cpuBest = mvp.find(([id, stats]) => stats.wins && allPicks.some(pick =>
+      pick.artist.id === id && state.lineup[state.events[pick.index].player].cpu));
+    if (cpuBest) award(artistFor(cpuBest[0]), 'Best CPU draft pick', `${cpuBest[1].wins} showdown leads or ties.`);
+    const acquisitions = new Set((state.moves ?? []).flatMap(move => move.type === 'trade' ? [move.receive, move.give] : [move.receive]));
+    const bestAcquisition = mvp.find(([id, stats]) => acquisitions.has(id) && stats.wins);
+    if (bestAcquisition) award(artistFor(bestAcquisition[0]), 'Most important acquisition',
+      `${bestAcquisition[1].wins} showdown leads or ties after a roster move.`);
+    const unsung = mvp.find(([id, stats]) => stats.wins && !honors.has(id) && rules.overall(artistFor(id)) < 86);
+    if (unsung) award(artistFor(unsung[0]), 'Unsung hero', `${unsung[1].wins} showdown leads or ties at ${rules.overall(artistFor(unsung[0]))} OVR.`);
+    const callouts = panel('Draft night honors', node('div', 'draft-awards', ...[...honors].map(([id, entries]) => {
+      const artist = artistFor(id);
+      return node('article', 'draft-honor', artistTile(artist, entries[0].title),
+        ...entries.map(({ title, explanation }) => node('section', '', text('h3', title), text('p', explanation))));
+    })));
+    const rounds = fold('Category-by-category results',
       node('div', 'draft-category-grid', ...rules.categories.map((_, index) => roundPanel(index))));
     const actions = node('footer', 'draft-actions',
       button('Rematch', () => start({ ...state.settings, order: 'manual' }, error, actions), 'draft-primary'),
@@ -1019,31 +1201,137 @@
       button('Change Challenge', () => { setupSettings = { ...state.settings }; renderSetup(); room.querySelector('[name="challenge"]').focus(); }),
       button('Return Home', home));
     const error = alert();
-    const takeaway = tied.length > 1 ? 'The labels finished level on category wins and total points.' :
-      `${champion} finished with ${standings[0].wins} ${state.settings.evaluation && state.settings.showdown === 'score' ?
-        'category points' : 'category wins'}. ${state.settings.showdown === 'vote' ?
-        'The standings reflect player ballots.' : 'Category wins come first, with total points breaking ties.'}`;
-    room.replaceChildren(heading(champion, tied.length === 1 ? 'Record Label Showdown Champion' : 'Record Label Showdown Co-Champions'),
-      text('p', takeaway), actions, error, panel('Final standings', labelRows), callouts,
-      panel('Complete rosters', node('div', 'draft-rosters', ...state.lineup.map((entry, index) => rosterCard(entry, index, true)))), rounds);
+    const winner = standings[0];
+    const challenger = standings[1];
+    const championRoster = rosterFor(winner.player);
+    const lead = franchise(championRoster);
+    const identity = rules.identity(championRoster);
+    const margin = winner.wins - challenger.wins;
+    const strongestCategory = state.result.rounds.map(round => ({ name: round.category,
+      edge: round.scores[winner.player] - Math.max(...round.scores.filter((_, i) => i !== winner.player)) }))
+      .sort((a, b) => b.edge - a.edge)[0];
+    const humanWon = tied.some(entry => !state.lineup[entry.player].cpu);
+    const bestHuman = standings.find(entry => !state.lineup[entry.player].cpu);
+    const defeated = !humanWon;
+    const humanMargin = winner.wins - bestHuman.wins;
+    const wins = tied.length > 1 ? 'The labels share the title' : margin >= 4 ? 'Complete domination' :
+      margin <= 1 ? 'A championship decided at the wire' : 'A new music empire';
+    const hero = node('header', `draft-finale ${defeated ? 'draft-defeat' : 'draft-victory'}`,
+      node('div', 'draft-final-title', text('p', state.settings.challenge),
+        focusTarget(text('h1', defeated ? (humanMargin <= 1 ? 'So close, yet so far' : 'Back to the drawing board') :
+          tied.length > 1 ? 'Co-champions' : 'Champions')),
+        text('h2', champion), text('p', wins),
+        text('p', `${winner.wins}–${challenger.wins} category points · ${winner.total}–${challenger.total} ${state.settings.showdown === 'vote' ? 'votes' : 'score'}`),
+        text('p', tied.length > 1 ? 'Shared title' : `Final rival · ${state.lineup[challenger.player].label}`)),
+      node('div', 'draft-trophy', draftArtwork(lead), text('strong', lead.name), text('small', 'Franchise artist')));
+    const weak = rules.identity(rosterFor(bestHuman.player)).weak;
+    const hardest = state.result.rounds.map((round, index) => ({ round, index,
+      gap: round.scores[winner.player] - round.scores[bestHuman.player] })).sort((a, b) => b.gap - a.gap)[0];
+    const trouble = defeated ? panel('The rematch report',
+      text('p', hardest.gap > 0
+        ? `${artistFor(state.rounds[hardest.index].representatives[winner.player]).name} created the largest gap in ${hardest.round.category}.`
+        : 'Your label stayed competitive against the winner head to head. The full field decided the standings.'),
+      text('p', `Your roster’s lowest attribute was ${weak.key.toLowerCase()} (${weak.score}). Target a specialist there or save your best representative for the category that swung this result.`)) : '';
+    const lineup = panel(tied.length > 1 ? 'Co-championship lineups' : 'Championship lineup',
+      node('div', 'draft-rosters', ...tied.map(entry => rosterCard(state.lineup[entry.player], entry.player, true))));
+    lineup.classList.add('draft-champion-lineup');
+    const share = championshipShare({ champion, rival: state.lineup[challenger.player].label, winner, challenger,
+      lead, title: tied.length > 1 ? 'Co-champions' : 'Champions',
+      roster: tied.flatMap(entry => rosterFor(entry.player)), mvps: leaders.map(([id]) => artistFor(id).name) });
+    actions.prepend(button('Share Result', () => {
+      share.open = true;
+      share.querySelector('summary').focus();
+    }, 'draft-primary'));
+    const history = fold('Draft and transaction history', node('ol', 'draft-history',
+      ...state.events.map(event => text('li', event.detail)),
+      ...(state.moves ?? []).map(move => text('li', `${state.lineup[move.player].label} received ${artistFor(move.receive).name} for ${artistFor(move.give).name}.`))));
+    room.replaceChildren(hero, actions, error, trouble,
+      node('div', 'draft-final-metrics', ...[
+        ['Category score margin', margin], ['Roster chemistry', rules.chemistry(championRoster)],
+        ['Best category', strongestCategory.edge > 0 ? strongestCategory.name : 'No outright category win'],
+        ['Strongest attribute', identity.strong.key], ['Avg. challenge fit', Math.round(rules.average(championRoster.map(artist => rules.fit(artist, state.priorities))))],
+      ].map(([label, value]) => node('div', '', text('small', label), text('strong', String(value))))),
+      lineup, callouts, share, fold('Final standings', labelRows),
+      fold('Complete rosters', node('div', 'draft-rosters', ...state.lineup.map((entry, index) => rosterCard(entry, index, true)))), history, rounds);
+  }
+
+  function championshipShare(result) {
+    const summary = `Pass the Aux · ${result.title} · ${result.champion}
+${state.settings.challenge}
+${result.winner.wins}–${result.challenger.wins} category points vs. ${result.rival}
+Franchise artist · ${result.lead.name}
+Roster · ${result.roster.map(artist => artist.name).join(', ')}
+Showdown MVP · ${result.mvps.join(', ')}`;
+    const format = dropdown('share-format', [{ label: 'Square', value: 'square' }, { label: 'Vertical', value: 'vertical' }], 'square');
+    const canvas = document.createElement('canvas');
+    canvas.hidden = true;
+    canvas.setAttribute('aria-label', 'Championship graphic preview');
+    const status = text('p', '');
+    status.setAttribute('role', 'status');
+    const fallback = document.createElement('textarea');
+    fallback.value = summary;
+    fallback.setAttribute('aria-label', 'Championship result text');
+    fallback.readOnly = true;
+    fallback.hidden = true;
+    let sequence = 0;
+    const data = { ...result, challenge: state.settings.challenge };
+    const download = button('Download PNG', () => {
+      try {
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = `pass-the-aux-championship-${format.value}.png`;
+        link.click();
+      } catch {
+        fallback.hidden = false;
+        status.textContent = 'Image export failed. Use the text result below.';
+      }
+    }, 'draft-primary');
+    download.disabled = true;
+    async function preview() {
+      const version = ++sequence;
+      download.disabled = true;
+      status.textContent = 'Preparing preview…';
+      try {
+        await drawDraftShare(canvas, format.value, data, () => version === sequence);
+        if (version !== sequence) return;
+        canvas.hidden = false;
+        download.disabled = false;
+        status.textContent = 'Preview ready.';
+      } catch {
+        fallback.hidden = false;
+        status.textContent = 'Image preview unavailable. Use the text result below.';
+      }
+    }
+    format.addEventListener('change', () => { if (!canvas.hidden) preview(); });
+    return fold('Share championship', field('Graphic format', format), node('div', 'draft-actions',
+      button('Preview Graphic', preview), download, button('Copy Result Text', async () => {
+        try { await navigator.clipboard.writeText(summary); status.textContent = 'Copied championship result.'; }
+        catch { fallback.hidden = false; fallback.focus(); fallback.select(); status.textContent = 'Select and copy the result text.'; }
+      })), status, canvas, fallback);
   }
 
   function render() {
     stopClock();
     stopPreview();
     room.classList.toggle('draft-skip-motion', state.skipMotion);
+    const changedPhase = presentedPhase !== state.phase;
+    presentedPhase = state.phase;
     if (state.phase === 'draft') renderRoom();
     else if (state.phase === 'management') renderManagement();
     else if (state.phase === 'showdown') renderShowdown();
     else renderResults();
+    if (changedPhase) window.scrollTo(0, 0);
   }
 
+  room.addEventListener('pointerdown', activateDraftAudio);
+  room.addEventListener('keydown', activateDraftAudio);
   launcher.addEventListener('click', async () => {
     const requestView = ++view;
     dashboard.hidden = true;
     room.hidden = false;
     document.body.classList.add('draft-active');
     room.classList.remove('draft-skip-motion');
+    window.scrollTo(0, 0);
     room.replaceChildren(heading('Opening the draft room', 'Loading the catalog filters.'), button('Return Home', home));
     try {
       metadata ??= await api('/api/categories');

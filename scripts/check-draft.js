@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const app = require('../server');
 const rules = require('../public/draft-rules');
 const artistCatalog = require('../data/artists.json');
-const curated = require('../data/draft-ratings.json');
+const curated = { ...require('../data/draft-ratings.json'), ...require('../data/draft-ratings-expanded.json') };
 const { rateArtist, challengeFit } = require('../draft-ratings');
 const { genreNames, entryGenres } = require('../music-genres');
 
@@ -82,12 +82,22 @@ async function run() {
     assert(Object.entries(curated).every(([id, record]) => byId.has(id) && record.career.length === rules.attributes.length));
     assert.deepEqual(new Set(Object.keys(curated).map(id => byId.get(id).genre)), new Set(genreNames));
     for (const artist of artistCatalog) {
-      const career = rateArtist(artist, { evaluation: 'Career' });
+      const career = rateArtist(artist, { evaluation: 'Career', calibration: 'Expanded' });
       for (const value of Object.values(career.ratings)) assert(Number.isInteger(value) && value >= 1 && value <= 99);
-      assert.deepEqual(career.ratings, rateArtist(artist, { evaluation: 'Career', challenge: 'Ultimate Trap Roster' }).ratings);
-      const loweredTier = rateArtist({ ...artist, popularity: 'Underrated' }, { evaluation: 'Career' });
+      assert.deepEqual(career.ratings, rateArtist(artist, { evaluation: 'Career', calibration: 'Expanded', challenge: 'Ultimate Trap Roster' }).ratings);
+      const loweredTier = rateArtist({ ...artist, popularity: 'Underrated' }, { evaluation: 'Career', calibration: 'Expanded' });
       for (const key of ['Lyricism', 'Emotion', 'Versatility', 'Storytelling']) assert.equal(career.ratings[key], loweredTier.ratings[key]);
     }
+    const rate = id => rateArtist(byId.get(`artist-${id}`), { calibration: 'Expanded' });
+    for (const id of ['the-weeknd', 'bruno-mars', 'rihanna', 'elton-john']) assert(rate(id).ratings.Hitmaking >= 97);
+    assert.equal(rate('mf-doom').ratings.Lyricism, 99);
+    assert.equal(rate('chief-keef').ratings['Cultural impact'], 98);
+    assert.equal(rules.archetype({ id: 'artist-dj-khaled', ...rate('dj-khaled') }), 'Creative executive');
+    const carti = byId.get('artist-playboi-carti');
+    assert(rules.isTrap(carti));
+    const oldCareer = rateArtist(carti, { evaluation: 'Career' });
+    assert.equal(oldCareer.ratingSource, 'Estimated career');
+    assert.equal(rate('playboi-carti').ratingSource, 'Curated career');
     const michael = byId.get('artist-michael-jackson');
     assert.equal(rateArtist(michael, {}).ratings.Hitmaking, 99);
     assert.equal(rateArtist(michael, { evaluation: 'Current' }).eligible, false);
@@ -130,7 +140,7 @@ async function run() {
     assert(board.every(artist => entryGenres(artist, multi).length));
     const later = await post('/api/draft', { ...settings, genres: multi, recent: board.map(artist => artist.id) });
     assert(!later.board.some(artist => board.some(previous => previous.id === artist.id)));
-    for (const size of rules.sizes) await play({ ...settings, size, participants, order: 'random', evaluation: 'Career' });
+    for (const size of rules.sizes) await play({ ...settings, size, participants, order: 'random', evaluation: 'Career', calibration: 'Expanded' });
     const { payload } = await play(settings);
     const duplicate = structuredClone(payload);
     duplicate.picks[1] = duplicate.picks[0];

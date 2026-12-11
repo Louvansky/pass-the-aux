@@ -356,3 +356,19 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 - Automated Express checks audited stable core ratings for all 1,510 catalog artists, verified curated coverage across 11 genres, and checked example calibration, popularity independence for technical ratings, challenge fit, custom input validation, and legacy scoring.
 - Six-label simulations exercised every roster size. Endpoint checks covered accepted free-agent and trade replay, duplicate and invalid actions, valid final roster representatives, and browser/server scoring parity.
 - Local Chrome completed solo drafts with free-agent replacements, resume, rematch, and the showdown at 1440, 390, and 320 pixels. A three-human game exercised the custom rating editor, a confirmed trade after saving and reloading at the handoff, and all seven voting rounds. A mobile test used mocked YouTube frames for Another Song and timer cleanup. Deployed and live playback checks remain pending.
+
+## Music Draft broadcast and expanded ratings
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| MDB01 | Look up The Weeknd, Rihanna, Chief Keef, MF DOOM, and DJ Khaled from the draft setup. | Career profiles show independent strengths. The Weeknd and Rihanna have 99 Hitmaking, Chief Keef has 98 Cultural Impact, and MF DOOM has 99 Lyricism. | Pending |
+| MDB02 | Draft at laptop and phone widths. Inspect artists, add one to a watchlist, and follow the ticker. | Cards show tier, artwork or initials, specialty, challenge fit, and availability. The board clearly shows the current label and latest pick. | Pending |
+| MDB03 | Change a label’s accent and toggle draft sounds. Finish a trade and sign a free agent in separate drafts. | Label colors persist. Optional cues play without replacing YouTube audio. The executive screen shows the relevant artists and tradeoffs. | Pending |
+| MDB04 | Complete a simulated showdown. Review the results after a win and after a loss. | The reveal updates the scoreboard, and the postgame screen leads with the result. Honors and defeat advice reflect actual category outcomes. | Pending |
+| MDB05 | Preview square and vertical championship graphics with artist images blocked. Save a PNG and copy the result. | Both formats render with initials when artwork cannot load. The PNG downloads, and a text recap can be copied or selected. | Pending |
+
+### Local verification
+
+- Express checks covered the expanded rating set, cross-challenge stability, separate popularity and technical inputs, CPU trap recognition, legacy draft compatibility, and existing transaction and scoring validation.
+- Local Chrome completed draft, roster management, showdown, rematch, and results at 1440, 390, and 320 pixels with no page overflow on the results screen. Graphic previews rendered at 1080×1080 and 1080×1920 with art requests blocked. A vertical PNG download passed.
+- Shared-device voting and trade resume passed. Another Song and playback cleanup passed with mocked YouTube frames. Deployed checks and live playback remain pending.
