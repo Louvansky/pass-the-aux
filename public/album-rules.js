@@ -164,7 +164,7 @@ const AlbumRules = (() => {
       emotion: blend('emotion') * .72 + producer.skills.atmosphere * .28 + bonus('emotion'),
       energy: blend('energy') * .79 + producer.skills.commercial * .21 + bonus('energy'),
       production: producer.skills.quality * .79 + base.production * .21 + compatibility * 6 + investment + bonus('production'),
-      creativity: producer.skills.experiment * .58 + blend('versatility') * .42 + bonus('creativity') + (!directionsTogether && base.versatility >= 88 ? 4 : 0),
+      creativity: producer.skills.experiment * .58 + blend('versatility') * .42 + bonus('creativity') + (!directionsTogether && base.versatility >= 88 ? 4 : 0) - (project.event === 'Studio package' && !directionsTogether ? 5 : 0),
       versatility: blend('versatility') * .66 + producer.skills.versatility * .34 + (guest && !genresFor(feature).includes(lead.genre) ? 5 : 0),
       authenticity: blend('authenticity') * .7 + compatibility * 11 + 10 +
         (desired && !genres.some(genre => desired.includes(genre)) ? -15 : 0) +
