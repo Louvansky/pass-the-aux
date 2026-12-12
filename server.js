@@ -11,6 +11,8 @@ const album = require('./dream-album');
 const { previewAlbum } = require('./album-project');
 const { releaseAlbums, releaseDeluxe, scoutRivals } = require('./album-release');
 
+const dna = require('./aux-dna');
+const dnaAnalysis = require('./aux-dna-analysis');
 const app = express();
 const publicDirectory = path.join(__dirname, 'public');
 
@@ -127,6 +129,19 @@ app.post('/api/album/deluxe', requireJson, parseDraft, (request, response) => {
   if (result.error) return response.status(400).json(result);
   response.json(result);
 });
+
+const dnaJson = express.json({ limit: '1mb', inflate: false });
+app.post('/api/aux-dna/recognize', requireJson, dnaJson, (request, response) => {
+  const result = dna.recognize(request.body);
+  response.status(result.error ? 400 : 200).json(result);
+});
+
+for (const action of ['analyze', 'compare', 'match']) {
+  app.post(`/api/aux-dna/${action}`, requireJson, dnaJson, (request, response) => {
+    const result = dnaAnalysis[action](request.body);
+    response.status(result.error ? 400 : 200).json(result);
+  });
+}
 
 app.use('/api', (_request, response) => {
   response.status(404).json({ error: 'API route not found.' });
