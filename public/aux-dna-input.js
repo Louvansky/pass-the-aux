@@ -2,6 +2,8 @@
 
 const AuxDNAInput = (() => {
   const sources = ['Manual profile', 'Spotify Wrapped', 'Apple Music Replay', 'YouTube Music Recap', 'Last.fm', 'Other platform', 'Listening history file', 'Playlist preferences'];
+  const limits = { artist: 100, song: 200, album: 100 };
+  const maxRows = Object.values(limits).reduce((sum, limit) => sum + limit, 0);
   const kinds = ['artist', 'song', 'album'];
   const normalize = value => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -41,6 +43,7 @@ const AuxDNAInput = (() => {
       const prior = seen.get(key);
       if (prior) {
         duplicates++;
+        if (prior.rank === undefined && row.rank !== undefined) prior.rank = row.rank;
         for (const field of ['plays', 'minutes']) {
           if (Number.isFinite(row[field])) prior[field] = aggregate ? (prior[field] ?? 0) + row[field] :
             Math.max(prior[field] ?? 0, row[field]);
@@ -50,7 +53,7 @@ const AuxDNAInput = (() => {
     return { rows: [...seen.values()], duplicates };
   }
 
-  return { sources, kinds, normalize, bounded, identity, parseList, dedupe };
+  return { sources, kinds, limits, maxRows, normalize, bounded, identity, parseList, dedupe };
 })();
 
 if (typeof module !== 'undefined') module.exports = AuxDNAInput;

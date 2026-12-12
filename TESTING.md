@@ -540,3 +540,12 @@ The deployed `e2215b4` frontend imported a batch of published Replay artist, son
 For physical testing, open the production site in Safari on iPhone or Chrome on Android. In Aux DNA, choose **Import Screenshots**, select artist, song and album captures together, and tap **Read screenshots**. Add a duplicate and a second capture showing some of the same rows. Inspect ranks, credits, accents and visible minutes or plays across the tabs. Open **Original screenshot text** when correcting an entry. Run **Check catalog matches**, confirm any proposed changes, add a nickname, and tap **Reveal my Aux DNA**. Record device, browser, read time, mismatches and final result in the deployed test log.
 
 A separate 390 px Chrome run used two distinct generated screenshots with three overlapping chart rows. The review contained seven unique artists, reported three duplicates merged, and kept the shared test row at its original 350 minutes. This verifies matching rows, with inconsistent OCR spellings still requiring review.
+
+### Aux DNA profile capacity and evidence
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Import the private Replay song chart and follow the rank-eight entry through the profile | Passed in Chrome. The review and rendered profile retained the title, credit, printed rank and 36 plays without a direct catalog match. A modified copy with its play count obscured retained the title with the count blank. | Pending manual verification |
+| Analyze 20-, 50-, 100-, and 200-song profiles plus a 400-row mixed profile | Passed API fixtures. All entries reach the profile. A 201-song profile is rejected. | Pending manual verification |
+| Analyze songs-only profiles with international titles, absent catalog entries, collaborations, and overlapping rows | Passed API fixtures. Credited artists appear separately, original credits and track counts remain intact, duplicate counts are not added, and rating can use listening evidence without a direct match. | Pending manual verification |
+| Use View All, search, sort, save, and reopen the screenshot editor for a 200-song profile | Passed at 390 px in Chrome. Ten songs are shown initially and the last row is searchable after expanding. The screenshot editor retained all 200 rows. | Pending physical-device verification |

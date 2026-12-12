@@ -280,8 +280,10 @@ Playlist links currently identify the provider and offer screenshot, paste, and 
 ### Analysis and sharing
 
 - Catalog-backed metrics describe submitted preferences using editorial tags. A complete set of plays or minutes in one category is required for measured listening concentration. Era and mood metrics need at least three corresponding entries. The discovery proxy measures appreciation of catalog artists tagged regional, emerging, or underrated. It does not infer when you discovered them.
-- The subjective taste rating averages available depth, appreciation, discovery, distinctiveness, and the stronger of focus or breadth. It requires at least four catalog-matched picks and two usable score components.
+- The subjective taste rating averages supported listening evidence, including artist variety, observed focus, repeat listening, and available metadata components. Unknown tracks remain in the profile, and artist metadata can inform genre and mood when a recording is missing. Direct catalog coverage and metadata availability are separate from import counts. Collaborations divide their influence equally among credited artists, while song play counts remain unchanged. Imported artist charts are shown separately from artist estimates based on songs or albums.
 - Compatibility uses weighted Jaccard overlap over normalized artist, song, genre, mood, and era distributions. Ranking and supplied frequency influence entry weights. Comparable listening concentration contributes separately. Available weights are normalized from 30/25/15/15/10/5, with limited-evidence results rounded to five-point steps. Compatibility describes music choices and is reported separately from data completeness and confidence.
 - Export a sanitized JSON profile or preview square and vertical profile and compatibility cards. A text fallback is available from the same share controls.
+
+Profiles support up to 100 artists, 200 songs, and 100 albums. Use View All to search, sort, and page through the full profile, or Add screenshots to extend it. Recap ranks and individual counts travel with each row.
 
 The Express routes are `POST /api/aux-dna/recognize`, `/analyze`, `/compare`, and `/match` under the same prefix. Run `npm run check:aux-dna` for local API and parser fixtures.

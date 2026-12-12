@@ -35,13 +35,14 @@ const record = ({ kind, item, title, artist }) => ({
 const only = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).every(key => names.includes(key));
 const count = value => Number.isFinite(value) && value >= 0 && value <= 1e8;
-const validRow = row => only(row, ['kind', 'title', 'artist', 'plays', 'minutes', 'id']) && input.kinds.includes(row.kind) &&
+const validRow = row => only(row, ['kind', 'title', 'artist', 'plays', 'minutes', 'id', 'rank']) && input.kinds.includes(row.kind) &&
   input.bounded(row.title, 120) && (row.artist === undefined || row.kind !== 'artist' && input.bounded(row.artist, 120)) &&
+  (row.rank === undefined || Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= input.limits[row.kind]) &&
   (row.plays === undefined || count(row.plays) && Number.isInteger(row.plays)) &&
   (row.minutes === undefined || count(row.minutes)) && (row.id === undefined || row.id === null ||
     typeof row.id === 'string' && byId.get(row.id)?.kind === row.kind);
-const validRows = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= 300 &&
-  rows.every(validRow) && input.kinds.every(kind => rows.filter(row => row.kind === kind).length <= 100);
+const validRows = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= input.maxRows &&
+  rows.every(validRow) && input.kinds.every(kind => rows.filter(row => row.kind === kind).length <= input.limits[kind]);
 
 function editDistance(left, right) {
   if (left === right) return 0;
@@ -95,7 +96,7 @@ function resolve(row) {
   return exact.length === 1 && (row.kind === 'artist' || row.artist) ? exact[0] : null;
 }
 function recognize(body) {
-  if (!only(body, ['rows']) || !validRows(body.rows)) return { error: 'Send 1–100 valid entries per music category.' };
+  if (!only(body, ['rows']) || !validRows(body.rows)) return { error: 'Send up to 100 artists, 200 songs, and 100 albums.' };
   return { matches: body.rows.map(row => {
     const entry = resolve(row);
     const choices = candidates(row).choices.map(record);
@@ -112,9 +113,9 @@ function validateProfile(profile) {
       (profile.period !== undefined && !input.bounded(profile.period, 60)) ||
       !input.sources.includes(profile.source) || typeof profile.ranked !== 'boolean' || typeof profile.roast !== 'boolean' ||
       (profile.minutes !== undefined && !count(profile.minutes)) ||
-      (profile.plays !== undefined && (!count(profile.plays) || !Number.isInteger(profile.plays)))) return 'Enter a nickname, valid profile settings, and up to 100 entries per category.';
+      (profile.plays !== undefined && (!count(profile.plays) || !Number.isInteger(profile.plays)))) return 'Enter a nickname, valid profile settings, and up to 100 artists, 200 songs, and 100 albums.';
   const unique = new Set(profile.rows.map(row => resolve(row)?.item.id ?? input.identity(row)));
   if (unique.size < 5) return 'Add at least five distinct music picks across artists, songs, or albums.';
 }
 
-module.exports = { input, all, byId, record, recognize, resolve, validateProfile, only, genreEntries };
+module.exports = { input, all, byId, canonicalArtist, record, recognize, resolve, validateProfile, only, genreEntries };

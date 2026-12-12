@@ -76,6 +76,8 @@ const AuxDNAImports = (() => {
       const ms = entry.ms_played ?? entry.msPlayed ?? entry['play duration milliseconds'] ?? entry['play duration ms'];
       const mins = entry.minutes ?? entry['listening minutes'] ?? (ms != null ? Number(ms) / 60000 : undefined);
       const row = { kind: type, title: title.trim() };
+      const rank = Number(entry.rank);
+      if (Number.isInteger(rank) && rank >= 1 && rank <= input.limits[type]) row.rank = rank;
       if (type !== 'artist' && input.bounded(artist, 120)) row.artist = artist.trim();
       if (plays != null && plays !== '' && Number.isInteger(Number(plays)) && Number(plays) >= 0) row.plays = Number(plays);
       if (mins != null && mins !== '' && Number.isFinite(Number(mins)) && Number(mins) >= 0) row.minutes = Number(mins);
@@ -90,7 +92,7 @@ const AuxDNAImports = (() => {
     if (!available.length) throw new Error(outside ? 'No dated music records match that range.' : 'No supported music records were found. Try a numbered list or a CSV.');
     const combined = input.dedupe(available, true);
     const sorted = [...combined.rows].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || (b.minutes ?? 0) - (a.minutes ?? 0));
-    const rows = input.kinds.flatMap(kind => sorted.filter(row => row.kind === kind).slice(0, 100).map(row => ({
+    const rows = input.kinds.flatMap(kind => sorted.filter(row => row.kind === kind).slice(0, input.limits[kind]).map(row => ({
       ...row,
       ...(row.plays !== undefined ? { plays: Math.min(1e8, row.plays) } : {}),
       ...(row.minutes !== undefined ? { minutes: Math.min(1e8, Math.round(row.minutes * 100) / 100) } : {}),
@@ -102,7 +104,7 @@ const AuxDNAImports = (() => {
       notices: [`${available.length} music records read locally.`, ...(outside ? [`${outside} records outside the selected period or without dates were excluded.`] : []),
         ...(repeatedEvents ? [`${repeatedEvents} duplicate listening events ignored.`] : []),
         ...(skipped ? [`${skipped} unsupported records skipped.`] : []), ...(combined.duplicates ? ['Repeated history records were grouped.'] : []),
-        ...(rows.length < sorted.length ? ['Preview limited to the top 100 entries per music category.'] : [])] };
+        ...(rows.length < sorted.length ? ['Preview limited to the top 100 artists, 200 songs, and 100 albums.'] : [])] };
 
   }
   function fileControl(receive) {

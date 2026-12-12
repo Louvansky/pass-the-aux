@@ -93,7 +93,7 @@
   function normalized(profile) {
     const clean = row => Object.fromEntries(Object.entries({
       kind: row.kind, title: row.title?.trim(), artist: row.artist?.trim() || undefined,
-      plays: row.plays, minutes: row.minutes, id: row.id,
+      plays: row.plays, minutes: row.minutes, id: row.id, rank: row.rank,
     }).filter(([, value]) => value !== undefined));
     return { nickname: 'Listener', source: profile.source, ...(profile.period ? { period: profile.period.trim() } : {}),
       ranked: profile.ranked, roast: profile.roast, genres: profile.genres,
@@ -205,8 +205,8 @@
     }
     function appendRows(incoming, notices = []) {
       const combined = input.dedupe([...draft.rows, ...incoming]);
-      const fit = input.kinds.every(type => combined.rows.filter(row => row.kind === type).length <= 100);
-      if (!fit) { report.textContent = 'Keep each category to 100 entries or fewer.'; return; }
+      const fit = input.kinds.every(type => combined.rows.filter(row => row.kind === type).length <= input.limits[type]);
+      if (!fit) { report.textContent = 'Keep up to 100 artists, 200 songs, and 100 albums.'; return; }
       draft.rows = combined.rows;
       duplicateCount += combined.duplicates;
       reviewed = 0;
@@ -314,7 +314,7 @@
             draft.rows = draft.rows.filter(item => item !== row); renderRows();
           })));
       }), actions(action('Add blank entry', () => {
-        if (all.length >= 100) return;
+        if (all.length >= input.limits[showKind]) return;
         draft.rows.push({ kind: showKind, title: '' });
         page = Math.floor(all.length / 8);
         renderRows();
@@ -373,7 +373,7 @@
     filePanel.open = method === 'history';
     for (const control of [minutes, plays, period]) control.addEventListener('change', renderRows);
     renderRows();
-    show(title('Build your rotation', 'Add at least five distinct picks. Each music category can hold up to 100 entries.'),
+    show(title('Build your rotation', 'Add at least five distinct picks. Import up to 100 artists, 200 songs, and 100 albums.'),
       screenshotPanel, pastePanel, filePanel,
       panel('Review and correct entries', review, report, actions(checkMatches), rowsArea),
       panel('Your listening profile', grid(field('Nickname', nickname), field('Source platform', source), field('Listening period', period),
@@ -391,9 +391,43 @@
   function collection(items) {
     return items.length ? node('div', 'dna-cards', ...items.map(item => node('article', 'dna-card',
       ...(item.artwork ? [rankingArtwork(item)] : []),
-      node('div', '', text('strong', item.title), ...(item.artist ? [text('p', item.artist)] : []),
+      node('div', '', ...(item.rank ? [text('small', 'Recap rank #' + item.rank)] : []), text('strong', item.title), ...(item.artist ? [text('p', item.artist)] : []),
         ...(item.plays !== undefined ? [text('small', number(item.plays) + ' plays')] : []),
         ...(item.minutes !== undefined ? [text('small', number(item.minutes, 1) + ' min')] : []))))) : text('p', 'This category was not supplied.');
+  }
+  function profileCollection(items, kind) {
+    if (!items.length) return collection(items);
+    const count = node('p', '');
+    count.setAttribute('role', 'status');
+    const query = edit('', 120, 'search');
+    const sort = select([{ value: 'original', label: 'Original order' }, { value: 'rank', label: 'Recap rank' },
+      { value: 'title', label: 'Title A–Z' }, { value: 'plays', label: 'Most plays' }, { value: 'minutes', label: 'Most minutes' }], 'original');
+    const output = node('div', '');
+    let expanded = false;
+    let page = 0;
+    const size = 20;
+    const tools = actions(field('Search ' + titles[kind].toLowerCase(), query), field('Sort ' + titles[kind].toLowerCase(), sort));
+    const toggle = action('View All', () => { expanded = !expanded; page = 0; render(); });
+    const previous = action('Previous page', () => { page--; render(); });
+    const next = action('Next page', () => { page++; render(); });
+    function render() {
+      const needle = input.normalize(query.value);
+      const matches = items.filter(row => input.normalize([row.title, row.artist ?? ''].join(' ')).includes(needle));
+      if (sort.value === 'title') matches.sort((a, b) => a.title.localeCompare(b.title));
+      if (sort.value === 'rank') matches.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+      if (sort.value === 'plays' || sort.value === 'minutes') matches.sort((a, b) => (b[sort.value] ?? -1) - (a[sort.value] ?? -1));
+      const shown = expanded ? matches.slice(page * size, (page + 1) * size) : matches.slice(0, kind === 'artist' ? 5 : 10);
+      count.textContent = `${shown.length} shown · ${matches.length} ${expanded && needle ? 'matching' : 'available'}`;
+      output.replaceChildren(shown.length ? collection(shown) : text('p', 'No matching entries.'));
+      tools.hidden = !expanded;
+      toggle.textContent = expanded ? 'Show Top Entries' : 'View All';
+      previous.hidden = next.hidden = !expanded || matches.length <= size;
+      previous.disabled = page === 0;
+      next.disabled = (page + 1) * size >= matches.length;
+    }
+    for (const [control, event] of [[query, 'input'], [sort, 'change']]) control.addEventListener(event, () => { page = 0; render(); });
+    render();
+    return node('div', 'dna-stack', count, tools, output, actions(toggle, previous, next));
   }
   function archetypes(analysis) {
     return analysis.archetypes.length ? node('div', 'dna-stack', ...analysis.archetypes.map((item, index) =>
@@ -401,7 +435,7 @@
       text('p', 'There isn’t enough evidence for a specific archetype yet.');
   }
   function rating(score) {
-    if (score === null) return text('p', 'Add more catalog-matched picks to unlock the entertainment rating.');
+    if (score === null) return text('p', 'There is not enough listening evidence for a numerical rating yet. Your imported picks and available statistics are below.');
     const stamp = node('div', 'dna-score', text('strong', matchMedia('(prefers-reduced-motion: reduce)').matches ? String(score) : '0'), text('small', 'OUT OF 100'));
     const value = stamp.querySelector('strong');
     value.setAttribute('aria-label', String(score) + ' out of 100');
@@ -435,7 +469,9 @@
     const pages = [
       () => node('div', '', text('strong', `${data.picks} distinct picks`), text('p', `${record.profile.source} · ${data.matched} catalog matches`),
         ...(record.profile.period ? [text('p', record.profile.period)] : [])),
-      () => collection(data.favorites.artist.length ? data.favorites.artist.slice(0, 5) : (data.topArtistCards ?? data.topArtists.map(title => ({ title })))),
+      () => data.favorites.artist.length ? collection(data.favorites.artist.slice(0, 5)) :
+        node('div', 'dna-stack', text('p', 'Estimated from submitted credits.'),
+          collection((data.topArtistCards ?? data.topArtists.map(title => ({ title }))).slice(0, 5))),
       () => distribution(data.genres),
       () => distribution(data.moods),
       () => node('div', 'dna-stack', ...data.metrics.slice(0, 4).map(item => meter(item.name, item.value)), list(data.commentary)),
@@ -492,21 +528,30 @@
     });
     show(title(record.profile.nickname, `${record.profile.source}${record.profile.period ? ' · ' + record.profile.period : ''}`, 'PASS THE AUX / LISTENER PROFILE'),
       grid(panel('Your identity', archetypes(data), list(data.commentary)), panel('Taste rating', rating(data.overall),
-        text('p', 'Entertainment rating based on your available profile evidence.'), text('p', `${data.confidence} · Completeness ${data.completeness}%`))),
+        text('p', 'Entertainment rating based on your available profile evidence.'), text('p', `Analysis confidence · ${data.confidence}`),
+        text('p', `Import completeness · ${data.picks} distinct entries from ${data.submitted ?? record.profile.rows.length} confirmed rows`),
+        text('p', `Catalog coverage · ${data.matched} / ${data.picks} direct matches`),
+        text('p', `Listening categories · ${input.kinds.filter(kind => data.counts[kind]).map(kind => titles[kind]).join(', ')}`),
+        ...(data.metadataCounts ? [text('p', `Metadata · ${data.metadataCounts.genre} genre-tagged, ${data.metadataCounts.mood} mood-tagged, ${data.metadataCounts.releaseYear} dated, ${data.metadataCounts.artistFallback} using artist metadata`)] : []))),
       actions(save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
+        action('Add screenshots', () => editor(structuredClone(record.profile), record.id, 'screenshots')),
         action('Export sanitized profile', () => { AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: record.profile }); }),
         action('Saved profiles', library)), message,
-      grid(...input.kinds.map(kind => panel('Top ' + titles[kind].toLowerCase(), collection(kind === 'artist' && !data.favorites.artist.length ? (data.topArtistCards ?? []) : data.favorites[kind])))),
+      grid(...input.kinds.map(kind => panel('Top ' + titles[kind].toLowerCase(), profileCollection(data.favorites[kind], kind))),
+        ...(data.topArtistCards?.length ? [panel('Artists estimated from ' + (data.artistEstimateSource === 'album' ? 'albums' : 'songs'),
+          text('p', 'Based on submitted credits. Each collaboration shares the same listening weight.'), profileCollection(data.topArtistCards, 'artist'))] : [])),
       grid(panel('Genre breakdown', distribution(data.genres)), panel('Mood breakdown', distribution(data.moods))),
       panel('Recommendations', recommendations(data.recommendations)),
       fold('Listening statistics and methodology', text('p', `${data.picks} distinct picks · ${data.matched} catalog matches.`),
         ...(data.listening.reportedPlays !== undefined ? [text('p', number(data.listening.reportedPlays) + ' total plays reported.')] : []),
         text('p', data.listening.reportedMinutes === undefined ? 'Total listening minutes were not supplied.' : `${number(data.listening.reportedMinutes, 1)} total minutes reported.`),
         ...(data.listening.frequencyField ? [text('p', `Measured category · ${data.listening.frequencyCategory} ${data.listening.frequencyField}.`)] : []),
+        ...input.kinds.flatMap(kind => Object.entries(data.frequencyTotals?.[kind] ?? {}).map(([measure, info]) =>
+          text('p', `${titles[kind]} · ${number(info.total, 1)} ${measure} across ${info.entries} entries with reported counts.`))),
         ...data.metrics.map(item => node('div', 'dna-stack', meter(item.name, item.value), text('p', item.explanation))),
         text('h3', 'Era breakdown'), distribution(data.eras), list(data.unavailable)),
       fold('How the taste rating works', ...data.components.map(item => meter(item.name, item.value)),
-        text('p', 'Averages the available appreciation, depth, discovery proxy, distinctiveness, and the stronger of focus or breadth. The rating requires at least four catalog matches and two usable components.')),
+        text('p', 'Averages supported listening components, including credited-artist variety and repeat listening. Catalog metadata contributes when available. Missing components are shown as unavailable.')),
       share, actions(action('Back to Aux DNA', landing)));
   }
 
@@ -516,7 +561,14 @@
     show(title('Saved on this device', 'Open, edit, or compare the profiles you have chosen to keep.'),
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
-        actions(action('Open', () => profileView(item)), action('Edit', () => editor(structuredClone(item.profile), item.id)),
+        actions(action('Open', async () => {
+          if (item.analysis.metadataCounts) { profileView(item); return; }
+          const active = scene;
+          try {
+            const analysis = await api('analyze', analysisPayload(item.profile));
+            if (active === scene) profileView({ ...item, analysis });
+          } catch (error) { if (active === scene) status.textContent = error.message; }
+        }), action('Edit', () => editor(structuredClone(item.profile), item.id)),
           action('Delete', () => {
             if (!confirm(`Delete ${item.profile.nickname} from this device?`)) return;
             if (store(saved.filter(record => record.id !== item.id))) library();
@@ -539,7 +591,7 @@
         const value = JSON.parse(await file.text());
         if (active !== scene) return;
         if (value?.type !== 'aux-dna-profile-v1' || !value.profile || !Array.isArray(value.profile.rows) ||
-          value.profile.rows.length > 300) throw new Error('Choose a sanitized Aux DNA profile export.');
+          value.profile.rows.length > input.maxRows) throw new Error('Choose a sanitized Aux DNA profile export.');
         const profile = value.profile;
         const draft = { ...blank(), nickname: typeof profile.nickname === 'string' ? profile.nickname.slice(0, 40) : '',
           source: input.sources.includes(profile.source) ? profile.source : input.sources[0],
@@ -551,6 +603,7 @@
           rows: profile.rows.filter(row => row && input.kinds.includes(row.kind) && input.bounded(row.title, 120))
             .map(row => ({ kind: row.kind, title: row.title, ...(input.bounded(row.artist, 120) && row.kind !== 'artist' ? { artist: row.artist } : {}),
               plays: Number.isInteger(row.plays) ? row.plays : undefined, minutes: Number.isFinite(row.minutes) ? row.minutes : undefined,
+              rank: Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= input.limits[row.kind] ? row.rank : undefined,
               id: typeof row.id === 'string' || row.id === null ? row.id : undefined })) };
         editor(draft);
       } catch (error) { status.textContent = error.message; }

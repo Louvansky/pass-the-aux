@@ -108,13 +108,13 @@ const AuxDNAScreenshots = (() => {
       if (!kind || totalLabel.test(line)) continue;
 
       const standalone = line.match(rankOnly);
-      if (standalone && Number(standalone[1]) >= 1 && Number(standalone[1]) <= 100) {
+      if (standalone && Number(standalone[1]) >= 1 && Number(standalone[1]) <= input.limits[kind]) {
         pendingRank = Number(standalone[1]);
         continue;
       }
       const marker = line.match(ranking);
       const n = Number(marker?.[2]);
-      const printedRank = n >= 1 && n <= 100 && (marker[1] || marker[3] || n <= 20 || n === lastRank + 1);
+      const printedRank = n >= 1 && n <= input.limits[kind] && (marker[1] || marker[3] || n <= 20 || n === lastRank + 1);
       const order = printedRank ? n : pendingRank;
       const body = printedRank ? marker[4] : line;
       if (!possibleName(body) || options.ocr && body.length === 1 && !order) continue;
@@ -129,8 +129,9 @@ const AuxDNAScreenshots = (() => {
         continue;
       }
       const nextIsRow = next && (section.test(next) || rankOnly.test(next) || ranking.test(next));
+      const hasFollowingCredit = options.structuredChart && kind !== 'artist' && artistAndStat.test(next ?? '');
       const canBeCredit = kind !== 'artist' && last && !last.artist && !order &&
-        (last.rank !== undefined || ((layout === 'spotify' || layout === 'youtube') && options.ocr && nextIsRow));
+        !hasFollowingCredit && (last.rank !== undefined || ((layout === 'spotify' || layout === 'youtube') && options.ocr && nextIsRow));
       if (canBeCredit && (nextIsRow || !next || quantity.test(next) || options.ocr)) {
         last.artist = body;
         if (last.ocrText) last.ocrText += '\n' + line;
@@ -138,7 +139,7 @@ const AuxDNAScreenshots = (() => {
       }
       const appleArtistLine = layout === 'apple' && kind === 'artist' && (quantity.test(next ?? '') ||
         (rankOnly.test(next ?? '') && quantity.test(lines[index + 2] ?? '')));
-      if (options.ocr && needsRank && !order && !appleArtistLine) continue;
+      if (options.ocr && needsRank && !order && !appleArtistLine && !hasFollowingCredit) continue;
       const row = options.structuredChart ? {
         kind, title: body.replace(explicitBadge, '').normalize('NFC'),
       } : input.parseList(body, kind).rows[0];

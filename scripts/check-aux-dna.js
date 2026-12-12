@@ -67,6 +67,11 @@ async function run() {
     const overlapping = input.dedupe([...multilingual.rows, { ...multilingual.rows[0], plays: 8 }]);
     assert.equal(overlapping.duplicates, 1);
     assert.equal(overlapping.rows[0].plays, 8);
+    const scannedWithGaps = screenshots.parse('Top Songs of 2026\n7 Song A\nArtist A · 8 plays\n8 Song B\nArtist B\nSong C\nArtist C · 3 plays\n10 Song D\nArtist D · 2 plays',
+      undefined, { layout: 'apple', ocr: true, structuredChart: true });
+    assert.deepEqual(scannedWithGaps.rows.map(row => [row.title, row.rank, row.plays]), [
+      ['Song A', 7, 8], ['Song B', 8, undefined], ['Song C', undefined, 3], ['Song D', 10, 2],
+    ]);
     const history = [
       { trackName: 'Track One', artistName: 'Artist One', endTime: '2025-01-05 09:00', msPlayed: 60000, ip_addr: 'private' },
       { trackName: 'Track Two', artistName: 'Artist Two', endTime: '2025-02-03 09:00', msPlayed: 90000 },
@@ -125,8 +130,45 @@ async function run() {
     assert.deepEqual(sorted.matches.map(item => item.index), [2, 1, 0]);
     const veryThin = make([], { rows: Array.from({ length: 5 }, (_, i) => ({ kind: 'song', title: 'Unlisted title ' + i, artist: 'Single unlisted artist' })) });
     const limited = await post('analyze', veryThin);
-    assert.equal(limited.overall, null);
+    assert(Number.isInteger(limited.overall));
+    assert.equal(limited.matched, 0);
+    assert.equal(limited.completeness, 100);
+    assert.equal(limited.metadataCounts.releaseYear, 0);
+    assert.equal((await post('analyze', { ...veryThin, rows: veryThin.rows.map(({ artist, ...row }) => row) })).overall, null);
     assert.equal((await post('compare', { profiles: [veryThin, rotation] })).score, null);
+    function songs(count) {
+      return Array.from({ length: count }, (_, i) => ({
+        kind: 'song', title: 'Kreyòl inédit ' + (i + 1), rank: i + 1,
+        artist: i % 2 ? 'Veeze, Lil Baby & Rylo Rodriguez' : 'Artiste inconnu', plays: i + 1,
+      }));
+    }
+    for (const size of [20, 50, 100, 200]) {
+      const rows = songs(size);
+      const result = await post('analyze', make([], { rows }));
+      assert.equal(result.picks, size);
+      assert.equal(result.matched, 0);
+      assert.equal(result.completeness, 100);
+      assert.equal(result.metadataCounts.artistFallback, size / 2);
+      assert.equal(result.favorites.song.at(-1).rank, size);
+      assert.equal(result.favorites.song[1].artist, 'Veeze, Lil Baby & Rylo Rodriguez');
+      assert(result.topArtistCards.some(artist => artist.title === 'Rylo Rodriguez'));
+      assert(result.topArtistCards.some(artist => artist.title === 'Artiste inconnu'));
+      assert(!result.topArtistCards.some(artist => artist.title.includes(' & ')));
+      assert.equal(result.frequencyTotals.song.plays.total, size * (size + 1) / 2);
+      assert(Number.isInteger(result.overall));
+    }
+    const mixedRows = [...songs(200), ...['artist', 'album'].flatMap(kind => Array.from({ length: 100 }, (_, i) => ({
+      kind, title: kind + ' international ' + i, rank: i + 1, ...(kind === 'album' ? { artist: 'Grupo Ñ' } : {}),
+    })))];
+    const mixed = await post('analyze', make([], { rows: mixedRows }));
+    assert.equal(mixed.picks, 400);
+    assert.deepEqual(mixed.counts, { artist: 100, song: 200, album: 100 });
+    assert.equal(mixed.favorites.album.length, 100);
+    const overlapRows = songs(20);
+    const overlapped = await post('analyze', make([], { rows: [...overlapRows, ...overlapRows.slice(5, 10)] }));
+    assert.equal(overlapped.picks, 20);
+    assert.equal(overlapped.frequencyTotals.song.plays.total, 210);
+    await post('analyze', make([], { rows: [...songs(200), { kind: 'song', title: 'Over limit' }] }), 400);
 
     await post('analyze', make(['2Pac', 'Tupac', 'Drake', 'Nas', 'SZA']), 400);
     await post('analyze', { ...rotation, rawHistory: [] }, 400);

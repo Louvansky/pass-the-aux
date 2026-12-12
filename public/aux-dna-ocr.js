@@ -305,10 +305,12 @@ const AuxDNAOcr = (() => {
       draw(0, 0, canvas.width, canvas.height, 'grayscale(100%)');
       if (canvas.chartRowFloor) {
         const chart = await pass(scratch, '6', '', true);
-        const rows = chart.parsed.rows.filter(row => row.rank && (row.minutes !== undefined || row.plays !== undefined));
-        if (rows.length >= canvas.chartRowFloor * .8 &&
+        const hasStats = row => row.minutes !== undefined || row.plays !== undefined;
+        const rows = chart.parsed.rows.filter(row => row.rank || hasStats(row));
+        const withStats = rows.filter(row => row.rank && hasStats(row));
+        if (withStats.length >= canvas.chartRowFloor * .8 &&
             chart.text.split('\n').some(line => AuxDNAScreenshots.section.test(line.trim()))) {
-          const incomplete = rows.length < chart.parsed.rows.filter(row => row.rank).length || rows.length < canvas.chartRowFloor ||
+          const incomplete = withStats.length < rows.length || rows.length < canvas.chartRowFloor ||
             rows.some((row, i) => i && row.rank !== rows[i - 1].rank + 1);
           return { ...chart, parsed: { ...chart.parsed, rows }, automatic: true, incomplete };
         }
