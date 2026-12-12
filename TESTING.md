@@ -500,3 +500,12 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Drag a crop over one ranked chart in a published Replay screenshot and review its extracted names | Passed at 1440, 390, and 320 px in Chrome. | Pending manual testing on physical phones |
 | Import two screenshots, handle a duplicate, and block external requests | Passed at all three Chrome widths. OCR completed with local assets, and only normalized fields appeared in catalog and analysis requests. | Pending manual verification |
 | Parse split totals, per-track plays, two-line credits, displaced ranks, and suggest corrections for an OCR typo in an artist credit | Passed the Aux DNA test suite. The credit correction required confirmation. | Pending manual verification |
+
+## Aux DNA multimodal vision investigation
+
+| Check | Local result | Vercel result |
+| --- | --- | --- |
+| Run the shipped OCR on seven published Replay and Wrapped fixtures | Run completed. Correct numeric totals on both platforms. Full Wrapped artist card needed corrections. [Results](AUX-DNA-VISION-RESEARCH.md) | Research only |
+| Compare the same seven fixtures using native macOS Vision and the current recap parser | Run completed. Recovered all five artists on the full Wrapped artist card, with four printed ranks. Other Replay fields were mixed. | Native research only |
+| Probe the browser's on-device language model for image input | WebGPU adapter available in local Chrome. Chrome Prompt API reported image input unavailable. | Research only |
+| Attempt local instruction-following model inference | llama.cpp executable ran and Transformers.js installed. Interrupted downloads and incomplete weights blocked Qwen, SmolVLM, and LiquidAI accuracy runs. No images were submitted to hosted inference. | Research only |
