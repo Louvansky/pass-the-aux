@@ -491,3 +491,12 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Attempt direct browser requests, then same-origin requests through the standalone server | Direct requests hit a gateway response without CORS headers. Requests from the server with the documented application User-Agent worked. | Vercel egress and production behavior unverified. |
 | Convert an Apple Music playlist XML file | A synthetic plist fixture preserved playlist item order, passed the Aux DNA history parser, and made zero network requests. Real Mac exports still need a manual check. | Prototype kept separate. |
 | Try an unsupported provider URL in the prototype | Chrome rejected the Spotify test URL and kept the download unavailable. | Prototype kept separate. |
+
+## Aux DNA real screenshot OCR benchmark
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Compare the previous Tesseract pipeline, improved Tesseract, and PaddleOCR on the same four published Replay image crops | Completed in Chrome. See [the benchmark](AUX-DNA-OCR-BENCHMARK.md) for recognition, parsing, timing, and manual correction counts. Original images stayed outside the repository. | Pending manual verification |
+| Drag a crop over one ranked chart in a published Replay screenshot and review its extracted names | Passed at 1440, 390, and 320 px in Chrome. | Pending manual testing on physical phones |
+| Import two screenshots, handle a duplicate, and block external requests | Passed at all three Chrome widths. OCR completed with local assets, and only normalized fields appeared in catalog and analysis requests. | Pending manual verification |
+| Parse split totals, per-track plays, two-line credits, displaced ranks, and suggest corrections for an OCR typo in an artist credit | Passed the Aux DNA test suite. The credit correction required confirmation. | Pending manual verification |

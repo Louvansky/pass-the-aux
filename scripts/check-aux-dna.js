@@ -43,6 +43,22 @@ async function run() {
     assert.equal(replay.period, '2025');
     assert.deepEqual(replay.rows.map(({ kind, artist, rank }) => [kind, artist, rank]),
       [['song', 'Tupac', 1], ['song', 'Unknown Artist', 2], ['album', 'SZA', 1]]);
+    const appleSongs = screenshots.parse('Your Top Songs of All Time ›\n1 stupid song\nOlivia Rodrigo + 675 plays\n2 2SIDED\nArlo Parks - 588 plays\n3 the cure\nOlivia Rodrigo · 491 plays\n4 Man | Need\nOlivia Dean « 212 plays', undefined,
+      { layout: 'apple', ocr: true });
+    assert.equal(appleSongs.period, 'All time');
+    assert.equal(appleSongs.plays, undefined);
+    assert.deepEqual(appleSongs.rows.map(({ title, artist, rank, plays }) => [title, artist, rank, plays]),
+      [['stupid song', 'Olivia Rodrigo', 1, 675], ['2SIDED', 'Arlo Parks', 2, 588],
+        ['the cure', 'Olivia Rodrigo', 3, 491], ['Man | Need', 'Olivia Dean', 4, 212]]);
+    const appleArtists = screenshots.parse('Top Artists of 2025\n1 Tame Impala\n343 minutes\nFlorence + the Machine\n5 .\n128 minutes',
+      undefined, { layout: 'apple', ocr: true });
+    assert.equal(appleArtists.minutes, undefined);
+    assert.deepEqual(appleArtists.rows.map(row => [row.rank, row.minutes]), [[1, 343], [5, 128]]);
+    assert.equal(screenshots.parse('You’ve listened for\nover 771,456 minutes\nsince 2022.').minutes, 771456);
+    const wrapped = screenshots.parse('Spotify Wrapped 2025\nTop Songs\n1. SOS\nSZA\n2. California Love — Tupac\nMinutes Listened\n5,600',
+      undefined, { layout: 'spotify', ocr: true });
+    assert.deepEqual(wrapped.rows.map(row => [row.artist, row.rank]), [['SZA', 1], ['Tupac', 2]]);
+    assert.equal(wrapped.minutes, 5600);
     const history = [
       { trackName: 'Track One', artistName: 'Artist One', endTime: '2025-01-05 09:00', msPlayed: 60000, ip_addr: 'private' },
       { trackName: 'Track Two', artistName: 'Artist Two', endTime: '2025-02-03 09:00', msPlayed: 90000 },
@@ -63,6 +79,7 @@ async function run() {
       { kind: 'song', title: 'California Love' },
       { kind: 'artist', title: 'Unlisted Fixture Name' },
       { kind: 'artist', title: 'Kendrck Lamar' },
+      { kind: 'song', title: 'HUMBLE.', artist: 'Kendrick Lamaar' },
     ] });
     assert.equal(recognition.matches[0].match.title, 'YoungBoy Never Broke Again');
     assert.equal(recognition.matches[1].match.title, 'Beyoncé');
@@ -72,6 +89,8 @@ async function run() {
     assert.equal(recognition.matches[4].match, null);
     assert.equal(recognition.matches[5].match, null);
     assert(recognition.matches[5].choices.some(choice => choice.title === 'Kendrick Lamar'));
+    assert.equal(recognition.matches[6].match, null);
+    assert(recognition.matches[6].choices.some(choice => choice.artist === 'Kendrick Lamar'));
 
     const rotation = make(['NBA YoungBoy', 'NoCap', 'SZA', 'Beyoncé', 'The Weeknd', 'Unlisted Fixture Name']);
     const analysis = await post('analyze', rotation);

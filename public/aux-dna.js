@@ -223,16 +223,12 @@
     });
     const screenshot = AuxDNAOcr.panel(result => {
       screenshotConfidence = result.confidence;
-      if (result.duplicateImage) {
-        duplicateCount++;
-        report.textContent = 'This screenshot already contributed to the preview. You can correct its existing entries below.';
-        renderRows();
-        return;
-      }
       fillStats(result);
-      const groups = input.kinds.flatMap(type => result.rows.filter(row => row.kind === type)
-        .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)));
-      appendRows(groups, result.notices);
+      if (result.rows.length) appendRows(result.rows, result.notices);
+      else {
+        report.textContent = result.notices.join(' ');
+        renderRows();
+      }
     });
     function previewPaste() {
       try {
@@ -297,17 +293,23 @@
           const selected = result.choices.find(item => item.id === row.id);
           matchInfo.textContent = selected ? `Matched · ${selected.title}` : 'Kept as entered.';
         });
-        const moveUp = action('Move up', () => {
+        function move(offset) {
           const from = draft.rows.indexOf(row);
-          const to = draft.rows.indexOf(all[page * 8 + i - 1]);
+          const newPosition = page * 8 + i + offset;
+          const to = draft.rows.indexOf(all[newPosition]);
           [draft.rows[to], draft.rows[from]] = [draft.rows[from], draft.rows[to]];
+          page = Math.floor(newPosition / 8);
           renderRows();
-        });
+        }
+        const moveUp = action('Move up', () => move(-1));
+        const moveDown = action('Move down', () => move(1));
         moveUp.disabled = page * 8 + i === 0;
-        return node('article', 'dna-entry', text('small', `${titles[showKind]} / ${page * 8 + i + 1}`),
+        moveDown.disabled = page * 8 + i === all.length - 1;
+        const readRank = row.rank ? ` · Recap rank #${row.rank}` : '';
+        return node('article', 'dna-entry', text('small', `${titles[showKind]} / ${page * 8 + i + 1}${readRank}`),
           grid(field(showKind === 'artist' ? 'Artist name' : 'Title', label), ...(showKind === 'artist' ? [] : [field('Artist credit', artist)]),
             field('Play count', playCount), field('Minutes', duration)), matchInfo,
-          ...(picks ? [field('Catalog match', picks)] : []), actions(moveUp, action('Remove entry', () => {
+          ...(picks ? [field('Catalog match', picks)] : []), actions(moveUp, moveDown, action('Remove entry', () => {
             draft.rows = draft.rows.filter(item => item !== row); renderRows();
           })));
       }), actions(action('Add blank entry', () => {
@@ -363,6 +365,7 @@
     screenshotPanel.open = method === 'screenshots';
     const pastePanel = fold('Paste your music', field('List type', kind), field('Paste a ranked list', paste),
       text('p', 'Paste recap text, one pick per line, or CSV with a header. Use title – artist for songs and albums.'),
+      text('p', 'On iPhone, open the screenshot in Photos, tap Live Text and copy the chart. On Android, open it in Google Photos, choose Lens, select the text and tap Copy text. Paste it here, then review the ranks and credits.'),
       action('Preview pasted list', previewPaste));
     pastePanel.open = method === 'paste' || method === 'screenshots';
     const filePanel = fold('Import listening history', importAction);

@@ -64,6 +64,14 @@ function exactCandidates(row) {
 function candidates(row) {
   const { name, artist, exact } = exactCandidates(row);
   if (exact.length) return { exact, choices: exact.slice(0, 5) };
+  if (artist?.length >= 5) {
+    const creditLimit = artist.length >= 12 ? 2 : 1;
+    const creditChoices = (index.get(row.kind + '|' + name) ?? []).filter(entry => {
+      const credit = canonicalArtist(entry.artist.name);
+      return Math.abs(artist.length - credit.length) <= creditLimit && editDistance(artist, credit) <= creditLimit;
+    });
+    if (creditChoices.length) return { exact, choices: creditChoices.slice(0, 4) };
+  }
   const limit = name.length >= 10 ? 2 : name.length >= 5 ? 1 : 0;
   const choices = name.length < 3 ? [] : all.filter(entry => entry.kind === row.kind &&
     (!artist || canonicalArtist(entry.artist.name) === artist)).flatMap(entry => {
