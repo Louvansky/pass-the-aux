@@ -16,6 +16,7 @@ const AuxDNAScreenshots = (() => {
   const yearOnly = /^(20\d{2})(?:\s*[-–]\s*20\d{2})?$/;
   const plainNumber = new RegExp(`^${amount}$`);
   const artistAndStat = new RegExp(`^(.+?)\\s*[:·•«+–—-]\\s*${amount}\\s*${units}[.!]?$`, 'i');
+  const explicitBadge = /\s*(?:🅴|Ⓔ|\[E\])\s*$/u;
   const kindFor = title => /artist/i.test(title) ? 'artist' : /album/i.test(title) ? 'album' : 'song';
   const tidy = line => line.replace(/^[•▪]\s+/u, '').replace(/\s+[›>»:;]+$/u, '').trim();
   const possibleName = line => input.bounded(line, 120) && /\p{L}/u.test(line) &&
@@ -120,7 +121,10 @@ const AuxDNAScreenshots = (() => {
 
       const creditStat = line.match(artistAndStat);
       if (layout === 'apple' && last && creditStat && !order && kind !== 'artist' && !last.artist) {
-        if (possibleName(creditStat[1])) last.artist = creditStat[1];
+        if (possibleName(creditStat[1])) {
+          last.artist = creditStat[1].normalize('NFC');
+          if (last.ocrText) last.ocrText += '\n' + line;
+        }
         setStat(last, creditStat[2], creditStat[3]);
         continue;
       }
@@ -129,13 +133,17 @@ const AuxDNAScreenshots = (() => {
         (last.rank !== undefined || ((layout === 'spotify' || layout === 'youtube') && options.ocr && nextIsRow));
       if (canBeCredit && (nextIsRow || !next || quantity.test(next) || options.ocr)) {
         last.artist = body;
+        if (last.ocrText) last.ocrText += '\n' + line;
         continue;
       }
       const appleArtistLine = layout === 'apple' && kind === 'artist' && (quantity.test(next ?? '') ||
         (rankOnly.test(next ?? '') && quantity.test(lines[index + 2] ?? '')));
       if (options.ocr && needsRank && !order && !appleArtistLine) continue;
-      const row = input.parseList(body, kind).rows[0];
+      const row = options.structuredChart ? {
+        kind, title: body.replace(explicitBadge, '').normalize('NFC'),
+      } : input.parseList(body, kind).rows[0];
       if (!row) continue;
+      if (options.ocr) row.ocrText = body;
       if (options.ocr && layout === 'apple' && !/\s+[–—-]\s+/.test(body) &&
           row.artist && body.includes('|') && possibleName(body)) {
         // A vertical glyph in an Apple title row is not a credit delimiter.

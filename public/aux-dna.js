@@ -309,6 +309,7 @@
         return node('article', 'dna-entry', text('small', `${titles[showKind]} / ${page * 8 + i + 1}${readRank}`),
           grid(field(showKind === 'artist' ? 'Artist name' : 'Title', label), ...(showKind === 'artist' ? [] : [field('Artist credit', artist)]),
             field('Play count', playCount), field('Minutes', duration)), matchInfo,
+          ...(row.ocrText ? [fold('Original screenshot text', text('pre', row.ocrText))] : []),
           ...(picks ? [field('Catalog match', picks)] : []), actions(moveUp, moveDown, action('Remove entry', () => {
             draft.rows = draft.rows.filter(item => item !== row); renderRows();
           })));

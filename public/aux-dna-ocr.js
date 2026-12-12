@@ -161,9 +161,9 @@ const AuxDNAOcr = (() => {
           const dx = (badgeX * image.naturalWidth - padX) * scale;
           const dy = (badgeY * image.naturalHeight - padY) * scale;
           const side = size * image.naturalWidth * scale;
-          const pixel = context.getImageData(Math.min(w - 1, Math.ceil(dx + side * 1.25)), Math.floor(dy), 1, 1).data;
+          const pixel = context.getImageData(w - 2, Math.floor(dy), 1, 1).data;
           context.fillStyle = `rgb(${pixel[0]} ${pixel[1]} ${pixel[2]})`;
-          context.fillRect(dx - w / 2 - side * .2, dy - h / 2 - side * .25, side * 1.45, side * 1.55);
+          context.fillRect(dx - w / 2 - side * .42, dy - h / 2 - side * .35, side * 2.1, side * 1.9);
         }
         canvas.chartRowFloor = chart.rowFloor;
       }
@@ -290,7 +290,7 @@ const AuxDNAOcr = (() => {
       const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
       const content = ruled ? data.text.replace(/^[\p{P}\p{S}\p{L}]\s+(?=(?:your )?top (?:artists|songs|tracks|albums)\b)/gimu, '') : data.text;
       const text = prefix + content;
-      return { parsed: AuxDNAScreenshots.parse(text, fallback, { ...options, ocr: true }),
+      return { parsed: AuxDNAScreenshots.parse(text, fallback, { ...options, ocr: true, structuredChart: ruled }),
         confidence: Math.round(data.confidence), text, blocks: data.blocks };
     }
     const scratch = document.createElement('canvas');

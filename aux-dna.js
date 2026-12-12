@@ -64,6 +64,11 @@ function exactCandidates(row) {
 function candidates(row) {
   const { name, artist, exact } = exactCandidates(row);
   if (exact.length) return { exact, choices: exact.slice(0, 5) };
+  if (row.kind === 'song' && row.artist) {
+    const credits = row.artist.split(/\s*[,;]\s*|\s+(?:&|feat\.?|ft\.?)\s+/i).map(canonicalArtist);
+    const credited = (index.get(row.kind + '|' + name) ?? []).filter(entry => credits.includes(canonicalArtist(entry.artist.name)));
+    if (credited.length) return { exact, choices: credited.slice(0, 4) };
+  }
   if (artist?.length >= 5) {
     const creditLimit = artist.length >= 12 ? 2 : 1;
     const creditChoices = (index.get(row.kind + '|' + name) ?? []).filter(entry => {

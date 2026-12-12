@@ -524,3 +524,11 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Import private desktop Replay artist and song screenshots in one batch without selecting a crop | Passed in Chrome at 1440 and 390 px with external requests blocked. 20/20 complete artist rows. 21/21 correct song ranks, credits and play counts, with two title corrections. | Pending manual verification |
 | Import half-size and inverted-dark variants of the desktop artist screenshot | Both produced 20/20 complete rows in Chrome. | Pending native dark-mode and physical phone tests |
 | Import published Replay and Wrapped mobile-style cards | Replay and Wrapped minutes read correctly. Dense and decorative chart results are recorded in the OCR benchmark. | Pending manual verification |
+
+### Replay song recognition and mixed imports
+
+| Case | Local result |
+| --- | --- |
+| Read the supplied desktop Replay song chart | 20/21 exact titles, all 21 ranks, credits and play counts. One accent correction. 5.47 s. |
+| Import public artist, song, album and overlapping Replay cards together, including a renamed duplicate | Passed at 1440 and 390 px in Chrome. Exact duplicate was skipped, all categories reached analysis, and no raw OCR text was sent. Review still required for low-resolution album rows. |
+| Preserve international punctuation and multiple credits, merge overlapping counts, and flag possible collaboration matches | API/parser fixtures passed. Exact overlapping counts use the larger value without summing. Catalog alternatives are suggestions. |

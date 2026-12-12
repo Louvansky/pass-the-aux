@@ -59,6 +59,14 @@ async function run() {
       undefined, { layout: 'spotify', ocr: true });
     assert.deepEqual(wrapped.rows.map(row => [row.artist, row.rank]), [['SZA', 1], ['Tupac', 2]]);
     assert.equal(wrapped.minutes, 5600);
+    const multilingual = screenshots.parse('Top Songs of 2026\n1 Kè m’ — Étoile (feat. A & B) 🅴\nCœur, Òd & Ñu · 7 Plays\n2 L’été [live] | Acústico\nDúo Ñ · 5 Plays',
+      undefined, { layout: 'apple', ocr: true, structuredChart: true });
+    assert.deepEqual(multilingual.rows.map(({ title, artist, plays }) => [title, artist, plays]),
+      [['Kè m’ — Étoile (feat. A & B)', 'Cœur, Òd & Ñu', 7], ['L’été [live] | Acústico', 'Dúo Ñ', 5]]);
+    assert.match(multilingual.rows[0].ocrText, /🅴\nCœur/);
+    const overlapping = input.dedupe([...multilingual.rows, { ...multilingual.rows[0], plays: 8 }]);
+    assert.equal(overlapping.duplicates, 1);
+    assert.equal(overlapping.rows[0].plays, 8);
     const history = [
       { trackName: 'Track One', artistName: 'Artist One', endTime: '2025-01-05 09:00', msPlayed: 60000, ip_addr: 'private' },
       { trackName: 'Track Two', artistName: 'Artist Two', endTime: '2025-02-03 09:00', msPlayed: 90000 },
@@ -80,6 +88,7 @@ async function run() {
       { kind: 'artist', title: 'Unlisted Fixture Name' },
       { kind: 'artist', title: 'Kendrck Lamar' },
       { kind: 'song', title: 'HUMBLE.', artist: 'Kendrick Lamaar' },
+      { kind: 'song', title: 'HUMBLE.', artist: 'Kendrick Lamar & Example Artist' },
     ] });
     assert.equal(recognition.matches[0].match.title, 'YoungBoy Never Broke Again');
     assert.equal(recognition.matches[1].match.title, 'Beyoncé');
@@ -91,6 +100,8 @@ async function run() {
     assert(recognition.matches[5].choices.some(choice => choice.title === 'Kendrick Lamar'));
     assert.equal(recognition.matches[6].match, null);
     assert(recognition.matches[6].choices.some(choice => choice.artist === 'Kendrick Lamar'));
+    assert.equal(recognition.matches[7].match, null);
+    assert(recognition.matches[7].choices.some(choice => choice.artist === 'Kendrick Lamar'));
 
     const rotation = make(['NBA YoungBoy', 'NoCap', 'SZA', 'Beyoncé', 'The Weeknd', 'Unlisted Fixture Name']);
     const analysis = await post('analyze', rotation);
