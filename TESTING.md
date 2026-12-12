@@ -532,3 +532,11 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Read the supplied desktop Replay song chart | 20/21 exact titles, all 21 ranks, credits and play counts. One accent correction. 5.47 s. |
 | Import public artist, song, album and overlapping Replay cards together, including a renamed duplicate | Passed at 1440 and 390 px in Chrome. Exact duplicate was skipped, all categories reached analysis, and no raw OCR text was sent. Review still required for low-resolution album rows. |
 | Preserve international punctuation and multiple credits, merge overlapping counts, and flag possible collaboration matches | API/parser fixtures passed. Exact overlapping counts use the larger value without summing. Catalog alternatives are suggestions. |
+
+#### Production Chrome verification
+
+The deployed `e2215b4` frontend imported a batch of published Replay artist, song, album and overlapping recap images at 1440 and 390 CSS pixels. The batch included a byte-identical screenshot under a different filename. The duplicate was skipped. The flow reached catalog review and generated the Aux DNA profile. Only normalized entries were sent from the browser. This was automated browser verification, with physical phones still pending.
+
+For physical testing, open the production site in Safari on iPhone or Chrome on Android. In Aux DNA, choose **Import Screenshots**, select artist, song and album captures together, and tap **Read screenshots**. Add a duplicate and a second capture showing some of the same rows. Inspect ranks, credits, accents and visible minutes or plays across the tabs. Open **Original screenshot text** when correcting an entry. Run **Check catalog matches**, confirm any proposed changes, add a nickname, and tap **Reveal my Aux DNA**. Record device, browser, read time, mismatches and final result in the deployed test log.
+
+A separate 390 px Chrome run used two distinct generated screenshots with three overlapping chart rows. The review contained seven unique artists, reported three duplicates merged, and kept the shared test row at its original 350 minutes. This verifies matching rows, with inconsistent OCR spellings still requiring review.

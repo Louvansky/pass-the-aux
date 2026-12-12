@@ -106,3 +106,7 @@ Send the full image to the loopback `/v1/chat/completions` endpoint as a data UR
 4. For approved non-personal fixtures only, call the model server-to-server using the `x-goog-api-key` header and a response schema. Remove the key when the test ends.
 
 These instructions document the conditional setup. They do not change the local-only decision for the supplied screenshot. [Gemini key instructions](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) · [Gemini unpaid terms](https://ai.google.dev/gemini-api/terms)
+
+### Smaller local fallback configuration
+
+The public SmolVLM-256M ONNX file manifest lists an INT8 token embedding (28.39 MB), a Q4 decoder (86.56 MB), and a Q4 vision encoder (63.78 MB). Those three components total about **179 MB** before runtime and configuration, compared with about 264 MB for the earlier all-Q4 selection. The embedding remains larger in that Q4 export. This is a manifest-based alternative for future local testing. Mixed-dtype runtime compatibility, latency, and actual recap accuracy have not been measured. [Model files](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct/tree/main/onnx)
