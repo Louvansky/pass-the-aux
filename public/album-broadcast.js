@@ -48,5 +48,8 @@ const AlbumBroadcast = (() => {
     return { expected, verdict: ratio >= 1.18 ? 'Above the lead’s benchmark' : ratio <= .82 ?
       'Below the lead’s benchmark' : 'In line with the lead’s benchmark' };
   }
-  return { days, posts, standout, weeklyBenchmark };
+  const grade = score => score >= 97 ? 'Generational masterpiece' : score >= 93 ? 'Certified classic' :
+    score >= 88 ? 'Exceptional album' : score >= 80 ? 'Great album' : score >= 70 ? 'Solid album' :
+      score >= 60 ? 'Mixed reception' : 'Disappointing release';
+  return { days, posts, standout, weeklyBenchmark, grade };
 })();

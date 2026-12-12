@@ -235,18 +235,20 @@ All booking prices, attributes, reviews, chart positions, and audience figures a
 
 Successful signings call out the deal, cost, and specialty. Studio effects follow the **Reduce animation** setting and system reduced-motion preferences. **Studio sounds** enables short synthesized cues. The studio’s rollout board previews fictional buzz while the budget and creative scores continue to follow their normal rules.
 
+Rival executives introduce their labels, philosophy, budget, and intended audience before the studio opens. The industry wire gradually reveals lead signings and producers, and the rollout compares rival covers, guests, projected hype, and reach. Rival projects are fixed by the setup seed and starting track count.
+
 After release, advance from Release Night through Days 1, 3, 5, and 7. The simulated feed draws on the album’s tracks, credits, and reception. First-week performance compares sales to a fictional lead-artist benchmark based on commercial appeal. Day 7 opens the Showdown ceremony or shared-device voting. **Reveal All** skips the staged presentation while preserving voting. The retrospective puts the cover and main scores first, with review, audience, credits, budget, tracklist, and graphics in expandable sections.
 
 ### Results and audience fit
 
 - Track scores combine production (29%), replay (16%), challenge fit (16%), audience fit (13%), and execution of the track’s purpose (26%), with a direction adjustment. The attributes use artist skills, producer specialty, guest blend, mood, and recording investment with diminishing returns. Longer projects can gain reach and streams from more effective material. Repetitive sequences on long discs can cause fatigue. Sequencing rewards an intentional opener, closer, varied purposes, and transitions that bridge large energy changes.
 - The 18 audience profiles weight different traits and genre affinity. Track responses account for core fan expectations, while album reception factors in singles, cohesion, the expansion strategy, and the selected rollout. Audience reach uses fictional size and discovery values, promotional fit, and release momentum. Loyalty and replay behavior affect retention. Marketing can move reach without improving track quality or critic projections.
-- The overall challenge score uses 58% challenge execution, 29% target satisfaction, and 13% creative quality. Challenge execution uses the brief’s three priorities weighted 3/2/1. With two audiences, target satisfaction uses a 73/27 split. Critic, fan, retention, expansion, and commercial scores are shown separately.
+- New projects score 43% challenge execution, 16% target satisfaction, 19% creative quality, and 22% track execution. Track execution includes extra weight on the lowest-scoring quarter of the tracklist. Challenge execution considers the brief’s three priorities weighted 3/2/1, with additional weight on the weakest priority. Audience and promotional bonuses have diminishing returns when the starting audience match is already strong. Older sessions keep their earlier rating formula. With two audiences, target satisfaction uses a 73/27 split. Critic, fan, retention, expansion, and commercial scores are shown separately.
 - Release uncertainty is limited to seeded adjustments of up to two points on individual reported measures. CPU executives plan their projects against the same budget and scoring rules using different preferences and spending priorities. A release with no features still qualifies for the overall win.
 
 ### Album API
 
-- `POST /api/album/setup` validates the session settings and returns a seed plus the producer catalog.
+- `POST /api/album/setup` validates the session settings and returns a seed, producer catalog, and rival scouting reports.
 - `POST /api/album/artists` searches a paginated artist market within the selected filters.
 - `POST /api/album/preview` validates a complete project and returns track and audience projections plus the budget breakdown.
 - `POST /api/album/release` validates all human projects and optional ballots, constructs budget-checked CPU opponents, and returns reviews and showdown standings.

@@ -139,7 +139,8 @@ function review(project, settings, catalog, random) {
   const secondary = receptions[project.secondaryAudience];
   const target = rules.round(secondary ? primary.satisfaction * .73 + secondary.satisfaction * .27 : primary.satisfaction);
   const challenge = rules.round(estimate.challenge + swing());
-  const overall = rules.round(.58 * challenge + .29 * target + .13 * estimate.creative);
+  const scoreBreakdown = rules.competitiveBreakdown(challenge, target, estimate.creative, estimate.trackExecution, settings);
+  const overall = rules.round(Object.values(scoreBreakdown).reduce((sum, part) => sum + part, 0));
   const reach = rules.round(estimate.reach + swing());
   const streams = Math.round((reach / 100) ** 2.55 * (1.3 + primary.size / 50) * (1 + Math.min(.22, Math.max(0, project.tracks.length - 7) * .012) * estimate.sequence / 100) * 3500000 / 1000) * 1000;
   const sales = Math.round(streams / (100 + primary.replay) * (.52 + reach / 155));
@@ -153,7 +154,7 @@ function review(project, settings, catalog, random) {
   const title = reach >= 84 && overall >= 83 ? 'A commercial monster' : target >= 88 && project.audience === 'Underground listeners' ?
     'An underground favorite' : overall >= 92 ? 'You created a classic' : estimate.critic >= 89 ? 'The critics love it' :
       target >= 85 && primary.retention >= 86 ? 'A cult classic in the making' : 'The potential was there';
-  return { project: { ...project, title: project.title.trim() }, title, overall, challenge, target, reach,
+  return { project: { ...project, title: project.title.trim() }, title, overall, challenge, target, reach, scoreBreakdown, value: estimate.value, trackExecution: estimate.trackExecution,
     creative: estimate.creative, critic: rules.round(estimate.critic + swing()), fan: rules.round(.77 * target + .23 * primary.retention),
     sequence: estimate.sequence, dimensions, receptions, retention: estimate.retention, expansion: estimate.expansion,
     tracks: estimate.tracks, best: hits.indexOf(Math.max(...hits)), weakest: hits.indexOf(Math.min(...hits)), surprise,

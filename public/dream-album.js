@@ -1181,6 +1181,74 @@
         node('div', '', text('dt', label), text('dd', value), text('small', description)))));
   }
 
+  function executiveName(album) {
+    return album.identity ? `${album.identity.name} · ${album.identity.label}` : album.player;
+  }
+
+  function releaseField(result, day) {
+    if (result.albums.length < 2) return '';
+    return panel('Release-week competition', node('div', 'album-versus-grid', ...result.albums.map(album => {
+      const strongest = broadcast.standout(album, 'replay');
+      const target = album.receptions[album.project.audience];
+      const update = [
+        () => text('p', `${album.project.audience} · “${album.project.tracks[target.strongest].title}” landed first with this group.`),
+        () => node('div', '', countUp('Simulated opening streams', Math.round(album.streams * (.18 + album.reach / 1000) / 1000) * 1000),
+          text('p', `Breakout watch · ${album.project.tracks[strongest].title}`)),
+        () => node('div', '', countUp('Critic score', album.critic, n => `${n}/100`),
+          text('p', `${album.project.audience} · ${album.target}/100 target satisfaction · Strength · ${album.strengths[0]}`)),
+        () => countUp('Projected first-week sales', Math.round(album.sales * .9)),
+        () => node('div', 'album-metrics', countUp('Chart debut', album.chart, n => `#${n}`, 100),
+          countUp('Final sales', album.sales), countUp('Target satisfaction', album.target, n => `${n}/100`)),
+      ][day]();
+      return node('article', 'album-rival', cover(album.project, album.lead), text('strong', executiveName(album)), update);
+    })));
+  }
+
+  function debate(albums, own, day) {
+    const rival = albums.filter(album => album !== own).sort((a, b) => b.overall - a.overall)[0];
+    if (!rival) return '';
+    const ownTitle = own.project.title;
+    const rivalTitle = rival.project.title;
+    const rivalry = day === 0 ? (own.project.audience === rival.project.audience ?
+      `“${ownTitle}” and “${rivalTitle}” both want ${own.project.audience.toLowerCase()}. This should be interesting.` :
+      `“${ownTitle}” is aimed at ${own.project.audience.toLowerCase()}. “${rivalTitle}” is working a different crowd.`) :
+      day === 1 ? `“${own.project.tracks[broadcast.standout(own, 'replay')].title}” against “${rival.project.tracks[broadcast.standout(rival, 'replay')].title}” is the replay matchup I’m watching.` :
+      day === 2 ? (Math.sign(own.critic - rival.critic) * Math.sign(own.receptions['Mainstream listeners'].satisfaction -
+        rival.receptions['Mainstream listeners'].satisfaction) < 0 ?
+        'Critics and mainstream listeners are backing different records here.' :
+        `“${ownTitle}” scored ${own.critic} with critics and “${rivalTitle}” scored ${rival.critic}. ${Math.abs(own.critic - rival.critic) <= 3 ? 'That’s close.' : 'The reviews are starting to separate them.'}`) :
+      day === 3 ? `Projected sales check. “${ownTitle}” at ${Math.round(own.sales * .9).toLocaleString()}, “${rivalTitle}” at ${Math.round(rival.sales * .9).toLocaleString()} simulated units.` :
+        `“${ownTitle}” debuts at #${own.chart} and “${rivalTitle}” at #${rival.chart}. Chart position is one piece of this matchup.`;
+    return node('article', 'album-post', node('header', '', text('strong', '@releaseweekroom'), text('small', 'Fictional debate')), text('p', rivalry));
+  }
+
+  function verdict(entry, own, rival) {
+    const measure = (label, left, right) => node('div', 'album-metric', text('small', label), text('strong', `${left} / ${right}`));
+    const keys = { challenge: 'challenge execution', audience: 'target reception', creative: 'creative quality', tracks: 'track execution' };
+    const edges = Object.entries(own.scoreBreakdown ?? {}).map(([key, ownScore]) => ({
+      key, margin: ownScore - (rival.scoreBreakdown?.[key] ?? ownScore),
+    })).sort((a, b) => b.margin - a.margin);
+    const gap = edges.reduce((best, edge) => !best || Math.abs(edge.margin) > Math.abs(best.margin) ? edge : best, null);
+    const weakness = edges.at(-1);
+    const weaker = own.project.tracks[own.weakest];
+    const opener = `“${own.project.tracks[own.best].title}” stood out for your album at ${own.tracks[own.best].overall}/100. “${rival.project.tracks[rival.best].title}” led theirs at ${rival.tracks[rival.best].overall}/100.`;
+    const advice = weakness?.margin < 0 ? {
+      challenge: `Rework “${weaker.title}” around the challenge’s highest priority.`,
+      audience: `Test a different single with ${own.project.audience.toLowerCase()} before release.`,
+      creative: `Revisit the direction or producer assignment on “${weaker.title}.”`,
+      tracks: `Replace or reinvest in “${weaker.title}” to improve track execution.`,
+    }[weakness.key] : `For the next release, revisit “${weaker.title},” your lowest-scoring track.`;
+    return panel('What decided the matchup', text('p', `${own.project.title} / ${rival.project.title}`),
+      ...(entry.settings.voting ? [text('p', 'Shared-device ballots determined the winner. These scores explain how the projects differed.')] : []),
+      node('div', 'album-metrics', measure('Target reception', own.target, rival.target),
+        measure('Production', own.dimensions.production, rival.dimensions.production),
+        measure('Challenge execution', own.challenge, rival.challenge), measure('Sequencing', own.sequence, rival.sequence),
+        ...(own.value != null && rival.value != null ? [measure('Budget value index', own.value, rival.value)] : [])),
+      ...(gap && gap.margin ? [text('p', `Largest weighted scoring difference · ${keys[gap.key]} gave ${gap.margin > 0 ?
+        own.project.title : rival.project.title} a ${Math.abs(gap.margin).toFixed(1)}-point edge before rounding.`)] : []),
+      text('p', opener), text('p', advice));
+  }
+
   function renderTimeline() {
     const index = state.releaseDay ?? 0;
     const album = state.result.albums[state.deluxe ? 0 : state.turn];
@@ -1196,6 +1264,7 @@
     const momentum = [...album.tracks.keys()].sort((a, b) => album.tracks[b].replay - album.tracks[a].replay).slice(0, 3);
     const postings = panel('Simulated social feed', ...broadcast.posts(album, index).map(([user, group, post]) =>
       node('article', 'album-post', node('header', '', text('strong', user), text('small', group)), text('p', post))));
+    postings.append(debate(state.result.albums, album, index));
     const competition = state.result.albums.filter(item => item !== album).map(peer =>
       text('li', `${peer.project.title} · ${peer.lead.name} · ${peer.project.release}`));
     const pages = [
@@ -1219,7 +1288,7 @@
     ];
     const hero = openTitle(index === 0 ? 'Album Out Now' : broadcast.days[index], project.title, 'PASS THE AUX / SIMULATED RELEASE');
     hero.classList.add('album-air');
-    show([hero, progress, pages[index](), postings,
+    show([hero, progress, pages[index](), releaseField(state.result, index), postings,
       actions(button(index === 4 ? state.result.deluxe ? 'View Deluxe Results' : state.result.votePending ? 'Open Voting' : 'Enter the Showdown' :
         `Advance to ${broadcast.days[index + 1]}`, () => {
         if (index === 4) { showNextAfterTimeline(); return; }
@@ -1239,9 +1308,10 @@
       'PASS THE AUX / AWARDS NIGHT');
     hero.classList.add('album-air');
     if (complete) hero.classList.add('album-winner');
-    const podium = node('div', 'album-market-grid', ...albums.map((album, i) =>
+    const podium = node('div', 'album-versus-grid', ...albums.map((album, i) =>
       node('article', complete && leaders.includes(i) ? 'album-winner-card' : '',
-        cover(album.project, album.lead), text('p', `${album.lead.name} · ${album.player}`))));
+        cover(album.project, album.lead), text('p', album.lead.name), text('strong', executiveName(album)),
+        ...(complete ? [countUp('Final album rating', album.overall, n => `${n}/100`)] : []))));
     const categories = node('ol', 'album-awards-list', ...awards.slice(0, revealed).map(award => node('li', 'album-reveal-in',
       text('strong', award.category), text('span', `${award.winners.map(i => albums[i].project.title).join(' / ')} · ${award.score}/100`))));
     const place = state.result.standings[0];
@@ -1253,7 +1323,9 @@
         place.score === runnerUp.score ? `Challenge execution broke the overall tie at ${winner.challenge} versus ${albums[runnerUp.index].challenge}.` :
           `${winner.project.title} led the overall score ${place.score}–${runnerUp.score}, with ${winner.challenge} challenge execution and ${winner.target} target reception.`);
     const finish = () => { state.phase = 'results'; save(); render(true); };
-    show([hero, podium, ...(revealed ? [panel('Category winners', categories)] : []), explanation ? text('p', explanation) : '',
+    const board = node('div', 'album-metrics', ...albums.map((album, i) => metric(album.project.title,
+      `${awards.slice(0, revealed).filter(award => award.winners.includes(i)).length} revealed awards`)));
+    show([hero, podium, board, ...(revealed ? [panel('Category winners', categories)] : []), explanation ? text('p', explanation) : '',
       actions(button(complete ? 'View Retrospective' : revealed === awards.length ? 'Announce Winner' : 'Reveal Next Award', () => {
         if (complete) { finish(); return; }
         state.awardIndex = revealed + 1;
@@ -1446,6 +1518,13 @@
     const album = result.albums[selected];
     const project = album.project;
     const leader = result.leaders.includes(selected);
+    const primaryHuman = result.albums.find(item => !item.cpu);
+    const champion = result.albums[result.leaders[0]];
+    const opponent = !champion ? null : leader ? result.albums[result.standings.find(place => place.index !== selected)?.index] :
+      album.cpu ? primaryHuman : champion;
+    const humanDefeat = champion?.cpu && primaryHuman && !result.leaders.some(index => !result.albums[index].cpu);
+    const headline = humanDefeat ? primaryHuman.overall >= 88 ? 'A Great Album Wasn’t Enough' : 'Your Rival Takes the Crown' :
+      result.deluxe ? album.title : result.leaders.length > 1 ? 'A Shared Victory' : 'A New Champion';
     const winners = result.leaders.map(index => result.albums[index].project.title).join(' / ');
     status = text('p', '');
     status.setAttribute('role', 'status');
@@ -1458,7 +1537,7 @@
           'The new edition held its focus. Compare its reach and challenge score with the original.')) :
     panel('Album Showdown standings', node('ol', 'album-standings', ...result.standings.map(({ index, score }) => {
       const peer = result.albums[index];
-      const control = button(`${peer.project.title} · ${peer.player} · ${score}${entry.settings.voting ? ' votes' : '/100'}`,
+      const control = button(`${peer.project.title} · ${executiveName(peer)} · ${score}${entry.settings.voting ? ' votes' : '/100'}`,
         () => renderResults(entry, index, archived));
       if (index === selected) control.setAttribute('aria-current', 'true');
       return node('li', '', control);
@@ -1488,12 +1567,19 @@
         ...(result.economy === 'credits' ? [button('Build Deluxe Edition', () => startDeluxe(entry, selected))] : [])] : [])] : []),
     button('Replay Challenge', () => restart(entry, false)), button('Create Another Album', () => { setupDefaults = undefined; renderSetup(); }),
     ...(archived ? [button('Back to Studio Setup', renderSetup)] : []), button('Return Home', goHome));
-    show([openTitle(album.title, result.deluxe ? `${project.title} · Deluxe release` : leader ? `${project.title} won the Album Showdown` : `Showdown winner · ${winners}`, 'PASS THE AUX / ALBUM RELEASE'),
+    const victory = champion ? node('section', 'album-champion album-reveal-in',
+      cover(champion.project, champion.lead), node('div', 'album-stack', text('small', result.leaders.length > 1 ? 'SHOWDOWN CO-WINNER' : 'SHOWDOWN WINNER'),
+        text('h2', winners), text('p', `${champion.lead.name} · ${executiveName(champion)}`),
+        countUp('Winning album rating', champion.overall, n => `${n}/100`), text('p', broadcast.grade(champion.overall)),
+        text('p', entry.settings.voting ? 'The shared-device ballot decided the title.' :
+          `${champion.challenge}/100 challenge execution · ${champion.target}/100 target reception · ${champion.dimensions.production}/100 production`),
+        ...(humanDefeat ? [text('p', `Your album “${primaryHuman.project.title}” scored ${primaryHuman.overall}/100. ${champion.project.title} finished at ${champion.overall}/100.`)] : []))) : '';
+    show([openTitle(headline, result.deluxe ? `${project.title} · Deluxe release` : winners, 'PASS THE AUX / ALBUM RELEASE'), victory,
       node('div', 'album-retro', cover(project, album.lead, 'album-release-cover'), panel(project.title,
-        text('p', `${album.lead.name} · ${album.player}`),
+        text('p', `${album.lead.name} · ${executiveName(album)}`),
         node('div', 'album-metrics', countUp('Overall', album.overall), countUp('Critics', album.critic),
           countUp('Fans', album.fan), countUp('Commercial', album.reach)),
-        text('p', `Standout track · ${project.tracks[album.best].title}`), status, tools)),
+        text('p', broadcast.grade(album.overall)), text('p', `Standout track · ${project.tracks[album.best].title}`), status, tools)),
       fold('Aux Press review', pressReview(album), text('p', move),
         ...(album.bestValue ? [text('p', `Best value acquisition · ${album.bestValue.name} (${price(album.bestValue.cost, entry)}).`)] : [])),
       fold('Release credits and strategy', text('p', `Executive producer · ${album.executive}`),
@@ -1509,6 +1595,7 @@
         ...Object.entries(album.spending).map(([label, value]) => node('div', '', text('span', label),
           Object.assign(document.createElement('progress'), { max: Math.max(1, spent), value, ariaLabel: label }),
           text('b', price(value, entry)))))),
+      ...(opponent ? [verdict(entry, album.cpu ? primaryHuman : album, album.cpu ? album : opponent)] : []),
       podium, trackPanel, share], true);
   }
 

@@ -162,3 +162,15 @@
 .album-rival { min-width: 0; display: grid; align-content: start; gap: 7px; padding: 11px; background: #20152d;
   border: 1px solid var(--studio-border); border-top: 3px solid var(--rival-accent); border-radius: 9px; }
 .album-rival header small { color: var(--rival-accent) !important; text-transform: uppercase; font-weight: 800; }
+.album-versus-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 12px; }
+.album-versus-grid .album-cover { max-width: 370px; }
+.album-champion { display: grid; grid-template-columns: minmax(130px,.7fr) minmax(0,1fr); align-items: center; gap: clamp(10px,4vw,50px);
+  padding: clamp(12px,3vw,32px); border: 2px solid var(--studio-gold); border-radius: 14px;
+  background: radial-gradient(ellipse at 25% 30%, #71432f 0%, #291a38 56%, #180f24 85%); }
+#dream-album .album-champion h2 { font-size: clamp(1.6rem,5vw,4rem); line-height: 1; }
+#dream-album .album-champion small { color: var(--studio-gold); font-weight: 800; }
+@media (max-width: 560px) {
+  .album-champion { grid-template-columns: minmax(0,1fr); }
+  .album-versus-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .album-versus-grid .album-cover strong { font-size: .95rem; }
+}

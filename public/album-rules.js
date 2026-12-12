@@ -262,7 +262,13 @@ const AlbumRules = (() => {
     return round(music * .86 + genre * .14 + (openness - 55) / 10 * (track.creativity - 75) / 18);
   }
 
+  function competitiveBreakdown(challenge, audience, creative, trackExecution, settings) {
+    return settings.scoring === 'competitive' ?
+      { challenge: .43 * challenge, audience: .16 * audience, creative: .19 * creative, tracks: .22 * trackExecution } :
+      { challenge: .58 * challenge, audience: .29 * audience, creative: .13 * creative };
+  }
   function projectAlbum(project, catalog, settings) {
+    const competitive = settings.scoring === 'competitive';
     const lead = catalog.artists.get(project.lead);
     const tracks = project.tracks.map(track => trackProjection(project, track, catalog, settings));
     if (!lead || !tracks.length || tracks.some(track => !track)) return null;
@@ -297,8 +303,12 @@ const AlbumRules = (() => {
         audience === 'International listeners' ? 6 : -1, project.secondaryAudience ? 2 : -3,
         audience === 'Experimental listeners' ? 6 : -2][expansionIndex] ?? 0;
       const singleAppeal = otherSingles.length ? .75 * trackAppeal(leadSingle, audience) + .25 * mean(otherSingles.map(track => trackAppeal(track, audience))) : trackAppeal(leadSingle, audience);
-      const satisfaction = round(mean(response) * .82 + singleAppeal * .18 + sequenceFactor + coreAdjustment +
-        creative + (campaignsMatch ? 2 * spend : 0) + (releaseMatch ? 1.5 : 0) + strategy);
+      const base = mean(response) * .82 + singleAppeal * .18;
+      const soundFit = sequenceFactor + coreAdjustment + creative;
+      const campaignFit = (campaignsMatch ? 2 * spend : 0) + (releaseMatch ? 1.5 : 0) + strategy;
+      // Direction and promotion reinforce an audience match, with less headroom for already strong matches.
+      const supported = bonus => bonus > 0 ? bonus * Math.max(.15, (100 - base) / 35) : bonus;
+      const satisfaction = round(base + (competitive ? supported(soundFit) + supported(campaignFit) * .55 : soundFit + campaignFit));
       const reach = round(.19 * discovery + .15 * size + .12 * commercial + .18 * singleEffect +
         .13 * satisfaction + spend * (campaignsMatch ? 18 : 10) + (releaseMatch ? 7 : 0) +
         Math.min(3, project.artwork / 4) + lengthOpportunity + (breakout - 75) * .055);
@@ -315,13 +325,21 @@ const AlbumRules = (() => {
     const creative = round(mean([averages.production, averages.lyricism, averages.emotion, averages.creativity, cohesion]));
     const fan = round(target * .77 + primary.retention * .23);
     const critic = round(.47 * creative + .29 * cohesion + .24 * averages.storytelling);
-    const challenge = round(weight({ ...averages, cohesion, reach, value }, challenges[settings.challenge]));
-    const overall = round(.58 * challenge + .29 * target + .13 * creative);
+    const measures = { ...averages, cohesion, reach, value };
+    const priorities = challenges[settings.challenge];
+    const rawChallenge = weight(measures, priorities);
+    const challenge = round(competitive ? .84 * rawChallenge + .16 * Math.min(...priorities.map(key => measures[key])) : rawChallenge);
     const scoredTracks = tracks.map((track, index) => ({ ...track, overall: round(.29 * track.production + .16 * track.replay +
       .16 * track.challengeFit + .13 * trackAppeal(track, project.audience) +
       .26 * weight(track, purposes[project.tracks[index].purpose]) - 8 + (track.direct ? 2 : 0)),
       audiences: Object.keys(audiences).map(audience => [audience, trackAppeal(track, audience)]).sort((a, b) => b[1] - a[1]).slice(0, 3) }));
+    const trackRatings = scoredTracks.map(track => track.overall).sort((a, b) => a - b);
+    const trackExecution = round(competitive ? .7 * mean(trackRatings) +
+      .3 * mean(trackRatings.slice(0, Math.ceil(trackRatings.length / 4))) : mean(trackRatings));
+    const scoreBreakdown = competitiveBreakdown(challenge, target, creative, trackExecution, settings);
+    const overall = round(Object.values(scoreBreakdown).reduce((sum, part) => sum + part, 0));
     return { tracks: scoredTracks, receptions, critic, fan, reach, challenge, overall, creative, cohesion, sequence, value,
+      trackExecution, scoreBreakdown,
       target: round(target), retention: primary.retention, expansion: round(.68 * reach + .32 * (secondary?.satisfaction ?? primary.satisfaction)), averages };
   }
 
@@ -361,7 +379,7 @@ const AlbumRules = (() => {
 
   return { budgets, budgetFor, normalizeBudget, budgetLabels, lengths, presets, producerPlans, featurePlans, foundation, challenges, audiences, directions, purposes, releases, campaigns, expansions,
     traits, palettes, trim, round, mean, weight, credits, genresFor, artistCost, producerCost, featureCost, producerPlan, featurePlan, licensed, canUse, budgetStatus, spending, totalCost,
-    corePriorities, trackProjection, trackAppeal, projectAlbum, recommendedDirection, newProject, generatedTracks };
+    corePriorities, trackProjection, trackAppeal, competitiveBreakdown, projectAlbum, recommendedDirection, newProject, generatedTracks };
 })();
 
 if (typeof module !== 'undefined') module.exports = AlbumRules;

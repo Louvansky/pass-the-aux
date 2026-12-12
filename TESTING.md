@@ -436,3 +436,18 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 - The existing Dream Album economy, scoring, voting, and deluxe API checks passed. Music Draft and championship regression suites passed.
 - Chrome playthroughs at 1440, 390, and 320 pixels checked signing announcements, hype, release stages, skip controls, retrospective access, PNG export, and a deluxe release. The desktop run resumed on Day 1 after reload and advanced through category awards. The phone runs used reduced motion.
 - A separate three-human 390-pixel run skipped the broadcast, inspected competing tracklists, completed voting without self-votes, and displayed tied standings. Live YouTube and deployed manual checks remain pending.
+
+## Dream Album rival executive verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DAR01 | Start a CPU session, review the rival introductions, then progress through Talent, Tracklist, and Rollout. | Names and labels are introduced immediately. Lead signings, producers, guests, and rollout forecasts appear in stages. | Pending |
+| DAR02 | Change the player project’s target audience, length, and campaign after meeting the rivals. | The existing rivals retain their original projects and their release matches the scouting report. | Pending |
+| DAR03 | Advance through all five release days and reveal the awards. | Player and CPU albums receive stage-appropriate coverage, simulated debates, individual awards, and a prominent championship presentation. | Pending |
+| DAR04 | Inspect the CPU winner and compare it with the player project. | Complete credits, tracklist, audience and production strategy, budget, reviews, and weighted scoring differences are visible. | Pending |
+
+### Local verification
+
+- The API compared published rival projects with setup scouting and verified that changing the player’s track count, audience, and marketing left all rival albums identical.
+- Across 30 builds on five briefs with identical talent, tracks, and spending under both formulas, the previous range was 81–99 with 18 scores at 93+. Competitive scoring yielded 79–97 with 13 scores at 93+. The existing economy, voting, and deluxe API checks passed.
+- Chrome playthroughs at 1440, 390, and 320 pixels verified rival introductions, staged scouting, release coverage, the champion panel, opponent inspection, and deluxe. The desktop run also advanced through all five days and revealed awards individually.

@@ -207,6 +207,41 @@ async function main() {
         high: Math.max(...ratings), target: response.projection.target, reach: response.projection.reach });
     }
     console.table(simulation);
+    const competitive = { ...baseline, budget: 'Major Label', length: 15, cpus: 5, scoring: 'competitive' };
+    const rivals = await call('setup', competitive);
+    assert.equal(rivals.rivals.length, 5);
+    const reference = build(competitive, 'artist-partynextdoor');
+    const payload = { settings: competitive, seed: rivals.seed, projects: [reference] };
+    const published = await call('release', payload);
+    const edited = await call('release', { ...payload, projects: [{ ...reference, audience: 'Hip-hop purists',
+      tracks: reference.tracks.slice(0, 10), marketing: 5 }] });
+    assert.deepEqual(published.albums.slice(1), edited.albums.slice(1));
+    rivals.rivals.forEach((rival, index) => {
+      const album = published.albums[index + 1];
+      assert.equal(album.identity.label, rival.label);
+      assert.equal(album.lead.name, rival.lead.name);
+      assert.equal(album.project.tracks.length, rival.tracks);
+      assert.deepEqual(album.producers, rival.producers);
+      assert.deepEqual(album.features, rival.features);
+    });
+    const calibration = [];
+    for (const [index, challenge] of ['Generational Heartbreak', 'Commercial Blockbuster', 'Lyrical Masterpiece',
+      'Experimental Masterpiece', 'Classic on a Budget'].entries()) {
+      const settings = { ...competitive, challenge };
+      const seed = index.toString(16).padStart(16, '0');
+      const fields = { settings, projects: [reference], seed };
+      const [newResult, originalResult] = await Promise.all([call('release', fields),
+        call('release', { ...fields, settings: { ...settings, scoring: undefined } })]);
+      newResult.albums.forEach((album, i) => {
+        assert.equal(album.overall, r.round(Object.values(album.scoreBreakdown).reduce((sum, part) => sum + part, 0)));
+        assert.deepEqual(album.project, originalResult.albums[i].project);
+        assert.deepEqual(album.spending, originalResult.albums[i].spending);
+        calibration.push({ new: album.overall, old: originalResult.albums[i].overall });
+      });
+    }
+    const high = key => calibration.filter(row => row[key] >= 93).length;
+    assert(high('new') < high('old'));
+    console.log(`30-album calibration: original ${Math.min(...calibration.map(row => row.old))}–${Math.max(...calibration.map(row => row.old))}, ${high('old')} at 93+; competitive ${Math.min(...calibration.map(row => row.new))}–${Math.max(...calibration.map(row => row.new))}, ${high('new')} at 93+.`);
     assert.equal(Object.keys(r.challenges).length, 14);
     await call('setup', { ...baseline, genres: [] }, 400);
     await call('setup', { ...baseline, cpus: 0 }, 400);
