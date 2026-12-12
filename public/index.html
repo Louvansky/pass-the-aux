@@ -33,6 +33,11 @@
   <script src="/album-rules.js" defer></script>
   <script src="/album-broadcast.js" defer></script>
   <script src="/dream-album.js" defer></script>
+  <link rel="stylesheet" href="/aux-dna.css">
+  <script src="/aux-dna-input.js" defer></script>
+  <script src="/aux-dna-imports.js" defer></script>
+  <script src="/aux-dna-share.js" defer></script>
+  <script src="/aux-dna.js" defer></script>
 </head>
 <body>
   <header class="site-header" id="home">
@@ -44,11 +49,16 @@
         <a href="#profile">Profile</a>
         <a href="#history">History</a>
         <a href="#rules">Rules</a>
+        <a href="#aux-dna" id="dna-nav">Aux DNA</a>
       </nav>
     </div>
   </header>
 
   <main class="dashboard">
+    <section class="dna-portal" aria-label="Aux DNA">
+      <div><strong>Aux DNA</strong><p>Get a music taste profile from your real rotation.</p></div>
+      <a href="#aux-dna" id="dna-launch">Discover your Aux DNA</a>
+    </section>
     <section class="hero" aria-labelledby="hero-title">
       <div class="wave" aria-hidden="true"></div>
       <div>
@@ -200,6 +210,7 @@
       <p>Choose a game mode and customize the setup. Pass the device between players during local group games. Rankings, challenges, and saved results are in development.</p>
     </section>
   </main>
+  <main id="aux-dna" hidden aria-label="Aux DNA"></main>
   <main id="dream-album" hidden aria-label="Build Your Dream Album"></main>
   <main id="music-draft" hidden aria-label="Music Draft"></main>
 </body>

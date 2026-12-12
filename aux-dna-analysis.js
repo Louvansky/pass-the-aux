@@ -152,7 +152,7 @@ function analyze(profile) {
   const metrics = Object.fromEntries(hits.map(item => [item.name, item.value]));
   const genre = ordered(m.genres)[0]?.[0];
   const top = ordered(m.artists).slice(0, 5).map(([name]) => name);
-  const topMood = ordered(m.moods)[0]?.[0];
+  const topMood = m.taggedMoods >= 3 ? ordered(m.moods)[0]?.[0] : null;
   const options = [
     ['The Loyalist', metrics['Listening concentration'], 'one artist accounts for a large share of your measured rotation'],
     ['The Underground Scout', metrics['Underground appreciation'], 'your submitted rotation favors regional, emerging, and underrated catalog artists'],
@@ -198,7 +198,12 @@ function analyze(profile) {
   return { completeness: m.complete, confidence: m.resolved >= 10 && m.resolved >= m.rows.length * .65 ? 'Strong catalog coverage' :
     m.resolved >= 4 ? 'Partial catalog coverage' : 'Limited catalog coverage', counts: m.kindCounts, matched: m.resolved, picks: m.rows.length,
     overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top,
-    genres: distribution(m.genres), moods: distribution(m.moods), eras: distribution(m.eras), unavailable,
+    topArtistCards: top.map(title => {
+      const found = resolve({ kind: 'artist', title });
+      return found ? record(found) : { title };
+    }),
+    genres: distribution(m.genres), moods: m.taggedMoods >= 3 ? distribution(m.moods) : [],
+    eras: m.dated >= 3 ? distribution(m.eras) : [], unavailable,
     listening: { reportedMinutes: profile.minutes, frequencyField: m.measure, frequencyCategory: m.frequencyKind },
     recommendations: recommendations(m) };
 }
