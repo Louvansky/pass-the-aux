@@ -97,7 +97,8 @@
     }).filter(([, value]) => value !== undefined));
     return { nickname: 'Listener', source: profile.source, ...(profile.period ? { period: profile.period.trim() } : {}),
       ranked: profile.ranked, roast: profile.roast, genres: profile.genres,
-      ...(profile.minutes !== undefined ? { minutes: profile.minutes } : {}), rows: profile.rows.map(clean) };
+      ...(profile.minutes !== undefined ? { minutes: profile.minutes } : {}),
+      ...(profile.plays !== undefined ? { plays: profile.plays } : {}), rows: profile.rows.map(clean) };
   }
   function analysisPayload(profile) {
     const payload = normalized(profile);
@@ -127,18 +128,54 @@
   function landing() {
     saved = load();
     show(title('Your rotation. Your identity. Your musical twin.', 'Bring the music you actually listen to.'),
-      panel('Start with your rotation', text('p', 'All sources use manual entry, pasted recaps, or supported local files. No streaming sign-in is required.'),
-        node('div', 'dna-sources', ...input.sources.map(source => action(source, () => editor(blank(source)), 'dna-source')))),
+      panel('Start with your rotation', text('p', 'Screenshots and history files are read on your device. You choose which music goes into the analysis.'),
+        node('div', 'dna-sources',
+          action('Import Screenshots', () => editor(blank(), undefined, 'screenshots'), 'dna-source dna-primary'),
+          action('Paste Your Music', () => editor(blank(), undefined, 'paste'), 'dna-source'),
+          action('Import Listening History', () => editor(blank('Listening history file'), undefined, 'history'), 'dna-source'),
+          action('Import Playlist', playlistImport, 'dna-source'),
+          action('Enter Manually', () => editor(blank(), undefined, 'manual'), 'dna-source')),
+        fold('Choose a recap source', node('div', 'dna-sources', ...input.sources.slice(0, 6).map(source =>
+          action(source, () => editor(blank(source), undefined, source === 'Manual profile' ? 'paste' : 'screenshots'), 'dna-source')))),
+        text('small', 'Direct Spotify and Apple Music sign-in is unavailable. Screenshot, paste, and file imports are ready.')),
       ...(saved.length ? [panel('On this device', text('p', `${saved.length} saved Aux DNA profile${saved.length === 1 ? '' : 's'}.`),
         actions(action('Open saved profiles', library, 'dna-primary'), ...(saved.length >= 2 ? [action('Find your musical twin', compareScreen)] : [])))] :
         [panel('On this device', text('p', 'You can save profiles for yourself and friends, then compare them here.'), action('Import a profile', importProfile))]));
   }
 
-  function editor(draft, id) {
+  function playlistImport() {
+    const status = alertBox();
+    const link = edit('', 600, 'url');
+    const draft = () => blank('Playlist preferences');
+    show(title('Import a playlist', 'Use the playlist as a preference list. Listening counts and minutes remain optional.'),
+      panel('Playlist link', field('Playlist URL (optional)', link),
+        action('Check playlist options', () => {
+          try {
+            const url = new URL(link.value);
+            if (url.protocol !== 'https:') throw new Error('Use an HTTPS playlist link.');
+            const platforms = new Map([['open.spotify.com', 'Spotify'], ['music.apple.com', 'Apple Music'],
+              ['music.youtube.com', 'YouTube Music'], ['www.youtube.com', 'YouTube'], ['youtube.com', 'YouTube']]);
+            const name = platforms.get(url.hostname) ?? 'This service';
+            status.textContent = `${name} playlist retrieval is unavailable in this app. Open your playlist separately and bring its visible track list here.`;
+          } catch {
+            status.textContent = link.value ? 'Enter a valid HTTPS playlist link or pick a local import method.' :
+              'Choose a local import method below.';
+          }
+        }), status, actions(action('Use playlist screenshots', () => editor(draft(), undefined, 'screenshots'), 'dna-primary'),
+          action('Paste playlist tracks', () => editor(draft(), undefined, 'paste')), action('Use a playlist file', () => editor(draft(), undefined, 'history')),
+          action('Back', landing))));
+  }
+
+  function editor(draft, id, method = 'paste') {
     const report = alertBox();
     const rowsArea = node('div', 'dna-form-rows');
     let showKind = 'artist';
     let page = 0;
+    let duplicateCount = 0;
+    let screenshotConfidence;
+    let reviewed = 0;
+    let uncertain = 0;
+    const review = node('div', 'dna-stack');
     const matches = new WeakMap();
     const nickname = edit(draft.nickname, 40);
     const source = select(input.sources, draft.source);
@@ -147,6 +184,8 @@
     minutes.min = 0;
     minutes.max = 1e8;
     minutes.step = 'any';
+    const plays = edit(draft.plays ?? '', 10, 'number');
+    plays.min = 0; plays.max = 1e8; plays.step = '1';
     const ranked = checkbox(draft.ranked);
     const roast = checkbox(draft.roast);
     const genreOptions = (genres ?? []).map(genre => ({
@@ -157,11 +196,20 @@
     paste.rows = 5;
     paste.maxLength = 100000;
     paste.placeholder = '1. SZA\n2. NoCap | 18 plays';
+    function fillStats(result) {
+      if (result.minutes !== undefined && (!minutes.value || Number(minutes.value) < result.minutes)) minutes.value = result.minutes;
+      if (result.plays !== undefined && (!plays.value || Number(plays.value) < result.plays)) plays.value = result.plays;
+      if (result.period && !period.value) period.value = result.period;
+      if (result.ranked !== undefined && !draft.rows.length) ranked.checked = result.ranked;
+    }
     function appendRows(incoming, notices = []) {
       const combined = input.dedupe([...draft.rows, ...incoming]);
       const fit = input.kinds.every(type => combined.rows.filter(row => row.kind === type).length <= 100);
       if (!fit) { report.textContent = 'Keep each category to 100 entries or fewer.'; return; }
       draft.rows = combined.rows;
+      duplicateCount += combined.duplicates;
+      reviewed = 0;
+      uncertain = 0;
       if (incoming.length) { showKind = incoming[0].kind; page = 0; }
       report.textContent = [...notices, combined.duplicates ? `${combined.duplicates} duplicate entries were combined.` : '',
         incoming.length ? `${incoming.length} entries added to the preview.` : 'No readable entries were found.'].filter(Boolean).join(' ');
@@ -169,9 +217,40 @@
     }
     const importAction = AuxDNAImports.fileControl((result) => {
       if (result.error) { report.textContent = result.error; return; }
+      fillStats(result);
       appendRows(result.rows, result.notices);
     });
+    const screenshot = AuxDNAOcr.panel(result => {
+      screenshotConfidence = result.confidence;
+      if (result.duplicateImage) {
+        duplicateCount++;
+        report.textContent = 'This screenshot already contributed to the preview. You can correct its existing entries below.';
+        renderRows();
+        return;
+      }
+      fillStats(result);
+      const groups = input.kinds.flatMap(type => result.rows.filter(row => row.kind === type)
+        .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)));
+      appendRows(groups, result.notices);
+    });
+    function previewPaste() {
+      try {
+        const raw = paste.value.trim();
+        const csv = /^(?:kind|type|title|track|track name|artist|artist name|album)(?:[,;\t])/i.test(raw);
+        const result = csv ? AuxDNAImports.parseHistory(raw, true) : AuxDNAScreenshots.parse(raw, kind.value);
+        fillStats(result);
+        appendRows(result.rows, result.notices);
+      } catch (error) { report.textContent = error.message; }
+    }
     function renderRows() {
+      review.replaceChildren(text('p', [
+        ...input.kinds.map(type => `${draft.rows.filter(row => row.kind === type).length} ${titles[type].toLowerCase()}`),
+        `${duplicateCount} duplicates combined`,
+        ...(reviewed ? [`${reviewed} checked`, `${uncertain} need confirmation or are unmatched`] : []),
+        ...(screenshotConfidence !== undefined ? [`Last screenshot OCR confidence ${screenshotConfidence}%`] : []),
+      ].join(' · ')), text('small', [minutes.value ? `${minutes.value} total minutes` : 'Total minutes missing',
+        plays.value ? `${plays.value} total plays` : 'Total plays missing', period.value || 'Listening period missing'].join(' · ')));
+
       const all = draft.rows.filter(row => row.kind === showKind);
       page = Math.max(0, Math.min(page, Math.ceil(all.length / 8) - 1));
       const visible = all.slice(page * 8, page * 8 + 8);
@@ -207,7 +286,7 @@
         }
         const result = matches.get(row);
         matchInfo.textContent = result?.match ? `Matched · ${result.match.title}${result.match.artist ? ' · ' + result.match.artist : ''}` :
-          result ? 'Unmatched. Your entry stays as written unless you choose a match.' :
+          result ? result.choices.length ? 'Needs confirmation. Select a suggested match or keep your entry.' : 'Unmatched. Your entry stays as written unless you choose a match.' :
             row.id === null ? 'Kept as written.' : row.id ? 'Catalog match selected.' : '';
         const picks = result?.choices.length ? select([{ value: '', label: 'Choose a catalog match' }, {value: 'keep', label: 'Keep as entered'},
           ...result.choices.map(item => ({ value: item.id, label: item.title + (item.artist ? ' · ' + item.artist : '') }))], row.id === null ? 'keep' : row.id ?? '') : null;
@@ -249,6 +328,8 @@
         rows.forEach((row, index) => {
           if (JSON.stringify(normalized({ ...draft, rows: [row] }).rows[0]) === JSON.stringify(request[index])) matches.set(row, result.matches[index]);
         });
+        reviewed = result.matches.length;
+        uncertain = result.matches.filter(item => !item.match).length;
         report.textContent = 'Review the matches in the list below.';
         renderRows();
       } catch (error) { report.textContent = error.message; }
@@ -263,6 +344,8 @@
       draft.genres = genreOptions.filter(({ box }) => box.checked).map(({ genre }) => genre);
       if (minutes.value) draft.minutes = Number(minutes.value);
       else delete draft.minutes;
+      if (plays.value) draft.plays = Number(plays.value);
+      else delete draft.plays;
       if (!input.bounded(draft.nickname, 40)) { report.textContent = 'Enter a nickname of up to 40 characters.'; nickname.focus(); return; }
       const target = scene;
       analyze.disabled = true;
@@ -275,18 +358,23 @@
       } catch (error) { report.textContent = error.message; }
       finally { analyze.disabled = false; }
     }, 'dna-primary');
+    const screenshotPanel = fold('Import screenshots', screenshot);
+    screenshotPanel.open = method === 'screenshots';
+    const pastePanel = fold('Paste your music', field('List type', kind), field('Paste a ranked list', paste),
+      text('p', 'Paste recap text, one pick per line, or CSV with a header. Use title – artist for songs and albums.'),
+      action('Preview pasted list', previewPaste));
+    pastePanel.open = method === 'paste' || method === 'screenshots';
+    const filePanel = fold('Import listening history', importAction);
+    filePanel.open = method === 'history';
+    for (const control of [minutes, plays, period]) control.addEventListener('change', renderRows);
     renderRows();
     show(title('Build your rotation', 'Add at least five distinct picks. Each music category can hold up to 100 entries.'),
+      screenshotPanel, pastePanel, filePanel,
+      panel('Review and correct entries', review, report, actions(checkMatches), rowsArea),
       panel('Your listening profile', grid(field('Nickname', nickname), field('Source platform', source), field('Listening period', period),
-        field('Total listening minutes', minutes)), actions(field('Lists are ranked', ranked), field('Include a playful roast', roast)),
+        field('Total listening minutes', minutes), field('Total plays', plays)), actions(field('Lists are ranked', ranked), field('Include a playful roast', roast)),
         fold('Favorite genres', node('div', 'dna-chips', ...genreOptions.map(({ genre, box }) => field(genre, box))))),
-      panel('Paste or import', field('List type', kind), field('Paste a ranked list', paste),
-        text('p', 'Use one pick per line. For songs and albums, enter title – artist. Add play counts or minutes with a vertical bar.'),
-        actions(action('Preview pasted list', () => {
-          const parsed = input.parseList(paste.value, kind.value);
-          appendRows(parsed.rows, parsed.notices);
-        }), importAction)),
-      panel('Review and correct entries', actions(checkMatches), rowsArea, report, actions(analyze, action('Back', landing))));
+      actions(analyze, action('Back', landing)));
   }
 
   function meter(name, score) {
@@ -407,6 +495,7 @@
       grid(panel('Genre breakdown', distribution(data.genres)), panel('Mood breakdown', distribution(data.moods))),
       panel('Recommendations', recommendations(data.recommendations)),
       fold('Listening statistics and methodology', text('p', `${data.picks} distinct picks · ${data.matched} catalog matches.`),
+        ...(data.listening.reportedPlays !== undefined ? [text('p', number(data.listening.reportedPlays) + ' total plays reported.')] : []),
         text('p', data.listening.reportedMinutes === undefined ? 'Total listening minutes were not supplied.' : `${number(data.listening.reportedMinutes, 1)} total minutes reported.`),
         ...(data.listening.frequencyField ? [text('p', `Measured category · ${data.listening.frequencyCategory} ${data.listening.frequencyField}.`)] : []),
         ...data.metrics.map(item => node('div', 'dna-stack', meter(item.name, item.value), text('p', item.explanation))),
@@ -452,6 +541,7 @@
           period: typeof profile.period === 'string' ? profile.period.slice(0, 60) : '',
           ranked: profile.ranked !== false, roast: profile.roast === true,
           minutes: Number.isFinite(profile.minutes) ? profile.minutes : undefined,
+          plays: Number.isInteger(profile.plays) ? profile.plays : undefined,
           genres: Array.isArray(profile.genres) ? profile.genres.filter(item => genres.includes(item)) : [],
           rows: profile.rows.filter(row => row && input.kinds.includes(row.kind) && input.bounded(row.title, 120))
             .map(row => ({ kind: row.kind, title: row.title, ...(input.bounded(row.artist, 120) && row.kind !== 'artist' ? { artist: row.artist } : {}),

@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "commonjs",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "start": "node server.js",
     "check:aux-dna": "node scripts/check-aux-dna.js",
@@ -13,5 +15,9 @@
     "check:championship": "node scripts/check-championship.js",
     "check:playback": "node scripts/check-playback.js"
   },
-  "dependencies": { "express": "^5.1.0" }
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "express": "^5.1.0",
+    "tesseract.js": "7.0.0"
+  }
 }

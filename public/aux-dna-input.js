@@ -1,7 +1,7 @@
 'use strict';
 
 const AuxDNAInput = (() => {
-  const sources = ['Manual profile', 'Spotify Wrapped', 'Apple Music Replay', 'YouTube Music Recap', 'Last.fm', 'Other platform', 'Listening history file'];
+  const sources = ['Manual profile', 'Spotify Wrapped', 'Apple Music Replay', 'YouTube Music Recap', 'Last.fm', 'Other platform', 'Listening history file', 'Playlist preferences'];
   const kinds = ['artist', 'song', 'album'];
   const normalize = value => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

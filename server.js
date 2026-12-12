@@ -18,6 +18,21 @@ const publicDirectory = path.join(__dirname, 'public');
 
 app.disable('x-powered-by');
 
+const ocrAssets = new Map([
+  ['tesseract.min.js', require.resolve('tesseract.js/dist/tesseract.min.js')],
+  ['worker.min.js', require.resolve('tesseract.js/dist/worker.min.js')],
+  ['tesseract-core-lstm.wasm.js', require.resolve('tesseract.js-core/tesseract-core-lstm.wasm.js')],
+  ['eng.traineddata.gz', require.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz')],
+]);
+app.get('/assets/aux-ocr/v7/:file', (request, response) => {
+  const asset = ocrAssets.get(request.params.file);
+  if (!asset) return response.sendStatus(404);
+  if (request.params.file === 'worker.min.js') {
+    response.set('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+  }
+  response.sendFile(asset, { maxAge: '7d' });
+});
+
 app.get('/api/categories', (request, response) => {
   if (request.originalUrl.includes('?') || request.headers['transfer-encoding'] ||
       Number(request.headers['content-length']) > 0) {

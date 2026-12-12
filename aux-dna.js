@@ -43,20 +43,41 @@ const validRow = row => only(row, ['kind', 'title', 'artist', 'plays', 'minutes'
 const validRows = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= 300 &&
   rows.every(validRow) && input.kinds.every(kind => rows.filter(row => row.kind === kind).length <= 100);
 
-function candidates(row) {
+function editDistance(left, right) {
+  if (left === right) return 0;
+  let previous = Array.from({ length: right.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= left.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= right.length; j++) next[j] = Math.min(previous[j] + 1,
+      next[j - 1] + 1, previous[j - 1] + Number(left[i - 1] !== right[j - 1]));
+    previous = next;
+  }
+  return previous[right.length];
+}
+
+function exactCandidates(row) {
   const name = row.kind === 'artist' ? canonicalArtist(row.title) : input.normalize(withoutGuest(row.title));
   const artist = row.artist ? canonicalArtist(withoutGuest(row.artist)) : null;
   const exact = (index.get(row.kind + '|' + name) ?? []).filter(entry => !artist || canonicalArtist(entry.artist.name) === artist);
+  return { name, artist, exact };
+}
+function candidates(row) {
+  const { name, artist, exact } = exactCandidates(row);
   if (exact.length) return { exact, choices: exact.slice(0, 5) };
-  const given = input.normalize(row.title);
-  const choices = given.length < 3 ? [] : all.filter(entry => entry.kind === row.kind &&
-    (!artist || canonicalArtist(entry.artist.name) === artist) &&
-    input.normalize(entry.title).startsWith(given)).slice(0, 4);
+  const limit = name.length >= 10 ? 2 : name.length >= 5 ? 1 : 0;
+  const choices = name.length < 3 ? [] : all.filter(entry => entry.kind === row.kind &&
+    (!artist || canonicalArtist(entry.artist.name) === artist)).flatMap(entry => {
+    const target = entry.kind === 'artist' ? canonicalArtist(entry.title) : input.normalize(withoutGuest(entry.title));
+    if (target.startsWith(name)) return [{ entry, score: 1 + (target.length - name.length) / 10 }];
+    if (!limit || Math.abs(target.length - name.length) > limit) return [];
+    const distance = editDistance(name, target);
+    return distance <= limit ? [{ entry, score: distance }] : [];
+  }).sort((a, b) => a.score - b.score).slice(0, 4).map(({ entry }) => entry);
   return { exact, choices };
 }
 function resolve(row) {
   if (row.id !== undefined) return row.id === null ? null : byId.get(row.id);
-  const { exact } = candidates(row);
+  const { exact } = exactCandidates(row);
   // A bare title can be ambiguous even when only one version is in the catalog.
   return exact.length === 1 && (row.kind === 'artist' || row.artist) ? exact[0] : null;
 }
@@ -64,18 +85,21 @@ function recognize(body) {
   if (!only(body, ['rows']) || !validRows(body.rows)) return { error: 'Send 1–100 valid entries per music category.' };
   return { matches: body.rows.map(row => {
     const entry = resolve(row);
-    return { match: entry ? record(entry) : null, choices: candidates(row).choices.map(record) };
+    const choices = candidates(row).choices.map(record);
+    return { match: entry ? record(entry) : null, choices, confidence: entry ? row.id ? 'Confirmed' :
+      'Exact catalog match' : choices.length ? 'Needs confirmation' : 'Unmatched' };
   }) };
 }
 
 function validateProfile(profile) {
-  if (!only(profile, ['nickname', 'rows', 'genres', 'minutes', 'period', 'source', 'ranked', 'roast']) ||
+  if (!only(profile, ['nickname', 'rows', 'genres', 'minutes', 'plays', 'period', 'source', 'ranked', 'roast']) ||
       !input.bounded(profile.nickname, 40) || !validRows(profile.rows) ||
       !Array.isArray(profile.genres) || profile.genres.length > genreNames.length ||
       profile.genres.some(genre => !genreNames.includes(genre)) || new Set(profile.genres).size !== profile.genres.length ||
       (profile.period !== undefined && !input.bounded(profile.period, 60)) ||
       !input.sources.includes(profile.source) || typeof profile.ranked !== 'boolean' || typeof profile.roast !== 'boolean' ||
-      (profile.minutes !== undefined && !count(profile.minutes))) return 'Enter a nickname, valid profile settings, and up to 100 entries per category.';
+      (profile.minutes !== undefined && !count(profile.minutes)) ||
+      (profile.plays !== undefined && (!count(profile.plays) || !Number.isInteger(profile.plays)))) return 'Enter a nickname, valid profile settings, and up to 100 entries per category.';
   const unique = new Set(profile.rows.map(row => resolve(row)?.item.id ?? input.identity(row)));
   if (unique.size < 5) return 'Add at least five distinct music picks across artists, songs, or albums.';
 }

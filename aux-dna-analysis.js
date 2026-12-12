@@ -204,7 +204,7 @@ function analyze(profile) {
     }),
     genres: distribution(m.genres), moods: m.taggedMoods >= 3 ? distribution(m.moods) : [],
     eras: m.dated >= 3 ? distribution(m.eras) : [], unavailable,
-    listening: { reportedMinutes: profile.minutes, frequencyField: m.measure, frequencyCategory: m.frequencyKind },
+    listening: { reportedMinutes: profile.minutes, reportedPlays: profile.plays, frequencyField: m.measure, frequencyCategory: m.frequencyKind },
     recommendations: recommendations(m) };
 }
 
