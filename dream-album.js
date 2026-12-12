@@ -9,8 +9,9 @@ const { rateArtist } = require('./draft-ratings');
 const { archetype } = require('./public/draft-rules');
 const rules = require('./public/album-rules');
 
+const producerPortraits = new Map(artists.map(artist => [artist.name, artist.resultArtwork ?? artist.artwork]));
 const producers = producerData.map(([name, genres, values, cost], index) => ({
-  id: `producer-${index + 1}`, name, genres, cost,
+  id: `producer-${index + 1}`, name, genres, cost, artwork: producerPortraits.get(name),
   skills: Object.fromEntries(['quality', 'versatility', 'commercial', 'experiment', 'atmosphere', 'cohesion']
     .map((key, i) => [key, values[i]])),
 }));

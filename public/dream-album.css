@@ -133,5 +133,29 @@
 @keyframes album-spotlight { from { opacity: 0; transform: translateX(-14%); } }
 @keyframes album-meter { from { transform: scaleX(.04); } }
 @media (max-width: 650px) { .album-retro { grid-template-columns: minmax(0,1fr); } }
+
+.album-signing { position: fixed; z-index: 12; inset: auto 14px 14px auto; width: min(480px, calc(100% - 28px));
+  display: grid; grid-template-columns: 56px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px;
+  border: 1px solid #9c7ed1; border-left: 4px solid #b58cf5; border-radius: 8px 8px 16px 8px; background: #211330;
+  box-shadow: 0 6px 30px #100820c0; pointer-events: none; }
+.album-signing button { pointer-events: auto; }
+.album-signing-major { border-color: var(--studio-gold); box-shadow: 0 0 26px #edaf584d; }
+.album-signing strong { display: block; font-size: clamp(1.1rem, 3vw, 1.7rem); }
+.album-signing small { color: var(--studio-gold) !important; font-weight: 800; letter-spacing: .08em; }
+.album-signing .result-artwork, .album-initials { display: grid; width: 56px; height: 56px; place-items: center; background-color: #3d2457; border-radius: 8px; font-weight: 850; }
+.album-studio-hero { position: relative; isolation: isolate; padding-block: clamp(18px, 4vw, 42px); }
+.album-session { display: grid; grid-template-columns: minmax(75px, 175px) minmax(0, 1fr); align-items: center; gap: 13px; margin-top: 8px; }
+.album-session > div:last-child { display: grid; gap: 4px; }
+.album-session progress { width: min(100%, 215px); accent-color: var(--studio-gold); }
+.album-wave { height: 50px; display: flex; gap: 4px; align-items: center; padding: 6px; background: #180f26; border-radius: 6px; }
+.album-wave span { flex: 1; height: var(--wave-height); background: linear-gradient(#f3c66e, #9760e0); border-radius: 4px; transform-origin: center; animation: album-wave 1.65s ease-in-out infinite alternate; animation-delay: var(--wave-delay); }
+.album-track-flags { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 3px; }
+.album-track-flags small { display: inline-block; padding: 1px 5px; border: 1px solid #684780; border-radius: 10px; color: #f5d09b !important; font-size: .7rem; }
+@keyframes album-wave { from { transform: scaleY(.48); } to { transform: scaleY(1); } }
 #dream-album.album-skip-motion *, #dream-album.album-skip-motion *::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { #dream-album *, #dream-album *::after { animation: none; } }
+.album-hype-bar span { animation: album-meter .5s ease-out both; }
+#dream-album.album-skip-motion .album-hype-bar span { animation: none; }
+@media (prefers-reduced-motion: reduce) { #dream-album .album-hype-bar span { animation: none; } }
+
+.album-departing-track { position: fixed; z-index: 4; padding: 7px; border-radius: 8px; background: #302042; pointer-events: none; }

@@ -26,6 +26,11 @@
   let setupDefaults;
   let audio;
   let dragIndex;
+  let shownSpent;
+  let shownHype;
+  let acquisition;
+  let announcementTimer;
+  const trackScores = new WeakMap();
   const read = (storageKey, fallback) => {
     try { return JSON.parse(localStorage.getItem(storageKey)) ?? fallback; } catch { return fallback; }
   };
@@ -120,6 +125,7 @@
 
   function goHome() {
     epoch++;
+    clearTimeout(announcementTimer);
     searchTurn++;
     stopPreview();
     root.hidden = true;
@@ -275,7 +281,7 @@
     if (state.phase === 'studio' && remaining() < 0) note('This saved draft now uses credits. Adjust the talent or tracklist to fit the new budget.');
   }
 
-  function resetTalent() { search = ''; boardPage = 0; audition = undefined; trackOpen = -1; }
+  function resetTalent() { search = ''; boardPage = 0; audition = undefined; trackOpen = -1; shownSpent = undefined; shownHype = undefined; }
   function navStep(step) {
     if (state.deluxe && step < 2) return;
     if (step > state.step && !ready(state.step)) return;
@@ -372,25 +378,51 @@
     else refreshProjection();
     return true;
   }
+  function announceSigning(person, role, cost, contribution, major = false) {
+    clearTimeout(announcementTimer);
+    acquisition?.remove();
+    const art = person.artwork || person.resultArtwork ? rankingArtwork(person) :
+      node('span', 'album-initials', person.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase());
+    const body = node('div', '', text('small', major ? 'MAJOR SIGNING' : 'STUDIO UPDATE'),
+      text('strong', `${person.name} has signed`), text('p', `${role} · ${r.credits(cost)} · ${contribution}`),
+      ...(remaining() <= 5 ? [text('p', 'The discretionary budget is getting tight.')] : []));
+    const dismiss = () => { clearTimeout(announcementTimer); acquisition?.remove(); };
+    acquisition = node('aside', `album-signing album-reveal-in${major ? ' album-signing-major' : ''}`, art, body,
+      button('Dismiss', dismiss));
+    body.setAttribute('role', 'status');
+    root.prepend(acquisition);
+    announcementTimer = setTimeout(dismiss, major ? 6500 : 4800);
+    sound('sign');
+  }
+  const artistSpecialty = artist => Object.entries(artist.ratings).sort((a, b) => b[1] - a[1])[0][0];
+
   function setLead(artist) {
+    if (p().lead === artist.id) return;
     state.artists[artist.id] = artist;
-    transact(() => {
+    if (transact(() => {
       p().lead = artist.id;
       p().features = p().features.filter(id => id !== artist.id);
       delete p().featureContracts[artist.id];
       p().tracks.forEach(track => { if (track.feature === artist.id) track.feature = ''; });
-    }, 'That lead would use credits reserved for mandatory production.');
+    }, 'That lead would use credits reserved for mandatory production.')) {
+      announceSigning(artist, 'Lead artist', r.artistCost(artist), artistSpecialty(artist), true);
+    }
   }
   function addGuest(artist, plan) {
     if (artist.id === p().lead || p().features.includes(artist.id)) return;
     if (p().features.length >= 6) { note('This project already has six signed guests.'); return; }
     state.artists[artist.id] = artist;
-    transact(() => { p().features.push(artist.id); p().featureContracts[artist.id] = plan; },
-      'That feature would use credits reserved for mandatory production.');
+    const cost = r.featureCost(artist, plan);
+    if (transact(() => { p().features.push(artist.id); p().featureContracts[artist.id] = plan; },
+      'That feature would use credits reserved for mandatory production.')) {
+      announceSigning(artist, plan, cost, artistSpecialty(artist), cost >= 11);
+    }
   }
   function changeProducer(id, add, plan) {
     if (add && p().producers.length >= 3) { note('This project already has three producers.'); return; }
-    transact(() => {
+    const before = ledger().spent;
+    const person = catalog().producers.get(id);
+    if (transact(() => {
       p().producers = add ? [...p().producers, id] : p().producers.filter(entry => entry !== id);
       if (add) p().producerContracts[id] = plan;
       else delete p().producerContracts[id];
@@ -398,7 +430,10 @@
       if (!p().producers.includes(p().executive)) p().executive = p().producers[0] ?? '';
       const choices = p().producers.filter(candidate => r.producerPlan(p(), candidate) === 'Executive');
       p().tracks.forEach(track => { if (!p().producers.includes(track.producer)) track.producer = choices[0] ?? ''; });
-    }, 'This producer change would leave too few credits to finish the album.');
+    }, 'This producer change would leave too few credits to finish the album.') && add) {
+      announceSigning(person, plan, ledger().spent - before,
+        `Production quality ${person.skills.quality}/100`, plan === 'Executive');
+    }
   }
   function artistCard(artist, descriptor, action) {
     const control = button('', action, 'album-tile');
@@ -539,14 +574,32 @@
     p().secondSingle = next[1] >= 0 && next[1] !== p().single ? next[1] : null;
     p().extraSingles = next.slice(2).filter(index => index >= 0 && index !== p().single && index !== p().secondSingle);
   }
+  function rowPositions() {
+    return reducedMotion() ? new Map() : new Map([...root.querySelectorAll('.album-track')]
+      .map((row, i) => [p().tracks[i], row.getBoundingClientRect().top]));
+  }
+  function animateRows(previous) {
+    if (!previous.size) return;
+    const rows = [...root.querySelectorAll('.album-track')];
+    const positions = rows.map(row => row.getBoundingClientRect().top);
+    rows.forEach((row, i) => {
+      const old = previous.get(p().tracks[i]);
+      if (old === undefined) row.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1 }], { duration: 220 });
+      else if (Math.abs(old - positions[i]) > 1) row.animate([{ transform: `translateY(${old - positions[i]}px)` },
+        { transform: 'translateY(0)' }], { duration: 210, easing: 'ease-out' });
+    });
+  }
+
   function moveTrack(from, to) {
     if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || from < lockedTracks() || to < lockedTracks() ||
         !p().tracks[from] || !p().tracks[to]) return;
+    const positions = rowPositions();
     preserveSingles(() => p().tracks.splice(to, 0, ...p().tracks.splice(from, 1)));
     trackOpen = to;
     save();
     renderStudio();
-    root.querySelectorAll('.album-track summary')[to]?.focus();
+    animateRows(positions);
+    root.querySelectorAll('.album-track summary')[to]?.focus({ preventScroll: true });
   }
   function baseProducer() {
     return p().producers.find(id => r.producerPlans[r.producerPlan(p(), id)] >
@@ -575,12 +628,25 @@
   }
   function removeTrack(index) {
     if (index < lockedTracks() || p().tracks.length <= minimumTracks()) return;
+    const positions = rowPositions();
+    const visible = root.querySelectorAll('.album-track summary')[index];
+    const bounds = !reducedMotion() && visible?.getBoundingClientRect();
+    const title = p().tracks[index].title;
     const previous = p().tracks.length;
     preserveSingles(() => p().tracks.splice(index, 1));
     adjustDiscs(previous);
     trackOpen = Math.min(index, p().tracks.length - 1);
     save();
     renderStudio();
+    animateRows(positions);
+    if (bounds && bounds.top >= 0 && bounds.top < innerHeight) {
+      const departing = node('div', 'album-departing-track', text('strong', title));
+      departing.setAttribute('aria-hidden', 'true');
+      Object.assign(departing.style, { top: `${bounds.top}px`, left: `${bounds.left}px`, width: `${bounds.width}px` });
+      root.append(departing);
+      departing.animate([{ opacity: .8 }, { opacity: 0, transform: 'translateX(-16px)' }],
+        { duration: 190, easing: 'ease-out', fill: 'forwards' }).finished.then(() => departing.remove()).catch(() => departing.remove());
+    }
   }
 
   function trackControls() {
@@ -593,10 +659,12 @@
     const add = button('Add Track', () => {
       if (p().tracks.length >= maximumTracks()) return;
       if (state.deluxe && !baseProducer()) { note('Extend a producer agreement for more bonus tracks.'); return; }
+      const positions = rowPositions();
       const index = p().tracks.length;
       trackOpen = index;
       if (transact(() => { p().tracks.push(newTrack(index, Boolean(state.deluxe))); adjustDiscs(index); },
         'There are not enough credits to record, mix, master and produce another track.')) {
+        animateRows(positions);
         root.querySelectorAll('.album-track summary')[index]?.focus();
       }
     }, 'album-primary');
@@ -656,7 +724,7 @@
       const current = text('b', '—');
       current.dataset.trackScore = String(index);
       const row = node('details', 'album-track', node('summary', '', numberLabel,
-        node('span', '', trackTitle, purposeLabel), current));
+        node('span', '', trackTitle, purposeLabel, node('span', 'album-track-flags')), current));
       row.open = trackOpen === index;
       row.addEventListener('toggle', () => { if (row.open) trackOpen = index; });
       const trackNote = node('div', 'album-track-note');
@@ -714,6 +782,34 @@
         p().discBreak && index === 0 ? [text('h3', 'Disc 1'), track] : [track]));
   }
 
+  function hypeBoard(result) {
+    const project = p();
+    const lead = state.artists[project.lead];
+    const signed = project.features.map(id => state.artists[id]?.name).filter(Boolean);
+    const reach = result.receptions[project.audience];
+    const hype = r.round(.29 * lead.ratings['Commercial appeal'] + .26 * reach.satisfaction + .45 * reach.reach);
+    const score = countUp('Projected hype', hype, n => `${n}/100`, shownHype ?? 0);
+    shownHype = hype;
+    const meter = node('span', 'album-reception-bar album-hype-bar', node('span', ''));
+    meter.style.setProperty('--reception', `${hype}%`);
+    meter.setAttribute('aria-hidden', 'true');
+    const guestTotal = project.tracks.filter(track => track.feature).length;
+    return [
+      score, meter,
+      text('p', `Title announcement · “${project.title}” is on the calendar. ${reach.satisfaction >= 80 ?
+        'The primary audience is leaning in.' : 'The primary audience is waiting to hear more.'}`),
+      text('p', `Cover reveal · ${project.cover} artwork puts ${lead.name} front and center. ${project.artwork ?
+        'The release has a paid artwork upgrade.' : 'The studio kept the cover spend to the basics.'}`),
+      text('p', signed.length ? `Feature announcement · ${signed.join(', ')} joined. ${guestTotal ?
+        `Listeners can spot guests on ${guestTotal} track${guestTotal === 1 ? '' : 's'}.` : 'The signed guests are still unassigned.'}` :
+        'Feature announcement · Solo listeners have the lead artist to themselves.'),
+      text('p', `Tracklist reveal · ${project.tracks.length} tracks${project.discBreak ? ' across two discs' : ''}. ${result.sequence >= 82 ?
+        'The listening session liked the pacing.' : 'The listening session flagged the pacing as an area to watch.'}`),
+      text('p', `Single announcement · “${project.tracks[project.single].title}” leads the ${project.release.toLowerCase()}. ${reach.releaseMatch ? 'The rollout fits the primary audience.' : 'The rollout may reach a different crowd.'}`),
+      text('small', 'Fictional pre-release buzz based on the artist’s reach and the current audience, campaign, and rollout.'),
+    ];
+  }
+
   function rollout() {
     const singleOptions = p().tracks.map((track, index) => ({ value: index, label: `${index + 1} · ${track.title}` }));
     const projected = r.projectAlbum(p(), catalog(), state.settings);
@@ -758,14 +854,12 @@
           update('single', currentSingle, true);
         }), button('Keep My Single', event => { event.currentTarget.closest('details').remove(); }))));
     }
+    const hype = node('div', 'album-stack');
+    hype.dataset.hype = 'true';
     return grid(controls, panel('Release artwork', cover(p(), state.artists[p().lead]),
       text('p', `${p().tracks.length} tracks · ${p().direction} · ${state.settings.budget} budget`),
       field('Cover palette', choose(keys(r.palettes), p().cover, value => update('cover', value, true))),
-      field('Release sound effect', check(read(audioKey, false), active => write(audioKey, active))),
-      field('Skip release animation', check(read(motionKey, false), active => {
-        write(motionKey, active);
-        root.classList.toggle('album-skip-motion', active);
-      }))));
+      panel('Simulated rollout reactions', hype)));
   }
 
   function metric(label, value) {
@@ -774,6 +868,13 @@
   function refreshProjection() {
     const indicator = root.querySelector('.album-budget');
     if (indicator) drawLedger(indicator);
+    const recording = root.querySelector('.album-session');
+    if (recording) {
+      const done = p().tracks.filter(track => track.title.trim() && track.producer).length;
+      const target = p().tracks.length || state.settings.length;
+      recording.querySelector('small').textContent = `${done} of ${target} tracks titled and assigned`;
+      recording.querySelector('progress').value = done;
+    }
     if (!projection?.isConnected) return;
     const draft = !p().tracks.length && p().lead && p().producers.length
       ? { ...p(), tracks: r.generatedTracks(state.settings, p()) }
@@ -785,6 +886,7 @@
       root.querySelectorAll('[data-track-note], [data-track-advice]').forEach(item => item.replaceChildren());
       return;
     }
+    root.querySelector('[data-hype]')?.replaceChildren(...hypeBoard(result));
     const receptions = [p().audience, p().secondaryAudience].filter(Boolean);
     projection.replaceChildren(...(draft === p() ? [] : [text('p', 'Starter-track estimate based on your signed talent and creative brief.')]),
       node('div', 'album-metrics', ...receptions.map(audience => metric(audience, `${result.receptions[audience].satisfaction}/100`)),
@@ -814,7 +916,21 @@
         ...(p().tracks.length > minimumTracks() && savings > 0 ? [text('p', `Optional cut · ${p().tracks[candidate].title} frees ${r.credits(savings)}. Talent contracts are still committed.`)] : []));
     }
     for (const score of root.querySelectorAll('[data-track-score]')) {
-      score.textContent = `${result.tracks[Number(score.dataset.trackScore)].overall}/100`;
+      const index = Number(score.dataset.trackScore);
+      const item = p().tracks[index];
+      const track = result.tracks[index];
+      const prior = trackScores.get(item);
+      trackScores.set(item, track.overall);
+      score.textContent = `${track.overall}/100`;
+      if (prior !== undefined && prior !== track.overall && !reducedMotion()) {
+        score.animate([{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 230 });
+      }
+      const flags = score.closest('.album-track').querySelector('.album-track-flags');
+      const roles = [...new Set([index === p().single ? 'Lead single' :
+        [p().secondSingle, ...p().extraSingles].includes(index) ? 'Single' : '',
+        ['Intro', 'Outro', 'Interlude', 'Bonus track'].includes(item.purpose) ? item.purpose : '',
+        item.feature ? 'Feature' : '', track.overall >= 90 ? 'Breakout potential' : ''].filter(Boolean))];
+      flags.replaceChildren(...roles.map(role => text('small', role)));
     }
     for (const note of root.querySelectorAll('[data-track-note]')) {
       const track = result.tracks[Number(note.dataset.trackNote)];
@@ -828,10 +944,12 @@
   function drawLedger(indicator) {
     const values = ledger();
     const wasOpen = indicator.querySelector('details')?.open ?? false;
+    const prev = shownSpent ?? values.spent;
+    shownSpent = values.spent;
     const items = () => node('div', 'album-ledger', ...[
       ['Total budget', values.total], ['Spent', values.spent], ['Available', values.available],
       ['Reserved to finish', values.reserve], ['Discretionary', values.discretionary], ['Estimated at completion', values.completion],
-    ].map(([label, amount]) => metric(label, r.credits(amount))));
+    ].map(([label, amount]) => label === 'Spent' && prev !== amount ? countUp(label, amount, r.credits, prev) : metric(label, r.credits(amount))));
     const mobile = node('details', 'album-wallet', text('summary', `Discretionary budget · ${r.credits(values.discretionary)}`), items());
     mobile.open = wasOpen;
     indicator.replaceChildren(items(), mobile, ...(values.discretionary <= 5 ? [
@@ -839,9 +957,24 @@
         'Tight budget. Mandatory costs come first. Keep some credits for promotion or a deluxe.') ] : []));
   }
 
+  function studioProgress() {
+    const finished = p().tracks.filter(track => track.title.trim() && track.producer).length;
+    const target = p().tracks.length || state.settings.length;
+    const wave = node('div', 'album-wave', ...Array.from({ length: 18 }, (_, i) => {
+      const bar = text('span', '');
+      bar.style.setProperty('--wave-height', `${18 + (i * 19 % 65)}%`);
+      bar.style.setProperty('--wave-delay', `${-i * 81}ms`);
+      return bar;
+    }));
+    wave.setAttribute('aria-hidden', 'true');
+    const progress = Object.assign(document.createElement('progress'), { value: finished, max: target, ariaLabel: 'Track recording setup' });
+    return node('div', 'album-session', wave, node('div', '', text('strong',
+      state.step === 2 ? 'Recording session' : `Studio stage ${state.step + 1} of ${stages.length}`),
+    text('small', `${finished} of ${target} tracks titled and assigned`), progress));
+  }
+
   function renderStudio(scroll = false) {
     const spending = node('div', 'album-budget');
-    drawLedger(spending);
     status = node('p', 'album-status');
     status.setAttribute('role', 'alert');
     projection = node('div', 'album-projection');
@@ -852,10 +985,20 @@
       save();
       render(true);
     }, 'album-primary') : button(`Continue to ${stages[state.step + 1]}`, () => navStep(state.step + 1), 'album-primary');
+    const motion = field('Reduce animation', check(read(motionKey, false), active => {
+      write(motionKey, active);
+      root.classList.toggle('album-skip-motion', active);
+    }));
+    const audioToggle = field('Studio sounds', check(read(audioKey, false), active => write(audioKey, active)));
     const nextActions = actions(...(state.step > (state.deluxe ? 2 : 0) ? [button('Back', () => navStep(state.step - 1))] : []),
       next, button('Save & Return Home', goHome));
-    show([openTitle(state.deluxe ? `Deluxe · ${stages[state.step]}` : stages[state.step], `${state.settings.challenge} · ${state.settings.players[state.turn]}`),
-      spending, sessionNav(), status, content, panel('Simulated audience projection', projection), nextActions], scroll);
+    const header = openTitle(state.deluxe ? `Deluxe · ${stages[state.step]}` : stages[state.step],
+      `${state.settings.challenge} · ${state.settings.players[state.turn]}`);
+    header.classList.add('album-studio-hero');
+    header.append(studioProgress());
+    if (scroll && !reducedMotion()) content.classList.add('album-reveal-in');
+    show([header,
+      spending, sessionNav(), status, content, panel('Simulated audience projection', projection), nextActions, actions(motion, audioToggle)], scroll);
     refreshProjection();
   }
 
