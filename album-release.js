@@ -147,11 +147,13 @@ function review(project, settings, catalog, random) {
     sequence: estimate.sequence, dimensions, receptions, retention: estimate.retention, expansion: estimate.expansion,
     tracks: estimate.tracks, best: hits.indexOf(Math.max(...hits)), weakest: hits.indexOf(Math.min(...hits)), surprise,
     strengths: strongest.slice(0, 2).map(([key]) => key), weakness: strongest.at(-1)[0], streams, sales, chart,
-    lead: { name: lead.name, genre: lead.genre, artwork: lead.resultArtwork ?? lead.artwork },
+    lead: { name: lead.name, genre: lead.genre, commercialAppeal: lead.ratings['Commercial appeal'], artwork: lead.resultArtwork ?? lead.artwork },
     producers: project.producers.map(id => catalog.producers.get(id).name),
     executive: catalog.producers.get(project.executive).name,
     bestValue: bestValue(project, catalog, settings, estimate),
-    features: project.features.map(id => catalog.artists.get(id).name), spending: rules.spending(project, catalog) };
+    features: project.features.map(id => catalog.artists.get(id).name),
+    credits: project.tracks.map(track => ({ producer: catalog.producers.get(track.producer).name,
+      feature: track.feature ? catalog.artists.get(track.feature).name : null })), spending: rules.spending(project, catalog) };
 }
 
 function compete(albums) {

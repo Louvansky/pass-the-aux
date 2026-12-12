@@ -2,6 +2,7 @@
 
 (() => {
   const r = AlbumRules;
+  const broadcast = AlbumBroadcast;
   const root = document.querySelector('#dream-album');
   const launcher = document.querySelector('#album-launch');
   const dashboard = document.querySelector('main.dashboard');
@@ -135,11 +136,12 @@
     if (!response.ok) throw new Error(data.error ?? 'The studio could not finish the request.');
     return data;
   }
-  function sound() {
+  function sound(kind = 'release') {
     if (!read(audioKey, false) || !window.AudioContext) return;
     try {
       audio ??= new AudioContext();
-      audio.resume().then(() => [196, 293.66, 392, 493.88].forEach((frequency, index) => {
+      const notes = kind === 'sign' ? [293.66, 392] : kind === 'winner' ? [196, 293.66, 392, 587.33, 783.99] : [196, 293.66, 392, 493.88];
+      audio.resume().then(() => notes.forEach((frequency, index) => {
         const voice = audio.createOscillator();
         const gain = audio.createGain();
         const start = audio.currentTime + index * .095;
@@ -914,10 +916,170 @@
           ...(finalVotes ? { votes: state.votes } : {}) });
       if (active !== epoch) return;
       state.result = result;
-      state.phase = result.votePending ? 'vote' : 'results';
+      if (finalVotes) {
+        state.phase = state.skipBroadcast ? 'results' : 'finale';
+        state.awardIndex = 0;
+      } else {
+        state.phase = 'timeline';
+        state.releaseDay = 0;
+      }
       save();
       render(true);
     } catch (failure) { error.textContent = failure.message; control.disabled = false; }
+  }
+
+  const reducedMotion = () => read(motionKey, false) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function countUp(label, value, format = n => n.toLocaleString(), from = 0) {
+    const box = metric(label, format(value));
+    if (reducedMotion() || typeof value !== 'number') return box;
+    const target = box.querySelector('strong');
+    target.setAttribute('aria-label', format(value));
+    const start = performance.now();
+    function frame(now) {
+      if (!box.isConnected) return;
+      if (reducedMotion()) { target.textContent = format(value); return; }
+      const run = Math.min(1, (now - start) / 640);
+      target.textContent = format(Math.round(from + (value - from) * (1 - (1 - run) ** 3)));
+      if (run < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return box;
+  }
+
+  function showNextAfterTimeline(skip = false) {
+    state.skipBroadcast = skip;
+    state.phase = state.result.votePending ? 'vote' : skip || state.result.deluxe ? 'results' : 'finale';
+    state.awardIndex = 0;
+    save();
+    render(true);
+  }
+
+  function receptionBoard(album, animated = true) {
+    const { project, receptions, surprise } = album;
+    const groups = [...new Set([project.audience, project.secondaryAudience, 'Core artist fanbase', 'Mainstream listeners', surprise].filter(Boolean))];
+    return node('div', 'album-reception', ...groups.map((name, i) => {
+      const data = receptions[name];
+      const context = name === project.audience ? 'Primary audience' : name === project.secondaryAudience ? 'Secondary audience' :
+        name === surprise ? 'Unexpected audience' : 'Listener group';
+      const line = node('div', animated ? 'album-reception-line album-reveal-in' : 'album-reception-line',
+        text('small', context), text('strong', name), text('b', `${data.satisfaction}/100`));
+      line.style.setProperty('--reveal-delay', `${i * 70}ms`);
+      const bar = node('span', 'album-reception-bar', node('span', ''));
+      bar.style.setProperty('--reception', `${data.satisfaction}%`);
+      bar.setAttribute('aria-hidden', 'true');
+      const reason = name === 'Core artist fanbase' && data.satisfaction < 72 ? 'The core audience was cooler on this direction.' :
+        name === surprise && data.satisfaction > receptions[project.audience].satisfaction ? 'This group responded more strongly than the primary audience.' :
+          `This group values ${r.audiences[name][0].join(', ')}.`;
+      line.append(bar, text('p', `${reason} “${project.tracks[data.strongest].title}” drew its strongest response.`),
+        text('small', `Reach ${data.reach}/100 · Retention ${data.retention}/100`));
+      return line;
+    }));
+  }
+
+  function pressReview(album) {
+    const { project, tracks } = album;
+    const production = broadcast.standout(album, 'production');
+    const feature = broadcast.standout(album, 'overall', project.tracks.flatMap((track, i) => track.feature ? [i] : []));
+    const detail = [
+      ['Standout', project.tracks[album.best].title, `${tracks[album.best].overall}/100`],
+      ['Needed another session', project.tracks[album.weakest].title, `${tracks[album.weakest].overall}/100 · ${tracks[album.weakest].weakest}`],
+      ['Production spotlight', project.tracks[production].title, album.credits?.[production]?.producer ?? album.executive],
+      ...(feature === undefined ? [] : [['Best feature', project.tracks[feature].title, album.credits?.[feature]?.feature ?? 'Guest performance']]),
+      ['Creative decision', album.sequence >= 86 ? 'Sequencing across the album' :
+        project.tracks[album.receptions[project.audience].strongest].title,
+        album.sequence >= 86 ? `${album.sequence}/100 sequencing` : 'Strongest track with the target audience'],
+    ];
+    const headline = album.critic >= 90 ? 'An editor’s pick' : album.fan - album.critic >= 8 ? 'The listeners heard something the critics missed' :
+      album.reach < 60 && album.critic >= 82 ? 'Quiet release, strong record' :
+        album.critic < 76 ? 'The idea needed another pass' : 'The sound behind the scores';
+    return node('article', 'album-press', text('p', 'AUX PRESS / SIMULATED REVIEW'), text('h2', headline),
+      node('div', 'album-metrics', countUp('Critics', album.critic, n => `${n}/100`), countUp('Fans', album.fan, n => `${n}/100`)),
+      text('p', `Strongest in ${album.strengths.join(' and ')}. The review found the most room for improvement in ${album.weakness}.`),
+      node('dl', 'album-press-notes', ...detail.map(([label, value, description]) =>
+        node('div', '', text('dt', label), text('dd', value), text('small', description)))));
+  }
+
+  function renderTimeline() {
+    const index = state.releaseDay ?? 0;
+    const album = state.result.albums[state.deluxe ? 0 : state.turn];
+    const { project } = album;
+    const progress = node('ol', 'album-timeline', ...broadcast.days.map((day, i) => {
+      const item = text('li', day);
+      if (i === index) item.setAttribute('aria-current', 'step');
+      if (i < index) item.className = 'album-day-past';
+      return item;
+    }));
+    const week = broadcast.weeklyBenchmark(album);
+    const early = Math.round(album.streams * (.18 + album.reach / 1000) / 1000) * 1000;
+    const momentum = [...album.tracks.keys()].sort((a, b) => album.tracks[b].replay - album.tracks[a].replay).slice(0, 3);
+    const postings = panel('Simulated social feed', ...broadcast.posts(album, index).map(([user, group, post]) =>
+      node('article', 'album-post', node('header', '', text('strong', user), text('small', group)), text('p', post))));
+    const competition = state.result.albums.filter(item => item !== album).map(peer =>
+      text('li', `${peer.project.title} · ${peer.lead.name} · ${peer.project.release}`));
+    const pages = [
+      () => grid(cover(project, album.lead, 'album-release-cover album-out-cover'),
+        panel(project.title, text('strong', album.lead.name), text('p', `Executive producer · ${album.executive}`),
+          text('p', `Features · ${album.features.join(', ') || 'Solo album'}`), text('p', `Lead single · ${project.tracks[project.single].title}`))),
+      () => panel('Early listening activity', countUp('Simulated Day 1 streams', early),
+        ...momentum.map(i => node('div', 'album-momentum', text('strong', project.tracks[i].title),
+          text('small', i === project.single ? 'Lead single' : i === momentum[0] ? 'Breakout watch' : 'Replay momentum'),
+          Object.assign(document.createElement('progress'), { value: album.tracks[i].replay, max: 100, ariaLabel: `${project.tracks[i].title} replay momentum` })))),
+      () => grid(pressReview(album), panel('Audience reactions', ...[project.audience, project.secondaryAudience].filter(Boolean)
+        .map(name => text('p', `${name} · “${project.tracks[album.receptions[name].strongest].title}” is their standout.`)))),
+      () => panel('Forecast desk', countUp('Simulated sales projection', Math.round(album.sales * .9)),
+        text('p', 'The final sales and chart debut arrive on Day 7.'),
+        ...(competition.length ? [text('h3', 'Competing releases'), node('ul', '', ...competition)] : [])),
+      () => grid(panel('Fictional first-week performance', node('div', 'album-metrics',
+        countUp('Streams', album.streams), countUp('Sales', album.sales), countUp('Chart debut', album.chart, n => `#${n}`, Math.max(100, album.chart))),
+        ...(week ? [text('strong', week.verdict), text('p', `Lead benchmark · ${week.expected.toLocaleString()} simulated units, based on commercial appeal.`)] : []),
+        ...(state.result.votePending ? [text('p', 'Audience results are in. Shared-device ballots decide the Showdown.')] : [])),
+        panel('Simulated audience reception', receptionBoard(album))),
+    ];
+    const hero = openTitle(index === 0 ? 'Album Out Now' : broadcast.days[index], project.title, 'PASS THE AUX / SIMULATED RELEASE');
+    hero.classList.add('album-air');
+    show([hero, progress, pages[index](), postings,
+      actions(button(index === 4 ? state.result.deluxe ? 'View Deluxe Results' : state.result.votePending ? 'Open Voting' : 'Enter the Showdown' :
+        `Advance to ${broadcast.days[index + 1]}`, () => {
+        if (index === 4) { showNextAfterTimeline(); return; }
+        state.releaseDay = index + 1;
+        save();
+        renderTimeline();
+      }, 'album-primary'), button('Reveal All', () => showNextAfterTimeline(true)), button('Save & Return Home', goHome))], true);
+  }
+
+  function renderFinale() {
+    const { albums, awards, leaders } = state.result;
+    const revealed = state.awardIndex ?? 0;
+    const complete = revealed > awards.length;
+    const winners = leaders.map(i => albums[i].project.title).join(' / ');
+    const hero = openTitle(complete ? (leaders.length > 1 ? 'Shared Victory' : 'And the Winner Is…') : 'Album Showdown',
+      complete ? winners : revealed ? `${revealed} of ${awards.length} awards revealed` : 'The competing albums are on the floor.',
+      'PASS THE AUX / AWARDS NIGHT');
+    hero.classList.add('album-air');
+    if (complete) hero.classList.add('album-winner');
+    const podium = node('div', 'album-market-grid', ...albums.map((album, i) =>
+      node('article', complete && leaders.includes(i) ? 'album-winner-card' : '',
+        cover(album.project, album.lead), text('p', `${album.lead.name} · ${album.player}`))));
+    const categories = node('ol', 'album-awards-list', ...awards.slice(0, revealed).map(award => node('li', 'album-reveal-in',
+      text('strong', award.category), text('span', `${award.winners.map(i => albums[i].project.title).join(' / ')} · ${award.score}/100`))));
+    const place = state.result.standings[0];
+    const runnerUp = state.result.standings[1];
+    const winner = albums[place.index];
+    const explanation = !complete ? '' : state.settings.voting ?
+      (leaders.length > 1 ? `The leading albums tied with ${place.score} votes each.` : `Players gave ${winner.project.title} ${place.score} votes.`) :
+      (leaders.length > 1 ? `The winning albums tied on overall and challenge scores at ${place.score} and ${winner.challenge}.` :
+        place.score === runnerUp.score ? `Challenge execution broke the overall tie at ${winner.challenge} versus ${albums[runnerUp.index].challenge}.` :
+          `${winner.project.title} led the overall score ${place.score}–${runnerUp.score}, with ${winner.challenge} challenge execution and ${winner.target} target reception.`);
+    const finish = () => { state.phase = 'results'; save(); render(true); };
+    show([hero, podium, ...(revealed ? [panel('Category winners', categories)] : []), explanation ? text('p', explanation) : '',
+      actions(button(complete ? 'View Retrospective' : revealed === awards.length ? 'Announce Winner' : 'Reveal Next Award', () => {
+        if (complete) { finish(); return; }
+        state.awardIndex = revealed + 1;
+        if (state.awardIndex > awards.length) sound('winner');
+        save();
+        renderFinale();
+      }, 'album-primary'), ...(complete ? [] : [button('Reveal All Results', finish)]), button('Save & Return Home', goHome))], true);
   }
 
   function trackSummary(album) {
@@ -1104,8 +1266,6 @@
     const project = album.project;
     const leader = result.leaders.includes(selected);
     const winners = result.leaders.map(index => result.albums[index].project.title).join(' / ');
-    const audienceKeys = [...new Set([project.audience, project.secondaryAudience, 'Core artist fanbase', 'Mainstream listeners', album.surprise].filter(Boolean))];
-    const review = text('p', `${album.lead.name} delivered a record strongest in ${album.strengths.join(' and ')}. ${pretty(album.weakness)} left the most room for improvement.`);
     status = text('p', '');
     status.setAttribute('role', 'status');
     const podium = result.deluxe ? panel('Deluxe versus original',
@@ -1131,16 +1291,11 @@
         `The ${project.tracks[album.best].purpose.toLowerCase()} gave the project its highest-rated track.`;
     const trackPanel = fold('Complete tracklist', trackSummary(album), ...album.tracks.map((track, index) =>
       fold(`${index + 1} · ${project.tracks[index].title}`, text('p', `Strength · ${pretty(track.strongest)}. Development area · ${pretty(track.weakest)}.`),
-        text('p', track.reasons.join(' ')), text('p', `Audience fit · ${track.audiences.map(([audience, value]) => `${audience} ${value}`).join(' / ')}`))));
-    const audiencePanel = panel('Simulated audience reception', node('div', 'album-market-grid', ...audienceKeys.map(name => {
-      const response = album.receptions[name];
-      const context = name === album.surprise ? 'Unexpected audience' : name === project.audience ? 'Primary audience' :
-        name === project.secondaryAudience ? 'Secondary audience' : 'Listener group';
-      return node('div', 'album-audience-profile', text('small', context), text('h3', name),
-        text('strong', `${response.satisfaction}/100 satisfaction`), text('p',
-          `Strongest track · ${project.tracks[response.strongest].title}. This audience values ${r.audiences[name][0].join(', ')}.`),
-        text('p', `Reach ${response.reach}/100 · Retention ${response.retention}/100`));
-    })), node('div', 'album-metrics', metric('Retention', `${album.retention}/100`), metric('Audience expansion', `${album.expansion}/100`)));
+        text('p', track.reasons.join(' ')), ...(album.credits?.[index] ? [text('p',
+          `Produced by ${album.credits[index].producer}${album.credits[index].feature ? ` · Featuring ${album.credits[index].feature}` : ''}`)] : []),
+        text('p', `Audience fit · ${track.audiences.map(([audience, value]) => `${audience} ${value}`).join(' / ')}`))));
+    const audiencePanel = fold('Simulated audience reception', receptionBoard(album),
+      node('div', 'album-metrics', metric('Retention', `${album.retention}/100`), metric('Audience expansion', `${album.expansion}/100`)));
     const share = fold('Shareable graphics', actions(button('Download Album Cover', async () => {
       try { await downloadGraphic(album, true); } catch (error) { note(error.message); }
     }), button('Download Review Graphic', async () => {
@@ -1153,18 +1308,26 @@
     button('Replay Challenge', () => restart(entry, false)), button('Create Another Album', () => { setupDefaults = undefined; renderSetup(); }),
     ...(archived ? [button('Back to Studio Setup', renderSetup)] : []), button('Return Home', goHome));
     show([openTitle(album.title, result.deluxe ? `${project.title} · Deluxe release` : leader ? `${project.title} won the Album Showdown` : `Showdown winner · ${winners}`, 'PASS THE AUX / ALBUM RELEASE'),
-      grid(cover(project, album.lead, 'album-release-cover'), panel(project.title, text('p', `${album.lead.name} · ${album.player}`), review,
-        node('div', 'album-metrics', metric('Overall', album.overall), metric('Critics', album.critic), metric('Fans', album.fan),
-          metric('Creative quality', album.creative), metric('Challenge', album.challenge), metric('Commercial', album.reach)),
-        text('p', `Highest-rated track · ${project.tracks[album.best].title}`),
-        text('p', `Weakest track · ${project.tracks[album.weakest].title}`), text('p', move),
-        ...(album.bestValue ? [text('p', `Best value acquisition · ${album.bestValue.name} (${price(album.bestValue.cost, entry)}). Added ${album.bestValue.gain} projected creative points across its credited tracks against the simulation baseline.`)] : []),
-        status, tools)),
+      node('div', 'album-retro', cover(project, album.lead, 'album-release-cover'), panel(project.title,
+        text('p', `${album.lead.name} · ${album.player}`),
+        node('div', 'album-metrics', countUp('Overall', album.overall), countUp('Critics', album.critic),
+          countUp('Fans', album.fan), countUp('Commercial', album.reach)),
+        text('p', `Standout track · ${project.tracks[album.best].title}`), status, tools)),
+      fold('Aux Press review', pressReview(album), text('p', move),
+        ...(album.bestValue ? [text('p', `Best value acquisition · ${album.bestValue.name} (${price(album.bestValue.cost, entry)}).`)] : [])),
+      fold('Release credits and strategy', text('p', `Executive producer · ${album.executive}`),
+        text('p', `Production team · ${album.producers.join(', ')}`), text('p', `Features · ${album.features.join(', ') || 'Solo album'}`),
+        text('p', `Creative direction · ${[project.direction, project.secondaryDirection].filter(Boolean).join(' / ')}`),
+        text('p', `Audience strategy · ${[project.audience, project.secondaryAudience, project.expansion].filter(Boolean).join(' / ')}`),
+        text('p', `Rollout · ${project.release} / ${project.campaign}`),
+        text('p', `Creative quality ${album.creative}/100 · Challenge execution ${album.challenge}/100`)),
       audiencePanel,
-      grid(panel('Fictional first-week performance',
-        node('div', 'album-metrics', metric('Streams', album.streams.toLocaleString()), metric('Sales', album.sales.toLocaleString()), metric('Chart', `#${album.chart}`))),
-      panel('Budget breakdown', text('strong', price(spent, entry)),
-        ...Object.entries(album.spending).map(([label, value]) => text('p', `${label} · ${price(value, entry)}`)))),
+      fold('Fictional first-week performance', node('div', 'album-metrics',
+        metric('Streams', album.streams.toLocaleString()), metric('Sales', album.sales.toLocaleString()), metric('Chart', `#${album.chart}`))),
+      fold('Budget breakdown', text('strong', price(spent, entry)), node('div', 'album-expenses',
+        ...Object.entries(album.spending).map(([label, value]) => node('div', '', text('span', label),
+          Object.assign(document.createElement('progress'), { max: Math.max(1, spent), value, ariaLabel: label }),
+          text('b', price(value, entry)))))),
       podium, trackPanel, share], true);
   }
 
@@ -1174,6 +1337,8 @@
     else if (state.phase === 'handoff') show([openTitle('Pass the device', `It’s ${state.settings.players[state.turn]}’s turn in the studio.`),
       button('Enter Studio', () => { state.phase = 'studio'; save(); render(true); }, 'album-primary'),
       button('Save & Return Home', goHome)], true);
+    else if (state.phase === 'timeline') renderTimeline();
+    else if (state.phase === 'finale') renderFinale();
     else if (state.phase === 'vote') renderVote();
     else renderResults(state);
   }

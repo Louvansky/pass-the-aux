@@ -95,3 +95,43 @@
   .album-wallet[open] .album-ledger { margin-top: 6px; }
   .album-budget > p { font-size: .82rem; }
 }
+
+.album-air { isolation: isolate; overflow: hidden; position: relative; }
+.album-air::after {
+  content: ""; position: absolute; z-index: -1; inset: -30%;
+  background: radial-gradient(ellipse at 72% 45%, #f7ba8780, transparent 46%);
+  animation: album-spotlight 2.2s ease-out both;
+}
+.album-winner { border-color: #ffce7b; box-shadow: inset 0 0 55px #d99c353d; }
+.album-winner-card { border: 2px solid var(--studio-gold); padding: 8px; border-radius: 12px; }
+.album-air h1, .album-reveal-in { animation: album-broadcast-in .42s ease-out both; animation-delay: var(--reveal-delay, 0ms); }
+.album-out-cover { animation: album-broadcast-in .65s .12s ease-out both; }
+.album-timeline { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; padding: 0; margin: 0; list-style: none; }
+.album-timeline li { background: #211532; padding: 8px 5px; text-align: center; border-bottom: 3px solid #654784; font-size: .82rem; }
+.album-timeline .album-day-past { border-color: #ae83e8; }
+.album-timeline [aria-current] { border-color: var(--studio-gold); background: #513046; color: #fff1d4; font-weight: 800; }
+.album-post { border-inline-start: 2px solid #9e6cd8; padding: 8px 12px; background: #21162a; border-radius: 0 8px 8px 0; }
+.album-post header, .album-awards-list li { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.album-post strong, .album-press > p:first-child { color: var(--studio-gold) !important; }
+.album-press { min-width: 0; background: #20132e; border-top: 4px solid var(--studio-gold); padding: 13px; display: grid; gap: 9px; }
+.album-press > h2 { font-family: Georgia, serif; font-size: clamp(1.5rem, 4vw, 2.3rem); }
+.album-press-notes, .album-reception { display: grid; gap: 8px; margin: 0; }
+.album-press-notes div, .album-reception-line { padding: 7px 9px; background: #291a3a; display: grid; gap: 3px; }
+.album-press-notes dt { color: #e8bf90; font-size: .78rem; }
+.album-press-notes dd { margin: 0; font-weight: 750; }
+.album-reception-bar { display: block; height: 5px; background: #452d53; border-radius: 8px; }
+.album-reception-bar span { display: block; height: 100%; width: var(--reception); background: linear-gradient(90deg,#a36cea,#f4c379); border-radius: inherit; transform-origin: left; }
+.album-reveal-in .album-reception-bar span { animation: album-meter .55s ease-out both; animation-delay: var(--reveal-delay, 0ms); }
+.album-momentum { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.album-momentum progress { width: 100%; grid-column: 1 / -1; accent-color: #bd8df6; transform-origin: left; animation: album-meter .55s ease-out both; }
+.album-awards-list { display: grid; gap: 8px; padding-inline-start: 22px; margin: 0; }
+.album-retro { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 12px; align-items: start; }
+.album-expenses { display: grid; gap: 5px; }
+.album-expenses > div { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(30px, 2fr) auto; gap: 8px; align-items: center; }
+.album-expenses progress { width: 100%; accent-color: var(--studio-purple); }
+@keyframes album-broadcast-in { from { opacity: .25; transform: translateY(6px); } }
+@keyframes album-spotlight { from { opacity: 0; transform: translateX(-14%); } }
+@keyframes album-meter { from { transform: scaleX(.04); } }
+@media (max-width: 650px) { .album-retro { grid-template-columns: minmax(0,1fr); } }
+#dream-album.album-skip-motion *, #dream-album.album-skip-motion *::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { #dream-album *, #dream-album *::after { animation: none; } }
