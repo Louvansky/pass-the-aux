@@ -10,6 +10,8 @@ const AuxDNAInput = (() => {
   const bounded = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max &&
     !/[\u0000-\u001f\u007f]/.test(value);
   const identity = row => [row.kind, normalize(row.title), normalize(row.artist ?? '')].join('|');
+  const exactText = value => value.normalize('NFC').toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+  const importKey = row => JSON.stringify([row.kind, row.kind === 'artist' ? normalize(row.title) : exactText(row.title), exactText(row.artist ?? ''), row.recap ?? '']);
 
   function parseList(value, kind) {
     const rows = [];
@@ -39,7 +41,7 @@ const AuxDNAInput = (() => {
     const seen = new Map();
     let duplicates = 0;
     for (const row of rows) {
-      const key = identity(row);
+      const key = importKey(row);
       const prior = seen.get(key);
       if (prior) {
         duplicates++;
@@ -53,7 +55,7 @@ const AuxDNAInput = (() => {
     return { rows: [...seen.values()], duplicates };
   }
 
-  return { sources, kinds, limits, maxRows, normalize, bounded, identity, parseList, dedupe };
+  return { sources, kinds, limits, maxRows, normalize, bounded, identity, importKey, parseList, dedupe };
 })();
 
 if (typeof module !== 'undefined') module.exports = AuxDNAInput;

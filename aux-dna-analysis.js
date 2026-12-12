@@ -1,7 +1,7 @@
 'use strict';
 
 const dna = require('./aux-dna');
-const { input, all, canonicalArtist, record, resolve, validateProfile, only, genreEntries } = dna;
+const { input, all, canonicalArtist, record, resolve, validateProfile, profileKey, only, genreEntries } = dna;
 const add = (map, key, amount) => map.set(key, (map.get(key) ?? 0) + amount);
 const total = values => [...values].reduce((sum, value) => sum + value, 0);
 const percent = value => Math.round(100 * Math.min(1, Math.max(0, value)));
@@ -34,12 +34,13 @@ function summarize(profile) {
   const unique = new Map();
   for (const row of profile.rows) {
     const match = resolve(row);
+    const key = profileKey(row, match);
     const id = match?.item.id ?? input.identity(row);
-    const prior = unique.get(id);
+    const prior = unique.get(key);
     if (prior) {
       if (prior.rank === undefined && row.rank !== undefined) prior.rank = row.rank;
       for (const key of ['plays', 'minutes']) if (row[key] !== undefined) prior[key] = Math.max(prior[key] ?? 0, row[key]);
-    } else unique.set(id, { ...row, match, id });
+    } else unique.set(key, { ...row, match, id });
   }
   const rows = [...unique.values()];
   const artists = new Map();

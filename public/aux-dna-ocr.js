@@ -290,7 +290,9 @@ const AuxDNAOcr = (() => {
       const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
       const content = ruled ? data.text.replace(/^[\p{P}\p{S}\p{L}]\s+(?=(?:your )?top (?:artists|songs|tracks|albums)\b)/gimu, '') : data.text;
       const text = prefix + content;
-      return { parsed: AuxDNAScreenshots.parse(text, fallback, { ...options, ocr: true, structuredChart: ruled }),
+      const detected = AuxDNAScreenshots.getLayout(text, options.layout);
+      const layout = detected === 'generic' && fallback && options.layout === 'auto' ? options.layoutHint : detected;
+      return { parsed: AuxDNAScreenshots.parse(text, fallback, { ...options, layout, ocr: true, structuredChart: ruled }),
         confidence: Math.round(data.confidence), text, blocks: data.blocks };
     }
     const scratch = document.createElement('canvas');
@@ -306,15 +308,19 @@ const AuxDNAOcr = (() => {
       if (canvas.chartRowFloor) {
         const chart = await pass(scratch, '6', '', true);
         const hasStats = row => row.minutes !== undefined || row.plays !== undefined;
-        const rows = chart.parsed.rows.filter(row => row.rank || hasStats(row));
-        const withStats = rows.filter(row => row.rank && hasStats(row));
-        if (withStats.length >= canvas.chartRowFloor * .8 &&
-            chart.text.split('\n').some(line => AuxDNAScreenshots.section.test(line.trim()))) {
-          const incomplete = withStats.length < rows.length || rows.length < canvas.chartRowFloor ||
-            rows.some((row, i) => i && row.rank !== rows[i - 1].rank + 1);
-          return { ...chart, parsed: { ...chart.parsed, rows }, automatic: true, incomplete };
+        const verified = result => result.parsed.rows.filter(row => hasStats(row) &&
+          (row.kind === 'artist' || row.artist));
+        const selected = verified(chart).length >= canvas.chartRowFloor * .8 ? chart :
+          await pass(scratch, '11', '', true);
+        if (verified(selected).length >= canvas.chartRowFloor * .6 &&
+            (fallback || selected.text.split('\n').some(line => AuxDNAScreenshots.section.test(line.trim())))) {
+          const rows = selected.parsed.rows.filter(row => row.rank || hasStats(row));
+          const incomplete = rows.length < canvas.chartRowFloor || rows.some((row, i) =>
+            !row.rank || !hasStats(row) || i && row.rank !== rows[i - 1].rank + 1);
+          return { ...selected, parsed: { ...selected.parsed, rows }, automatic: true, incomplete };
         }
-        return null;
+        return selected.parsed.rows.length && verified(selected).length >= 3 ?
+          { ...selected, parsed: { ...selected.parsed, rows: verified(selected) }, incomplete: true } : null;
       }
       const sparse = await pass(scratch, '11');
       const layout = AuxDNAScreenshots.getLayout(sparse.text, options.layout);
@@ -380,7 +386,7 @@ const AuxDNAOcr = (() => {
     return { parsed: { rows: [], notices: ['The detected chart could not be read reliably.'] }, confidence: 0, incomplete: true };
   }
 
-  function panel(receive) {
+  function panel(receive, profileContext) {
     const root = document.createElement('section');
     root.className = 'dna-ocr dna-stack';
     const picker = document.createElement('input');
@@ -394,7 +400,7 @@ const AuxDNAOcr = (() => {
     progress.max = 100;
     progress.hidden = true;
     progress.setAttribute('aria-label', 'Screenshot recognition progress');
-    const files = textElement('p', 'Choose up to eight screenshots or paste a screenshot here.');
+    const files = textElement('p', 'Choose up to 30 screenshots or paste a screenshot here.');
     files.tabIndex = 0;
     files.setAttribute('aria-label', 'Paste screenshots here');
     const rotation = document.createElement('select');
@@ -414,33 +420,91 @@ const AuxDNAOcr = (() => {
     const list = document.createElement('select');
     list.setAttribute('aria-label', 'Screenshot fallback list type');
     list.append(new Option('Detect from heading', ''), new Option('Artists', 'artist'), new Option('Songs', 'song'), new Option('Albums', 'album'));
-    let selected = [];
+    const limit = 30;
+    let jobs = [];
     const regions = new Map();
-    const crop = cropSelector(index => selected[index], regions);
-    const processed = new Set();
+    const crop = cropSelector(index => jobs[index]?.file, regions);
     const importedAreas = new Set();
+    const summary = document.createElement('section');
+    summary.className = 'dna-ocr-summary dna-stack';
+    summary.hidden = true;
+    summary.setAttribute('aria-label', 'Screenshot import summary');
     let busy = false;
+    let notQueued = 0;
+    let continuation;
+
+    function summarize() {
+      root.dataset.pending = String(busy || jobs.some(job => job.state === 'waiting'));
+      root.setAttribute('aria-busy', String(busy));
+      summary.hidden = !jobs.length;
+      if (!jobs.length) return;
+      const list = document.createElement('dl');
+      const count = (label, value) => list.append(textElement('dt', label), textElement('dd', String(value)));
+      const sum = key => jobs.reduce((n, job) => n + (job[key] ?? 0), 0);
+      const rows = profileContext().rows.filter(row => row.kind === 'song');
+      const recaps = new Map();
+      for (const row of rows) {
+        if (!row.rank) continue;
+        const key = row.recap ?? '';
+        if (!recaps.has(key)) recaps.set(key, new Set());
+        recaps.get(key).add(row.rank);
+      }
+      const gaps = [...recaps].flatMap(([recap, ranks]) => {
+        const missing = Array.from({ length: Math.max(...ranks) }, (_, i) => i + 1).filter(rank => !ranks.has(rank));
+        return missing.length ? [`${recaps.size > 1 && recap ? recap + ' · ' : ''}${missing.join(', ')}`] : [];
+      });
+      count('Screenshots selected', jobs.length + notQueued);
+      count('Successfully processed', jobs.filter(job => job.state === 'done').length);
+      count('Screenshots failed', jobs.filter(job => job.state === 'failed').length);
+      count('Duplicate screenshots skipped', jobs.filter(job => job.state === 'duplicate').length);
+      if (notQueued) count('Not queued (30-file limit)', notQueued);
+      count('Songs detected', sum('songs'));
+      count('Duplicate entries merged', sum('merged'));
+      count('Entries rejected', sum('rejected'));
+      count('Entries flagged for review during import', sum('review'));
+      count('Unique song entries retained', rows.length);
+      count('Missing song ranks through highest observed', gaps.join(' / ') || (recaps.size ? 'None' : 'No ranks detected'));
+      const detail = document.createElement('details');
+      detail.append(textElement('summary', 'Results by screenshot'));
+      for (const [index, job] of jobs.entries()) {
+        const line = document.createElement('div');
+        line.className = 'dna-stack';
+        line.append(textElement('p', `${index + 1}. ${job.file.name || 'Pasted screenshot'} · ${job.label ?? 'Waiting'}`));
+        if (job.state === 'failed' && !busy && job.retryable !== false) {
+          const retry = gameButton('Retry screenshot ' + (index + 1), () => read([job]));
+          line.append(retry);
+        }
+        detail.append(line);
+      }
+      detail.open = summary.querySelector('details')?.open ?? false;
+      summary.replaceChildren(textElement('h3', 'Screenshot import summary'), list, detail);
+    }
+
     function queue(entries) {
       if (busy || !entries.length) return;
-      selected = [...selected, ...entries.filter(file => ['image/png', 'image/jpeg', 'image/webp'].includes(file.type) &&
-        file.size > 0 && file.size <= 12 * 1024 * 1024)].slice(0, 8);
-      files.textContent = selected.length ? `${selected.length} screenshot${selected.length === 1 ? '' : 's'} ready. You can paste or pick more.` :
-        'Choose PNG, JPEG, or WebP screenshots under 12 MB each.';
-      status.textContent = entries.some(file => !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) ?
-        'Unsupported or oversized files were skipped.' : '';
-      scan.disabled = !selected.length;
-      crop.update(selected);
+      const available = entries.slice(0, limit - jobs.length);
+      notQueued += entries.length - available.length;
+      jobs.push(...available.map(file => ['image/png', 'image/jpeg', 'image/webp'].includes(file.type) &&
+        file.size > 0 && file.size <= 12 * 1024 * 1024 ? { file, state: 'waiting' } :
+        { file, state: 'failed', retryable: false, label: 'Unsupported, empty or above 12 MB' }));
+      files.textContent = `${jobs.length} of ${limit} screenshot slots used.`;
+      if (available.length < entries.length) status.textContent = 'Some screenshots were not queued. Clear the read queue to add another batch.';
+      else status.textContent = '';
+      scan.disabled = !jobs.some(job => job.state === 'waiting');
+      crop.update(jobs.map(job => job.file));
+      summarize();
     }
     picker.addEventListener('change', () => { queue([...picker.files]); picker.value = ''; });
     root.addEventListener('paste', event => {
       const images = [...(event.clipboardData?.files ?? [])].filter(file => file.type.startsWith('image/'));
       if (images.length) { event.preventDefault(); queue(images); }
     });
-    const scan = gameButton('Read screenshots', async () => {
-      if (busy || !selected.length) return;
+
+    async function read(batch) {
+      if (busy || !batch.length) return;
       busy = true;
-      scan.disabled = true;
-      clear.disabled = true;
+      summarize();
+      picker.disabled = scan.disabled = clear.disabled = true;
       progress.hidden = false;
       progress.value = 0;
       status.textContent = 'Loading the OCR model on this device…';
@@ -451,71 +515,108 @@ const AuxDNAOcr = (() => {
       const fallback = list.value || undefined;
       let worker;
       let current = 0;
-      const warnings = [];
+      const deferred = [];
+      const layoutFor = source => ({ 'Apple Music Replay': 'apple', 'Spotify Wrapped': 'spotify', 'YouTube Music Recap': 'youtube' })[source];
+
+      async function readOne(job, secondPass = false) {
+        const index = jobs.indexOf(job) + 1;
+        status.textContent = `Reading screenshot ${index} of ${jobs.length}…`;
+        try {
+          const { file } = job;
+          const hash = job.hash ??= Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).join(',');
+          const region = crops.get(file);
+          const area = [hash, region?.join(',') ?? edgeInset].join('/');
+          if (importedAreas.has(area)) {
+            Object.assign(job, { state: 'duplicate', label: 'Duplicate screenshot area skipped' });
+            return;
+          }
+          const context = profileContext();
+          const hint = continuation ?? context;
+          const result = await readImage(worker, file, rotationAngle, edgeInset, region, fallback ?? hint.kind,
+            { ...options, layoutHint: layoutFor(hint.source) });
+          const { parsed, confidence } = result;
+          if (!parsed.rows.length && parsed.minutes === undefined && parsed.plays === undefined) {
+            if (!secondPass && !fallback && !hint.kind) deferred.push(job);
+            Object.assign(job, { state: 'failed', label: 'No readable entries. Choose a list type or crop the screenshot, then retry.' });
+            return;
+          }
+          if (!root.isConnected) return;
+          const needsReview = result.incomplete || confidence < 75 || parsed.rows.some(row =>
+            (parsed.ranked && !row.rank) || (row.kind !== 'artist' && !row.artist));
+          const kinds = new Set(parsed.rows.map(row => row.kind));
+          const seenSource = parsed.source ?? hint.source;
+          const seenPeriod = parsed.period ?? (seenSource === hint.source ? hint.period : undefined);
+          if (kinds.size === 1) continuation = { kind: parsed.rows[0].kind, source: seenSource, period: seenPeriod };
+          else if (kinds.size > 1) continuation = undefined;
+          // A shared platform and period permits merging across overlapping pages.
+          // Unknown periods remain separate unless the screenshot bytes are identical.
+          const recap = seenSource && seenPeriod ? `${seenSource} / ${seenPeriod}`.slice(0, 100) : job.scope ??= crypto.randomUUID();
+          const tally = receive({ ...parsed, confidence, recap,
+            notices: [...parsed.notices, ...(needsReview ? ['Some details may be missing. Verify this screenshot’s entries.'] : [])] });
+          Object.assign(job, {
+            state: 'done', songs: parsed.rows.filter(row => row.kind === 'song').length,
+            review: tally?.review ?? 0, merged: tally?.merged ?? 0, rejected: tally?.rejected ?? 0,
+            label: `${parsed.rows.length} detected · ${tally?.added ?? 0} added · ${tally?.merged ?? 0} merged · ${tally?.rejected ?? 0} rejected${needsReview ? ' · check recognition' : ''}`,
+          });
+          if (!job.rejected) importedAreas.add(area);
+        } catch (error) {
+          Object.assign(job, { state: 'failed', label: error.message });
+        } finally { summarize(); }
+      }
+
       try {
         const engine = await load();
         worker = await engine.createWorker('eng', 1, {
           workerPath: assets + '/worker.min.js', corePath: assets + '/tesseract-core-lstm.wasm.js',
           langPath: assets, workerBlobURL: false, cacheMethod: 'none',
           logger: event => {
-            if (event.status !== 'recognizing text') return;
-            progress.value = Math.max(progress.value, Math.min(100, (current - 1 + event.progress) / selected.length * 100));
+            if (event.status === 'recognizing text' && current) {
+              progress.value = Math.max(progress.value, (current - 1 + event.progress) / batch.length * 100);
+            }
           },
         });
-        for (const file of selected) {
+        for (const job of batch) {
           if (!root.isConnected) break;
           current++;
-          status.textContent = `Reading screenshot ${current} of ${selected.length}…`;
-          try {
-            const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-            const digest = Array.from(new Uint8Array(hash)).join(',');
-            const region = crops.get(file);
-            const area = [digest, region?.join(',') ?? edgeInset].join('/');
-            const key = [area, rotationAngle, options.layout, options.contrast, fallback].join('/');
-            if (processed.has(key)) { warnings.push(`Screenshot ${current} was already processed with these settings.`); continue; }
-            if (importedAreas.has(area)) { warnings.push(`Screenshot ${current} already contributed this area. Edit the review or select a different area.`); continue; }
-            const result = await readImage(worker, file, rotationAngle, edgeInset, region, fallback, options);
-            const { parsed, confidence } = result;
-            if (root.isConnected) {
-              const reviewCrop = !region && (result.incomplete || confidence < 75 ||
-                (parsed.ranked && parsed.rows.some(row => !row.rank)) ||
-                (!parsed.rows.length && parsed.minutes === undefined && parsed.plays === undefined));
-              receive({ ...parsed, confidence,
-                notices: [`Screenshot ${current} · OCR confidence ${confidence}%.`, ...parsed.notices,
-                  ...(result.automatic ? ['Chart area selected automatically.'] : []),
-                  ...(reviewCrop ? ['Some details may be missing. Select a text area to retry or correct the entries below.'] : [])] });
-            }
-            if (parsed.rows.length || parsed.minutes !== undefined || parsed.plays !== undefined) {
-              processed.add(key);
-              importedAreas.add(area);
-            }
-          } catch (error) { warnings.push(`Screenshot ${current}: ${error.message}`); }
-          progress.value = current / selected.length * 100;
+          await readOne(job);
+          progress.value = current / batch.length * 100;
         }
-        status.textContent = warnings.length ? warnings.join(' ') : 'OCR complete. Review the extracted music and listening statistics below.';
+        if (continuation) for (const job of deferred) {
+          if (!root.isConnected) break;
+          await readOne(job, true);
+        }
+        status.textContent = 'Screenshot reading finished. Review the summary and imported entries.';
       } catch (error) {
-        status.textContent = `${error.message || 'OCR could not finish.'} You can paste text or enter music manually.`;
+        status.textContent = error.message || 'OCR could not finish.';
+        for (const job of batch) {
+          if (job.state === 'waiting') Object.assign(job, { state: 'failed', label: 'OCR could not start. Retry this screenshot.' });
+        }
       } finally {
         if (worker) await worker.terminate();
         busy = false;
-        clear.disabled = false;
-        scan.disabled = !selected.length;
+        picker.disabled = clear.disabled = false;
+        scan.disabled = !jobs.some(job => job.state === 'waiting');
         progress.hidden = true;
+        summarize();
       }
-    });
+    }
+    const scan = gameButton('Read screenshots', () => read(jobs.filter(job => job.state === 'waiting')));
     scan.disabled = true;
     const clear = gameButton('Clear selected screenshots', () => {
-      selected = [];
+      jobs = [];
+      notQueued = 0;
       regions.clear();
-      crop.update(selected);
+      crop.update([]);
       scan.disabled = true;
-      files.textContent = 'Choose up to eight screenshots or paste a screenshot here.';
+      status.textContent = 'Screenshot queue cleared. Imported music is still in the profile.';
+      files.textContent = 'Choose up to 30 screenshots or paste a screenshot here.';
+      summarize();
     });
     const options = document.createElement('div');
     options.className = 'dna-actions';
     options.append(layout, list, rotation, inset, contrastLabel);
     root.append(picker, files, textElement('p', 'Chart areas are detected automatically. Use Select a text area if a preview misses details.'),
-      options, crop.root, scan, clear, progress, status);
+      options, crop.root, scan, clear, progress, status, summary);
     return root;
   }
   return { panel };

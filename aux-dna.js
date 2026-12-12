@@ -35,8 +35,9 @@ const record = ({ kind, item, title, artist }) => ({
 const only = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).every(key => names.includes(key));
 const count = value => Number.isFinite(value) && value >= 0 && value <= 1e8;
-const validRow = row => only(row, ['kind', 'title', 'artist', 'plays', 'minutes', 'id', 'rank']) && input.kinds.includes(row.kind) &&
+const validRow = row => only(row, ['kind', 'title', 'artist', 'plays', 'minutes', 'id', 'rank', 'recap']) && input.kinds.includes(row.kind) &&
   input.bounded(row.title, 120) && (row.artist === undefined || row.kind !== 'artist' && input.bounded(row.artist, 120)) &&
+  (row.recap === undefined || input.bounded(row.recap, 100)) &&
   (row.rank === undefined || Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= input.limits[row.kind]) &&
   (row.plays === undefined || count(row.plays) && Number.isInteger(row.plays)) &&
   (row.minutes === undefined || count(row.minutes)) && (row.id === undefined || row.id === null ||
@@ -114,8 +115,12 @@ function validateProfile(profile) {
       !input.sources.includes(profile.source) || typeof profile.ranked !== 'boolean' || typeof profile.roast !== 'boolean' ||
       (profile.minutes !== undefined && !count(profile.minutes)) ||
       (profile.plays !== undefined && (!count(profile.plays) || !Number.isInteger(profile.plays)))) return 'Enter a nickname, valid profile settings, and up to 100 artists, 200 songs, and 100 albums.';
-  const unique = new Set(profile.rows.map(row => resolve(row)?.item.id ?? input.identity(row)));
+  const unique = new Set(profile.rows.map(row => profileKey(row, resolve(row))));
   if (unique.size < 5) return 'Add at least five distinct music picks across artists, songs, or albums.';
 }
 
-module.exports = { input, all, byId, canonicalArtist, record, recognize, resolve, validateProfile, only, genreEntries };
+function profileKey(row, match) {
+  return row.kind === 'artist' && match ? JSON.stringify([match.item.id, row.recap ?? '']) : input.importKey(row);
+}
+
+module.exports = { input, all, byId, canonicalArtist, record, recognize, resolve, validateProfile, profileKey, only, genreEntries };

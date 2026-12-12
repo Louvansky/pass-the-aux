@@ -114,13 +114,15 @@ const AuxDNAScreenshots = (() => {
       }
       const marker = line.match(ranking);
       const n = Number(marker?.[2]);
-      const printedRank = n >= 1 && n <= input.limits[kind] && (marker[1] || marker[3] || n <= 20 || n === lastRank + 1);
+      const anchoredRank = (options.structuredChart || layout === 'apple') && lastRank === undefined &&
+        (artistAndStat.test(next ?? '') || quantity.test(next ?? ''));
+      const printedRank = n >= 1 && n <= input.limits[kind] && (marker[1] || marker[3] || n <= 20 || n === lastRank + 1 || anchoredRank);
       const order = printedRank ? n : pendingRank;
       const body = printedRank ? marker[4] : line;
       if (!possibleName(body) || options.ocr && body.length === 1 && !order) continue;
 
       const creditStat = line.match(artistAndStat);
-      if (layout === 'apple' && last && creditStat && !order && kind !== 'artist' && !last.artist) {
+      if ((layout === 'apple' || options.structuredChart) && last && creditStat && !order && kind !== 'artist' && !last.artist) {
         if (possibleName(creditStat[1])) {
           last.artist = creditStat[1].normalize('NFC');
           if (last.ocrText) last.ocrText += '\n' + line;
@@ -129,7 +131,8 @@ const AuxDNAScreenshots = (() => {
         continue;
       }
       const nextIsRow = next && (section.test(next) || rankOnly.test(next) || ranking.test(next));
-      const hasFollowingCredit = options.structuredChart && kind !== 'artist' && artistAndStat.test(next ?? '');
+      const hasFollowingCredit = (options.structuredChart || layout === 'apple') && kind !== 'artist' &&
+        artistAndStat.test(next ?? '');
       const canBeCredit = kind !== 'artist' && last && !last.artist && !order &&
         !hasFollowingCredit && (last.rank !== undefined || ((layout === 'spotify' || layout === 'youtube') && options.ocr && nextIsRow));
       if (canBeCredit && (nextIsRow || !next || quantity.test(next) || options.ocr)) {

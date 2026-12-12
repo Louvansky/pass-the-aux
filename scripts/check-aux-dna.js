@@ -46,6 +46,17 @@ async function run() {
     const appleSongs = screenshots.parse('Your Top Songs of All Time ›\n1 stupid song\nOlivia Rodrigo + 675 plays\n2 2SIDED\nArlo Parks - 588 plays\n3 the cure\nOlivia Rodrigo · 491 plays\n4 Man | Need\nOlivia Dean « 212 plays', undefined,
       { layout: 'apple', ocr: true });
     assert.equal(appleSongs.period, 'All time');
+    const continuation = Array.from({ length: 21 }, (_, i) =>
+      `${22 + i} Replay Track ${22 + i}\nSample Artist · 40 Plays`).join('\n');
+    const later = screenshots.parse(continuation, 'song', { layout: 'apple', ocr: true, structuredChart: true });
+    assert.deepEqual(later.rows.map(row => row.rank), Array.from({ length: 21 }, (_, i) => i + 22));
+    assert(later.rows.every(row => row.plays === 40));
+    const original = { kind: 'song', title: 'Unlisted Rotation', artist: 'First & Second', rank: 22, plays: 40, recap: 'Example / 2026' };
+    const overlap = input.dedupe([original, { ...original }, { ...original, recap: 'Example / 2025' },
+      { ...original, title: 'Unlisted Rotation (Remix)' }, { ...original, artist: 'First & Third' }]);
+    assert.equal(overlap.rows.length, 4);
+    assert.equal(overlap.duplicates, 1);
+    assert(overlap.rows.every(row => row.plays === 40));
     assert.equal(appleSongs.plays, undefined);
     assert.deepEqual(appleSongs.rows.map(({ title, artist, rank, plays }) => [title, artist, rank, plays]),
       [['stupid song', 'Olivia Rodrigo', 1, 675], ['2SIDED', 'Arlo Parks', 2, 588],

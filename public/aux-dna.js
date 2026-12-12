@@ -93,7 +93,7 @@
   function normalized(profile) {
     const clean = row => Object.fromEntries(Object.entries({
       kind: row.kind, title: row.title?.trim(), artist: row.artist?.trim() || undefined,
-      plays: row.plays, minutes: row.minutes, id: row.id, rank: row.rank,
+      plays: row.plays, minutes: row.minutes, id: row.id, rank: row.rank, recap: row.recap,
     }).filter(([, value]) => value !== undefined));
     return { nickname: 'Listener', source: profile.source, ...(profile.period ? { period: profile.period.trim() } : {}),
       ranked: profile.ranked, roast: profile.roast, genres: profile.genres,
@@ -103,6 +103,12 @@
   function analysisPayload(profile) {
     const payload = normalized(profile);
     if (payload.period) payload.period = 'Reported';
+    const recaps = new Map();
+    for (const row of payload.rows) {
+      if (!row.recap) continue;
+      if (!recaps.has(row.recap)) recaps.set(row.recap, String(recaps.size + 1));
+      row.recap = recaps.get(row.recap);
+    }
     return payload;
   }
   async function api(action, body) {
@@ -203,11 +209,22 @@
       if (result.period && !period.value) period.value = result.period;
       if (result.ranked !== undefined && !draft.rows.length) ranked.checked = result.ranked;
     }
-    function appendRows(incoming, notices = []) {
+    function appendRows(incoming, notices = [], recap) {
       const combined = input.dedupe([...draft.rows, ...incoming]);
       const fit = input.kinds.every(type => combined.rows.filter(row => row.kind === type).length <= input.limits[type]);
       if (!fit) { report.textContent = 'Keep up to 100 artists, 200 songs, and 100 albums.'; return; }
       draft.rows = combined.rows;
+      if (recap) {
+        for (const type of new Set(incoming.map(row => row.kind))) {
+          const inChart = row => row.recap === recap && row.kind === type;
+          const chart = draft.rows.filter(inChart);
+          if (chart.every(row => row.rank)) {
+            chart.sort((a, b) => a.rank - b.rank);
+            let next = 0;
+            draft.rows = draft.rows.map(row => inChart(row) ? chart[next++] : row);
+          }
+        }
+      }
       duplicateCount += combined.duplicates;
       reviewed = 0;
       uncertain = 0;
@@ -223,12 +240,48 @@
     });
     const screenshot = AuxDNAOcr.panel(result => {
       screenshotConfidence = result.confidence;
+      const priorRecap = source.value !== 'Manual profile' && period.value ? `${source.value} / ${period.value}` : undefined;
+      if (priorRecap) for (const row of draft.rows) row.recap ??= priorRecap;
       fillStats(result);
-      if (result.rows.length) appendRows(result.rows, result.notices);
+      const seen = new Set(draft.rows.map(input.importKey));
+      const counts = Object.fromEntries(input.kinds.map(type => [type, draft.rows.filter(row => row.kind === type).length]));
+      const printedRanks = new Map(draft.rows.filter(row => row.rank)
+        .map(row => [JSON.stringify([row.recap, row.kind, row.rank]), input.importKey(row)]));
+      const accepted = [];
+      let added = 0;
+      let rejected = 0;
+      for (const raw of result.rows) {
+        if (!input.bounded(raw.title, 120) || (raw.artist && !input.bounded(raw.artist, 120))) { rejected++; continue; }
+        const row = { ...raw, recap: result.recap };
+        const key = input.importKey(row);
+        if (!seen.has(key)) {
+          if (counts[row.kind] >= input.limits[row.kind]) { rejected++; continue; }
+          counts[row.kind]++;
+          added++;
+        }
+        if (row.rank) {
+          const rankKey = JSON.stringify([row.recap, row.kind, row.rank]);
+          if (printedRanks.has(rankKey) && printedRanks.get(rankKey) !== key) row.rankConflict = true;
+          else printedRanks.set(rankKey, key);
+        }
+        accepted.push(row);
+        seen.add(key);
+      }
+      const merged = accepted.length - added;
+      const review = accepted.filter(row => result.confidence < 75 || row.rankConflict || !row.rank || row.kind !== 'artist' && !row.artist ||
+        result.ranked && row.plays === undefined && row.minutes === undefined).length;
+      const notices = [`OCR confidence ${result.confidence}%.`, ...result.notices,
+        ...(rejected ? [`${rejected} entries could not be added. Check the profile limits and title or credit lengths.`] : [])];
+      if (accepted.length) appendRows(accepted, notices, result.recap);
       else {
-        report.textContent = result.notices.join(' ');
+        report.textContent = notices.join(' ');
         renderRows();
       }
+      return { added, merged, rejected, review };
+    }, () => {
+      const categories = new Set(draft.rows.map(row => row.kind));
+      return { rows: draft.rows, source: source.value === 'Manual profile' ? undefined : source.value,
+        period: period.value.trim() || undefined, kind: categories.size === 1 ? draft.rows[0].kind : undefined };
     });
     function previewPaste() {
       try {
@@ -309,6 +362,7 @@
         return node('article', 'dna-entry', text('small', `${titles[showKind]} / ${page * 8 + i + 1}${readRank}`),
           grid(field(showKind === 'artist' ? 'Artist name' : 'Title', label), ...(showKind === 'artist' ? [] : [field('Artist credit', artist)]),
             field('Play count', playCount), field('Minutes', duration)), matchInfo,
+          ...(row.rankConflict ? [text('p', 'Another entry shares this recap rank. Both were kept for review.')] : []),
           ...(row.ocrText ? [fold('Original screenshot text', text('pre', row.ocrText))] : []),
           ...(picks ? [field('Catalog match', picks)] : []), actions(moveUp, moveDown, action('Remove entry', () => {
             draft.rows = draft.rows.filter(item => item !== row); renderRows();
@@ -325,12 +379,12 @@
       const target = scene;
       checkMatches.disabled = true;
       const rows = [...draft.rows];
-      const request = normalized(draft).rows;
+      const request = normalized(draft).rows.map(({ recap, ...row }) => row);
       try {
         const result = await api('recognize', { rows: request });
         if (target !== scene) return;
         rows.forEach((row, index) => {
-          if (JSON.stringify(normalized({ ...draft, rows: [row] }).rows[0]) === JSON.stringify(request[index])) matches.set(row, result.matches[index]);
+          if (JSON.stringify(normalized({ ...draft, rows: [row] }).rows.map(({ recap, ...clean }) => clean)[0]) === JSON.stringify(request[index])) matches.set(row, result.matches[index]);
         });
         reviewed = result.matches.length;
         uncertain = result.matches.filter(item => !item.match).length;
@@ -340,6 +394,10 @@
       finally { checkMatches.disabled = false; }
     });
     const analyze = action('Reveal my Aux DNA', async () => {
+      if (screenshot.dataset.pending === 'true') {
+        report.textContent = 'Finish reading the selected screenshots before generating your profile.';
+        return;
+      }
       draft.nickname = nickname.value.trim();
       draft.source = source.value;
       draft.period = period.value.trim();
@@ -603,6 +661,7 @@
           rows: profile.rows.filter(row => row && input.kinds.includes(row.kind) && input.bounded(row.title, 120))
             .map(row => ({ kind: row.kind, title: row.title, ...(input.bounded(row.artist, 120) && row.kind !== 'artist' ? { artist: row.artist } : {}),
               plays: Number.isInteger(row.plays) ? row.plays : undefined, minutes: Number.isFinite(row.minutes) ? row.minutes : undefined,
+              recap: input.bounded(row.recap, 100) ? row.recap : undefined,
               rank: Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= input.limits[row.kind] ? row.rank : undefined,
               id: typeof row.id === 'string' || row.id === null ? row.id : undefined })) };
         editor(draft);

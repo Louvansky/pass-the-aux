@@ -549,3 +549,18 @@ A separate 390 px Chrome run used two distinct generated screenshots with three 
 | Analyze 20-, 50-, 100-, and 200-song profiles plus a 400-row mixed profile | Passed API fixtures. All entries reach the profile. A 201-song profile is rejected. | Pending manual verification |
 | Analyze songs-only profiles with international titles, absent catalog entries, collaborations, and overlapping rows | Passed API fixtures. Credited artists appear separately, original credits and track counts remain intact, duplicate counts are not added, and rating can use listening evidence without a direct match. | Pending manual verification |
 | Use View All, search, sort, save, and reopen the screenshot editor for a 200-song profile | Passed at 390 px in Chrome. Ten songs are shown initially and the last row is searchable after expanding. The screenshot editor retained all 200 rows. | Pending physical-device verification |
+
+### Aux DNA bulk screenshot import
+
+The previous reader silently accepted only eight images and could drop a continuation page if its chart heading was offscreen. The fixture uses five generated Apple Music Replay-style screenshots with 100 unique songs and two overlapping rows. Only the first image includes the chart heading. Browser runs used local OCR and blocked external requests.
+
+| Case | Selected / processed | Songs detected | Merged | Rejected | Retained / available in analyzed profile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Batch import at desktop width, including 25 exact copies | 30 / 5 | 102 | 2 | 0 | 100 / 100 |
+| Extend a saved 21-song profile at 390 px | 4 / 4 | 81 | 2 | 0 | 100 / 100 |
+
+Both runs displayed all 100 songs after expanding and paging through the list. Seven printed ranks remained unconfirmed (4–9 and 11). Their songs stayed in the profile for review. The separate private full-screen OCR regression returned 20 artist rows and 21 song rows. The 100-song fixture is generated. A genuine 100-song Apple Music Replay set, a physical phone, and the Vercel deployment are pending manual verification.
+
+The local Aux DNA automated suite passed, including the 100-artist, 200-song, 100-album mixed payload and rejection above the song limit.
+
+A standalone continuation screenshot initially failed without chart context. Changing the fallback to Songs and the layout to Apple Music Replay, then retrying only that file, recovered all 21 entries.

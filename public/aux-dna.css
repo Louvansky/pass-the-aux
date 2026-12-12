@@ -86,3 +86,6 @@
 .dna-crop-edges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 12px; }
 .dna-crop-edges label { display: grid; gap: 4px; }
 .dna-crop-edges input { width: 100%; min-width: 0; }
+.dna-ocr-summary dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .45rem 1rem; margin: 0; }
+.dna-ocr-summary dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.dna-ocr-summary details p { overflow-wrap: anywhere; }
