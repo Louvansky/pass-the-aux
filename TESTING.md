@@ -516,3 +516,11 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | --- | --- | --- |
 | Run the shipped browser screenshot reader on a private 20-row Replay artist chart | Full image produced 18 correct names, 8 correct associated ranks, and 13 correct associated minute values. Crop reproduced all 20 complete rows. Only aggregate metrics were retained in the repo. | Research only |
 | Retry credential-free VLM delivery | Public model range probes worked, but no complete model reached local inference. No claim of VLM accuracy and no screenshot sent to hosted inference. | Research only |
+
+### Automatic chart detection
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Import private desktop Replay artist and song screenshots in one batch without selecting a crop | Passed in Chrome at 1440 and 390 px with external requests blocked. 20/20 complete artist rows. 21/21 correct song ranks, credits and play counts, with two title corrections. | Pending manual verification |
+| Import half-size and inverted-dark variants of the desktop artist screenshot | Both produced 20/20 complete rows in Chrome. | Pending native dark-mode and physical phone tests |
+| Import published Replay and Wrapped mobile-style cards | Replay and Wrapped minutes read correctly. Dense and decorative chart results are recorded in the OCR benchmark. | Pending manual verification |

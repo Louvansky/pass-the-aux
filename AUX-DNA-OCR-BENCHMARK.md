@@ -46,3 +46,23 @@ A smaller multi-chart Replay share card from the Apple composite was tested sepa
 | **Apple Live Text / Google Lens** | Device or provider text tools give users a separate copy/paste workflow without adding model payload to Aux DNA. Google Lens processing is governed by Google’s policies. | Instructions added; this test did not measure either provider's OCR accuracy. |
 
 Continue using the improved Tesseract worker with explicit crop and editable review. PaddleOCR is worth a larger mobile trial if small-text recognition remains the bottleneck. Validate a production-sized static asset build and compare against more original Apple Replay and Spotify screenshots before changing engines. [PaddleOCR browser docs](https://www.paddleocr.ai/latest/en/version3.x/inference_deployment/cross_platform/browser.html) · [ONNX browser compatibility](https://onnxruntime.ai/docs/get-started/with-javascript/web.html) · [Transformers.js](https://huggingface.co/docs/transformers.js/en/index) · [Vercel response limits](https://vercel.com/docs/functions/limitations) · [Apple Live Text](https://support.apple.com/guide/iphone/interact-with-content-in-a-photo-or-video-iph37fdd714b/ios)
+
+## Automatic region benchmark
+
+Aux DNA now detects chart dividers and repeating row spacing on the image itself. It uses the row contents to find the chart width, keeps the chart heading, and leaves the artwork column outside the recognition region when a separate strip is detected. A block pass reads the resulting rank and stat lines together. Rules with too little reliable rank and stat evidence are sent to the crop fallback. Low-confidence free-form reads ask for a crop before adding rows. The detector uses image features rather than stored coordinates, titles, or artist names.
+
+| Input | Result with automatic import | Local warm time |
+| --- | --- | ---: |
+| Private full desktop Replay artist chart | 20/20 names, ranks, and minute values. No extra rows. | 4.05 s |
+| Same private chart at half resolution | 20/20 complete rows | 3.66 s |
+| Same private chart with colors inverted as a dark-layout stress test | 20/20 complete rows | 7.24 s |
+| Private full desktop Replay song chart | 21/21 ranks, credits and play counts; 19/21 exact titles | 5.97 s |
+| Published Replay ranked artist chart | 7/8 exact names and 7/8 printed ranks | 2.79 s |
+| Complete published Replay All Time panel | Correct period and total, 2/3 artists, 0/3 exact songs, 1/3 albums | 3.42 s |
+| Published Replay minutes panel | Correct minute total | 0.61 s |
+| Complete published Wrapped artist card | Decorative layout fell below the confidence threshold; the importer requests a crop | 2.87 s |
+| Complete published Wrapped minutes card | Correct minute total | 1.10 s |
+
+The original unrestricted desktop Replay artist benchmark recovered 8/20 complete rows in 14.86 seconds. The previous user-selected chart crop recovered 20/20 in 7.08 seconds. This follow-up used the whole image with no manual crop. Two full desktop captures also passed together in Chrome at 1440 and 390 CSS pixels with external requests blocked. Dark mode was an inverted image stress test, not a native-themed capture. Phone hardware and Vercel remain unverified. Private images, artist lists, song titles and per-row results were kept outside Git.
+
+For decorative cards, a local SmolVLM browser pass remains a candidate. The official model has browser ONNX builds and WebGPU demos, but the earlier investigation could not complete a local weights download or demonstrate accuracy on recaps. There is no VLM fallback enabled. [Vision investigation](AUX-DNA-VISION-RESEARCH.md) · [SmolVLM browser model overview](https://huggingface.co/blog/smolervlm)

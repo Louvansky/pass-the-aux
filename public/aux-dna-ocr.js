@@ -15,7 +15,117 @@ const AuxDNAOcr = (() => {
     return runtime;
   }
 
-  async function imageData(file, rotation, inset, region) {
+  function ruledChart(image) {
+    const sample = document.createElement('canvas');
+    const factor = Math.min(1, Math.sqrt(8000000 / (image.naturalWidth * image.naturalHeight)));
+    const w = sample.width = Math.round(image.naturalWidth * factor);
+    const h = sample.height = Math.round(image.naturalHeight * factor);
+    if (w < 300 || h < 250) return null;
+    const ctx = sample.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0, w, h);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    sample.width = sample.height = 0;
+    const light = (x, y) => {
+      const i = (y * w + x) * 4;
+      return (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+    };
+    const rules = [];
+    for (let y = 2; y < h - 2; y++) {
+      let start = -1;
+      let end = -1;
+      for (let x = 0; x < w; x += Math.max(2, Math.round(w / 450))) {
+        const value = light(x, y);
+        const before = light(x, y - 2) - value;
+        const after = light(x, y + 2) - value;
+        if (Math.abs(before) >= 5 && Math.abs(after) >= 5 && before * after > 0) {
+          if (start < 0) start = x;
+          end = x;
+        } else if (end - start < w * .42) {
+          start = end = -1;
+        }
+      }
+      if (start >= 0 && end - start >= w * .42 && (!rules.length || y - rules.at(-1).y > 3)) {
+        rules.push({ start, end, y });
+      }
+    }
+    let best = [];
+    for (let i = 1; i < rules.length; i++) {
+      const first = rules[i - 1];
+      const gap = rules[i].y - first.y;
+      if (gap < 12 || gap > h / 4) continue;
+      const group = [first, rules[i]];
+      for (const rule of rules.slice(i + 1)) {
+        const delta = rule.y - group.at(-1).y;
+        if (delta > gap * 2.14) break;
+        const steps = Math.round(delta / gap);
+        if (steps >= 1 && Math.abs(delta - gap * steps) < gap * .14 &&
+            Math.abs(rule.start - first.start) < gap * .45) group.push(rule);
+      }
+      if (group.length > best.length) best = group;
+    }
+    if (best.length < 5) return null;
+    const gaps = best.slice(1).map((rule, i) => rule.y - best[i].y).sort((a, b) => a - b);
+    const gap = gaps[Math.floor(gaps.length / 2)];
+    const left = Math.max(0, best[0].start - gap * .45);
+    const top = Math.max(0, best[0].y - gap * 1.05);
+    const bottom = Math.min(h, best.at(-1).y + gap * 1.85);
+    const occupied = new Uint8Array(w);
+    for (const { y, end } of best) {
+      const background = light(Math.floor(end - gap), Math.min(h - 1, Math.round(y + gap * .34)));
+      for (let x = Math.floor(left); x < end; x += 2) {
+        for (let offset = .12; offset < .72; offset += .045) {
+          if (Math.abs(light(x, Math.floor(y + gap * offset)) - background) > 49) {
+            occupied[x] = 1;
+            break;
+          }
+        }
+      }
+    }
+    let right = Math.floor(left);
+    for (let x = right; x < w; x++) {
+      if (occupied[x]) right = x;
+      if (right > left + gap * 2 && x - right > gap * 1.05) break;
+    }
+    if (right < left + gap * 2) return null;
+    // The first repeated gap after the dense artwork strip preserves the rank column.
+    let artworkEnd = best[0].start;
+    for (let x = artworkEnd; x < best[0].start + gap; x += 2) {
+      if (occupied[x] || occupied[x - 1]) artworkEnd = x;
+      else if (x - artworkEnd > gap * .11) break;
+    }
+    const textLeft = artworkEnd > best[0].start + gap * .3 ? artworkEnd + gap * .06 : left;
+    const textRight = Math.min(w, right + gap * .57);
+    const badges = [];
+    // Filled badges occupy a nearly square patch, unlike the thin strokes in chart text.
+    for (let rowY = best[0].y; rowY + gap * .55 < bottom; rowY += gap) {
+      for (let y = Math.round(rowY + gap * .15); y < rowY + gap * .43; y++) {
+        for (let x = Math.ceil(textLeft); x < textRight; x++) {
+          const color = light(x, y);
+          if (color < 65 || color > 190) continue;
+          let end = x + 1;
+          while (end < textRight && Math.abs(light(end, y) - color) < 4) end++;
+          const side = end - x;
+          if (side >= gap * .105 && side <= gap * .22) {
+            const middle = Math.floor(y + side * .55);
+            const base = Math.floor(y + side * .78);
+            if ([x + 1, end - 2].every(edge => Math.abs(light(edge, middle) - color) < 6 &&
+                Math.abs(light(edge, base) - color) < 6) && !badges.some(box => Math.abs(box[0] - x) < side && Math.abs(box[1] - y) < side)) {
+              badges.push([x, y, side]);
+            }
+          }
+          x = end - 1;
+        }
+      }
+    }
+    return {
+      bounds: [textLeft / w, top / h, textRight / w, bottom / h],
+      header: [left / w, best[0].y / h],
+      badges: badges.map(([x, y, side]) => [x / w, y / h, side / w]),
+      rowFloor: best.length - 1,
+    };
+  }
+
+  async function imageData(file, rotation, inset, region, automatic = false) {
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
@@ -23,7 +133,8 @@ const AuxDNAOcr = (() => {
       await image.decode();
       if (image.naturalWidth * image.naturalHeight > 28000000) throw new Error('Choose an image under 28 megapixels.');
       const crop = inset / 100;
-      const [x, y, right, bottom] = region ?? [crop, crop, 1 - crop, 1 - crop];
+      const chart = automatic && !rotation && !inset && !region ? ruledChart(image) : null;
+      const [x, y, right, bottom] = region ?? chart?.bounds ?? [crop, crop, 1 - crop, 1 - crop];
       const padX = Math.floor(image.naturalWidth * x);
       const padY = Math.floor(image.naturalHeight * y);
       const width = Math.max(1, Math.ceil(image.naturalWidth * right) - padX);
@@ -41,6 +152,21 @@ const AuxDNAOcr = (() => {
       context.translate(canvas.width / 2, canvas.height / 2);
       context.rotate(rotation * Math.PI / 180);
       context.drawImage(image, padX, padY, width, height, -w / 2, -h / 2, w, h);
+      if (chart) {
+        const [headerLeft, headerBottom] = chart.header;
+        const headerHeight = Math.round(headerBottom * image.naturalHeight) - padY;
+        context.drawImage(image, Math.round(headerLeft * image.naturalWidth), padY, width, headerHeight,
+          -w / 2, -h / 2, w, Math.round(headerHeight * scale));
+        for (const [badgeX, badgeY, size] of chart.badges) {
+          const dx = (badgeX * image.naturalWidth - padX) * scale;
+          const dy = (badgeY * image.naturalHeight - padY) * scale;
+          const side = size * image.naturalWidth * scale;
+          const pixel = context.getImageData(Math.min(w - 1, Math.ceil(dx + side * 1.25)), Math.floor(dy), 1, 1).data;
+          context.fillStyle = `rgb(${pixel[0]} ${pixel[1]} ${pixel[2]})`;
+          context.fillRect(dx - w / 2 - side * .2, dy - h / 2 - side * .25, side * 1.45, side * 1.55);
+        }
+        canvas.chartRowFloor = chart.rowFloor;
+      }
       return canvas;
     } finally { URL.revokeObjectURL(url); }
   }
@@ -159,10 +285,11 @@ const AuxDNAOcr = (() => {
   }
 
   async function recognize(worker, canvas, fallback, options) {
-    async function pass(image, mode, prefix = '') {
+    async function pass(image, mode, prefix = '', ruled = false) {
       await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '220' });
       const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
-      const text = prefix + data.text;
+      const content = ruled ? data.text.replace(/^[\p{P}\p{S}\p{L}]\s+(?=(?:your )?top (?:artists|songs|tracks|albums)\b)/gimu, '') : data.text;
+      const text = prefix + content;
       return { parsed: AuxDNAScreenshots.parse(text, fallback, { ...options, ocr: true }),
         confidence: Math.round(data.confidence), text, blocks: data.blocks };
     }
@@ -176,6 +303,17 @@ const AuxDNAOcr = (() => {
     }
     try {
       draw(0, 0, canvas.width, canvas.height, 'grayscale(100%)');
+      if (canvas.chartRowFloor) {
+        const chart = await pass(scratch, '6', '', true);
+        const rows = chart.parsed.rows.filter(row => row.rank && (row.minutes !== undefined || row.plays !== undefined));
+        if (rows.length >= canvas.chartRowFloor * .8 &&
+            chart.text.split('\n').some(line => AuxDNAScreenshots.section.test(line.trim()))) {
+          const incomplete = rows.length < chart.parsed.rows.filter(row => row.rank).length || rows.length < canvas.chartRowFloor ||
+            rows.some((row, i) => i && row.rank !== rows[i - 1].rank + 1);
+          return { ...chart, parsed: { ...chart.parsed, rows }, automatic: true, incomplete };
+        }
+        return null;
+      }
       const sparse = await pass(scratch, '11');
       const layout = AuxDNAScreenshots.getLayout(sparse.text, options.layout);
       const hasChart = sparse.text.split('\n').some(line => AuxDNAScreenshots.section.test(line.trim()));
@@ -218,6 +356,26 @@ const AuxDNAOcr = (() => {
       candidate.confidence = Math.round(candidate.confidence);
       return score(candidate) > score(sparse) ? candidate : sparse;
     } finally { scratch.width = scratch.height = 0; }
+  }
+
+  async function readImage(worker, file, rotation, inset, region, fallback, options) {
+    const canvas = await imageData(file, rotation, inset, region, true);
+    try {
+      const result = await recognize(worker, canvas, fallback, options);
+      if (result) {
+        if (!region && !inset && !result.automatic && result.confidence < 60 && result.parsed.rows.length) {
+          return {
+            ...result,
+            incomplete: true,
+            parsed: { ...result.parsed, rows: [], notices: ['The layout was too unclear to separate music from artwork.'] },
+          };
+        }
+        return result;
+      }
+    } finally { canvas.width = canvas.height = 0; }
+    // A detected list that fails validation may include adjacent UI text in an
+    // unrestricted read. Ask for the chart area before adding anything to review.
+    return { parsed: { rows: [], notices: ['The detected chart could not be read reliably.'] }, confidence: 0, incomplete: true };
   }
 
   function panel(receive) {
@@ -314,14 +472,16 @@ const AuxDNAOcr = (() => {
             const key = [area, rotationAngle, options.layout, options.contrast, fallback].join('/');
             if (processed.has(key)) { warnings.push(`Screenshot ${current} was already processed with these settings.`); continue; }
             if (importedAreas.has(area)) { warnings.push(`Screenshot ${current} already contributed this area. Edit the review or select a different area.`); continue; }
-            const canvas = await imageData(file, rotationAngle, edgeInset, region);
-            let result;
-            try { result = await recognize(worker, canvas, fallback, options); }
-            finally { canvas.width = canvas.height = 0; }
+            const result = await readImage(worker, file, rotationAngle, edgeInset, region, fallback, options);
             const { parsed, confidence } = result;
             if (root.isConnected) {
+              const reviewCrop = !region && (result.incomplete || confidence < 75 ||
+                (parsed.ranked && parsed.rows.some(row => !row.rank)) ||
+                (!parsed.rows.length && parsed.minutes === undefined && parsed.plays === undefined));
               receive({ ...parsed, confidence,
-                notices: [`Screenshot ${current} · OCR confidence ${confidence}%.`, ...parsed.notices] });
+                notices: [`Screenshot ${current} · OCR confidence ${confidence}%.`, ...parsed.notices,
+                  ...(result.automatic ? ['Chart area selected automatically.'] : []),
+                  ...(reviewCrop ? ['Some details may be missing. Select a text area to retry or correct the entries below.'] : [])] });
             }
             if (parsed.rows.length || parsed.minutes !== undefined || parsed.plays !== undefined) {
               processed.add(key);
@@ -352,7 +512,8 @@ const AuxDNAOcr = (() => {
     const options = document.createElement('div');
     options.className = 'dna-actions';
     options.append(layout, list, rotation, inset, contrastLabel);
-    root.append(picker, files, options, crop.root, scan, clear, progress, status);
+    root.append(picker, files, textElement('p', 'Chart areas are detected automatically. Use Select a text area if a preview misses details.'),
+      options, crop.root, scan, clear, progress, status);
     return root;
   }
   return { panel };

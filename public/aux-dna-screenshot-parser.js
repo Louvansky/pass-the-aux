@@ -15,7 +15,7 @@ const AuxDNAScreenshots = (() => {
   const noise = /^(?:spotify(?: wrapped)?|apple music(?: replay)?|youtube music(?: recap)?|last\.fm|wrapped|replay|recap|apple music replay|listening history|share(?: this)?|see more|your year in music|play all|shuffle|made for you|listening streak|top listener|all time|view all|see all|\d{1,2}:\d{2})(?:\s*[›>.:!]*|\s+20\d{2})$/i;
   const yearOnly = /^(20\d{2})(?:\s*[-–]\s*20\d{2})?$/;
   const plainNumber = new RegExp(`^${amount}$`);
-  const artistAndStat = new RegExp(`^(.+?)\\s*[·•«+–—-]\\s*${amount}\\s*${units}[.!]?$`, 'i');
+  const artistAndStat = new RegExp(`^(.+?)\\s*[:·•«+–—-]\\s*${amount}\\s*${units}[.!]?$`, 'i');
   const kindFor = title => /artist/i.test(title) ? 'artist' : /album/i.test(title) ? 'album' : 'song';
   const tidy = line => line.replace(/^[•▪]\s+/u, '').replace(/\s+[›>»:;]+$/u, '').trim();
   const possibleName = line => input.bounded(line, 120) && /\p{L}/u.test(line) &&
