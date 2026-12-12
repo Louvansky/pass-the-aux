@@ -197,6 +197,7 @@
     paste.maxLength = 100000;
     paste.placeholder = '1. SZA\n2. NoCap | 18 plays';
     function fillStats(result) {
+      if (result.source && source.value === 'Manual profile') source.value = result.source;
       if (result.minutes !== undefined && (!minutes.value || Number(minutes.value) < result.minutes)) minutes.value = result.minutes;
       if (result.plays !== undefined && (!plays.value || Number(plays.value) < result.plays)) plays.value = result.plays;
       if (result.period && !period.value) period.value = result.period;
@@ -236,7 +237,7 @@
     function previewPaste() {
       try {
         const raw = paste.value.trim();
-        const csv = /^(?:kind|type|title|track|track name|artist|artist name|album)(?:[,;\t])/i.test(raw);
+        const csv = /^"?(?:kind|type|title|track|track name|song|song name|artist|artist name|album|album name|content name)"?\s*[,;\t]/i.test(raw);
         const result = csv ? AuxDNAImports.parseHistory(raw, true) : AuxDNAScreenshots.parse(raw, kind.value);
         fillStats(result);
         appendRows(result.rows, result.notices);
@@ -248,8 +249,8 @@
         `${duplicateCount} duplicates combined`,
         ...(reviewed ? [`${reviewed} checked`, `${uncertain} need confirmation or are unmatched`] : []),
         ...(screenshotConfidence !== undefined ? [`Last screenshot OCR confidence ${screenshotConfidence}%`] : []),
-      ].join(' · ')), text('small', [minutes.value ? `${minutes.value} total minutes` : 'Total minutes missing',
-        plays.value ? `${plays.value} total plays` : 'Total plays missing', period.value || 'Listening period missing'].join(' · ')));
+      ].join(' · ')), text('small', [minutes.value !== '' ? `${minutes.value} total minutes` : 'Total minutes missing',
+        plays.value !== '' ? `${plays.value} total plays` : 'Total plays missing', period.value || 'Listening period missing'].join(' · ')));
 
       const all = draft.rows.filter(row => row.kind === showKind);
       page = Math.max(0, Math.min(page, Math.ceil(all.length / 8) - 1));

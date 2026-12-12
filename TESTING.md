@@ -468,3 +468,15 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 - Express and parser fixtures covered alias matching, ambiguous track titles, unknown retention, frequency requirements, CSV and JSON normalization, oversized and malformed requests, deterministic analysis, score symmetry, and match ordering. The identical, partially overlapping, and distant fixtures scored 100, 40, and 5.
 - Chrome playthroughs passed at 1440, 390, and 320 pixels. They covered paste, recognition, reveal and skip, local save, comparison, matching, reload, and navigation. The desktop run also checked file preview, editing, sanitized export and import, deletion, and both PNG layouts.
 - Existing Music Draft and championship regression checks passed. These tests use catalog-based fixtures. Testing with voluntarily submitted listening histories and manual Vercel verification are pending.
+
+## Aux DNA screenshot and history imports
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Import a dark phone recap and light desktop song list together, then add a byte-identical copy under another name | Passed in Chrome at 1440, 390, and 320 px using generated fixtures. Both lists appeared and the duplicate was skipped. | Pending manual verification |
+| Paste an image in the screenshot panel | Passed using a synthetic clipboard event at 320 px. | Pending manual verification with a real phone clipboard |
+| Paste tab-separated music with quoted headers | Passed in Chrome at all three widths. | Pending manual verification |
+| Filter a dated history file to one month and exclude entries outside it | Passed in Chrome at all three widths. API/parser fixtures also cover duplicate events, no matching dates, and an Apple-style tabular export. | Pending manual verification with actual exports |
+| Review catalog matches for artist aliases, song credits, ambiguous titles, OCR typo suggestions, and unknown picks | Passed API/parser fixtures. Chrome confirmed the OCR-derived California Love credit resolves to 2Pac. | Pending manual verification |
+| Disable all external requests and inspect the review and analysis traffic | Passed in Chrome. OCR loaded its model from the local site. No POST occurred before the catalog check, and the checked requests contained normalized results without raw images, private fixture identifiers, or the real nickname. | Pending manual verification |
+| Import an actual Replay, Wrapped, YouTube Music Recap, or Last.fm screenshot, with crop/rotation as needed | Pending manual verification with real platform screenshots | Pending manual verification |

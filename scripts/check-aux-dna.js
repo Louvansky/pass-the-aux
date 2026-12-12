@@ -5,6 +5,7 @@ const { once } = require('node:events');
 const app = require('../server');
 const input = require('../public/aux-dna-input');
 const imports = require('../public/aux-dna-imports');
+const screenshots = require('../public/aux-dna-screenshot-parser');
 
 async function run() {
   const server = app.listen(0, '127.0.0.1');
@@ -36,6 +37,24 @@ async function run() {
     ] } }), false);
     assert.deepEqual(lastFm.rows, [{ kind: 'song', title: 'California Love', artist: 'Tupac', plays: 1 }]);
     assert.throws(() => imports.parseHistory('[{"email":"inapplicable"}]', false));
+    const replay = screenshots.parse('Apple Music Replay 2025\n12,500\nMinutes listened\nTop Songs\n1\nCalifornia Love\nTupac\n2. Unlisted Song — Unknown Artist\nTop Albums\n1. SOS — SZA', 'artist');
+    assert.equal(replay.minutes, 12500);
+    assert.equal(replay.source, 'Apple Music Replay');
+    assert.equal(replay.period, '2025');
+    assert.deepEqual(replay.rows.map(({ kind, artist, rank }) => [kind, artist, rank]),
+      [['song', 'Tupac', 1], ['song', 'Unknown Artist', 2], ['album', 'SZA', 1]]);
+    const history = [
+      { trackName: 'Track One', artistName: 'Artist One', endTime: '2025-01-05 09:00', msPlayed: 60000, ip_addr: 'private' },
+      { trackName: 'Track Two', artistName: 'Artist Two', endTime: '2025-02-03 09:00', msPlayed: 90000 },
+    ];
+    const january = imports.parseHistory(JSON.stringify([history[0], history[0], history[1]]), false,
+      { from: '2025-01-01', to: '2025-01-31' });
+    assert.deepEqual(january.rows, [{ kind: 'song', title: 'Track One', artist: 'Artist One', plays: 1, minutes: 1 }]);
+    assert.equal(january.period, '2025-01-01 to 2025-01-31');
+    assert.match(january.notices.join(' '), /1 duplicate listening events ignored/);
+    assert.throws(() => imports.parseHistory(JSON.stringify(history), false, { from: '2026-01-01' }), /No dated music records/);
+    const apple = imports.parseHistory('Song Name\tArtist Name\tEvent Start Timestamp\tPlay Duration Milliseconds\nSOS\tSZA\t2025-08-01T12:00:00Z\t90000', true);
+    assert.deepEqual(apple.rows, [{ kind: 'song', title: 'SOS', artist: 'SZA', plays: 1, minutes: 1.5 }]);
 
     const recognition = await post('recognize', { rows: [
       { kind: 'artist', title: 'NBA YoungBoy' },
@@ -43,6 +62,7 @@ async function run() {
       { kind: 'song', title: 'California Love (feat. Dr. Dre)', artist: 'Tupac' },
       { kind: 'song', title: 'California Love' },
       { kind: 'artist', title: 'Unlisted Fixture Name' },
+      { kind: 'artist', title: 'Kendrck Lamar' },
     ] });
     assert.equal(recognition.matches[0].match.title, 'YoungBoy Never Broke Again');
     assert.equal(recognition.matches[1].match.title, 'Beyoncé');
@@ -50,6 +70,8 @@ async function run() {
     assert.equal(recognition.matches[3].match, null);
     assert(recognition.matches[3].choices.length > 0);
     assert.equal(recognition.matches[4].match, null);
+    assert.equal(recognition.matches[5].match, null);
+    assert(recognition.matches[5].choices.some(choice => choice.title === 'Kendrick Lamar'));
 
     const rotation = make(['NBA YoungBoy', 'NoCap', 'SZA', 'Beyoncé', 'The Weeknd', 'Unlisted Fixture Name']);
     const analysis = await post('analyze', rotation);

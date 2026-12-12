@@ -16,6 +16,7 @@ const AuxDNAScreenshots = (() => {
     const notices = [];
     let current = fallback;
     let period;
+    let source;
     let minutes;
     let plays;
     let ranked = false;
@@ -23,6 +24,8 @@ const AuxDNAScreenshots = (() => {
     let last;
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
+      const provider = line.match(/^(?:(?:20\d{2})\s+)?(Spotify Wrapped|Apple Music Replay|YouTube Music Recap|Last\.fm)(?:\s*[:·-]?\s*20\d{2})?$/i);
+      if (provider) source ??= input.sources.find(name => name.toLowerCase() === provider[1].toLowerCase());
       const heading = line.match(section);
       if (heading) { current = kindFor(heading[1]); pendingRank = undefined; last = undefined; continue; }
       if (/^\s*(?:listening (?:summary|stats|statistics)|minutes listened|total listening time)\s*$/i.test(line)) {
@@ -36,6 +39,16 @@ const AuxDNAScreenshots = (() => {
       const datedHeading = line.match(/^(20\d{2})\s+(?:spotify wrapped|apple music replay|youtube music recap|wrapped|replay|recap)$/i);
       if (datedHeading) { period ??= datedHeading[1]; continue; }
       const next = lines[index + 1];
+      if (/^\d[\d,.]*$/.test(line) && /^(?:minutes listened|total listening time|total plays|total streams)$/i.test(next ?? '')) {
+        const amount = Number(line.replace(/,/g, ''));
+        if (Number.isFinite(amount) && amount <= 1e8) {
+          if (/listening|min/i.test(next)) minutes = Math.max(minutes ?? 0, amount);
+          else if (Number.isInteger(amount)) plays = Math.max(plays ?? 0, amount);
+        }
+        index++;
+        last = undefined;
+        continue;
+      }
       if (/^(?:total\s+)?(?:minutes listened|total plays|total streams)$/i.test(line) && /^[\d,.]+$/.test(next ?? '')) {
         const amount = Number(next.replace(/,/g, ''));
         if (Number.isFinite(amount) && amount <= 1e8) {
@@ -59,7 +72,7 @@ const AuxDNAScreenshots = (() => {
         }
         continue;
       }
-      if (noise.test(line) || /^https?:|@|^\d+%$/i.test(line)) continue;
+      if (noise.test(line) || /^https?:|^@\S+$|^\d+%$/i.test(line)) continue;
       const single = line.match(rankOnly);
       if (single) {
         if (Number(single[1]) <= 100) pendingRank = Number(single[1]);
@@ -85,7 +98,7 @@ const AuxDNAScreenshots = (() => {
     }
     if (rows.some(row => row.kind !== 'artist' && !row.artist)) notices.push('Some titles have no artist credit.');
     if (!rows.length) notices.push('No music entries were extracted. Try a tighter crop, choose the list type, or paste text.');
-    return { rows, minutes, plays, period, ranked, notices };
+    return { rows, minutes, plays, period, source, ranked, notices };
   }
   return { parse };
 })();
