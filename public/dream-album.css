@@ -159,3 +159,6 @@
 @media (prefers-reduced-motion: reduce) { #dream-album .album-hype-bar span { animation: none; } }
 
 .album-departing-track { position: fixed; z-index: 4; padding: 7px; border-radius: 8px; background: #302042; pointer-events: none; }
+.album-rival { min-width: 0; display: grid; align-content: start; gap: 7px; padding: 11px; background: #20152d;
+  border: 1px solid var(--studio-border); border-top: 3px solid var(--rival-accent); border-radius: 9px; }
+.album-rival header small { color: var(--rival-accent) !important; text-transform: uppercase; font-weight: 800; }

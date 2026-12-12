@@ -29,9 +29,10 @@ const known = (table, key) => typeof key === 'string' && Object.hasOwn(table, ke
 const unique = list => new Set(list).size === list.length;
 
 function validateSetup(settings) {
-  if (!allowed(settings, ['challenge', 'budget', 'length', 'genres', 'era', 'popularity', 'players', 'cpus', 'voting', 'events'])) {
+  if (!allowed(settings, ['challenge', 'budget', 'length', 'genres', 'era', 'popularity', 'players', 'cpus', 'voting', 'events', 'scoring'])) {
     return 'Send supported album setup fields.';
   }
+  if (settings.scoring !== undefined && settings.scoring !== 'competitive') return 'Unsupported album scoring version.';
   const genres = validateGenres(settings);
   if (genres) return genres;
   if (!known(rules.challenges, settings.challenge) || !known(rules.budgets, rules.normalizeBudget(settings.budget)) ||

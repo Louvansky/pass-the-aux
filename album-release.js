@@ -16,6 +16,17 @@ const executives = [
   ['Storytelling Specialist', 'Hip-hop purists', 'Balance two audiences', 'Listening parties', 'Traditional promotional rollout', 'What We Kept'],
 ];
 
+const identities = [
+  ['Avery Sterling', 'Marquee Records', 'Gold', 'Hooks first, then a campaign big enough to put them everywhere.'],
+  ['Morgan Vale', 'Soft Focus', 'Amethyst', 'Build an album critics want to revisit.'],
+  ['Ellis Moss', 'Basement Press', 'Ocean', 'Earn loyalty through a distinct sound and grassroots promotion.'],
+  ['Jules Sterling', 'Crownline', 'Ruby', 'Build around headlining talent and a recognizable voice.'],
+  ['Remy Ledger', 'In the Black', 'Gold', 'Save on talent where possible and spend where the record benefits.'],
+  ['Sasha Echo', 'Signal Works', 'Amethyst', 'Take creative risks and give listeners a reason to discover a new sound.'],
+  ['Dani Tempo', 'After Midnight', 'Ruby', 'Give clubs a single that can anchor the entire campaign.'],
+  ['Cameron Page', 'Chapter House', 'Ocean', 'Make sequencing and songwriting do the talking.'],
+];
+
 function seeded(seed) {
   let state = 2166136261;
   for (const character of seed) state = Math.imul(state ^ character.charCodeAt(0), 16777619);
@@ -162,6 +173,8 @@ function compete(albums) {
     'Best intro': album => album.project.tracks[0].purpose === 'Intro' ? album.tracks[0].overall : album.tracks[0].overall * .92,
     'Best single': album => album.tracks[album.project.single].hooks,
     'Best feature': feature,
+    'Best songwriting': album => rules.mean([album.dimensions.lyricism, ...album.tracks.map(track => track.storytelling)]),
+    'Best audience reception': album => album.target,
     'Best production': album => album.dimensions.production,
     'Best emotional track': album => Math.max(...album.tracks.map(track => track.emotion)),
     'Best sequencing': album => album.sequence,
@@ -172,6 +185,37 @@ function compete(albums) {
     const scores = albums.map(score);
     const best = Math.max(...scores);
     return best < 0 ? [] : [{ category, winners: scores.flatMap((score, i) => score === best ? [i] : []), score: rules.round(best) }];
+  });
+}
+
+function rivalPlans(settings, seed, catalog) {
+  const random = seeded(seed);
+  const budget = rules.budgetFor(settings.budget);
+  const minLead = Math.min(...[...catalog.artists.values()].map(artist => rules.artistCost(artist)));
+  const length = rules.lengths.filter(n => minLead + rules.foundation(n) + 4 <= budget)
+    .sort((a, b) => Math.abs(a - settings.length) - Math.abs(b - settings.length))[0];
+  return byScore(executives, () => random()).slice(0, settings.cpus).map(profile => {
+    const [name, label, palette, philosophy] = identities[executives.indexOf(profile)];
+    const project = buildCpu({ ...settings, length }, catalog, profile, random);
+    return { project, identity: { name, label, palette, philosophy, personality: profile[0] } };
+  });
+}
+
+function scoutRivals(settings, seed) {
+  if (!settings.cpus) return [];
+  const catalog = projectCatalog(settings);
+  return rivalPlans(settings, seed, catalog).map(({ project, identity }) => {
+    const lead = catalog.artists.get(project.lead);
+    const forecast = rules.projectAlbum(project, catalog, settings);
+    const rank = ['production', 'lyricism', 'emotion', 'creativity', 'replay'].sort((a, b) => forecast.averages[b] - forecast.averages[a]);
+    return { ...identity, title: project.title, audience: project.audience, cover: project.cover,
+      lead: { name: lead.name, artwork: lead.resultArtwork ?? lead.artwork, tier: lead.popularity },
+      producers: project.producers.map(id => catalog.producers.get(id).name),
+      features: project.features.map(id => catalog.artists.get(id).name),
+      direction: project.direction, tracks: project.tracks.length,
+      promotion: project.marketing + project.campaignSpend + project.video, strategy: project.release,
+      reach: forecast.reach, hype: rules.round(.29 * lead.ratings['Commercial appeal'] + .26 * forecast.target + .45 * forecast.reach),
+      strength: rank[0], weakness: rank.at(-1) };
   });
 }
 
@@ -191,20 +235,14 @@ function releaseAlbums(body) {
       votes.some((vote, voter) => !studio.int(vote, 0, projects.length - 1) || vote === voter))) {
     return { error: 'Each player can vote once for another album.' };
   }
-  const baseLength = Math.round(rules.mean(projects.map(project => project.tracks.length)));
-  const cpuLength = rules.lengths.filter(length => [...catalog.artists.values()].some(artist =>
-    rules.artistCost(artist) + 4 + rules.foundation(length) <= rules.budgetFor(settings.budget)))
-    .sort((a, b) => Math.abs(a - baseLength) - Math.abs(b - baseLength))[0];
-  const random = seeded(seed);
-  const cpus = byScore(executives, () => random()).slice(0, settings.cpus);
   const albums = projects.map((project, index) => ({ ...review(project, settings, catalog, seeded(seed + index)),
     player: settings.players[index].trim(), cpu: false }));
-  cpus.forEach((profile, index) => {
-    const project = buildCpu({ ...settings, length: cpuLength }, catalog, profile, random);
+  for (const [index, { project, identity }] of rivalPlans(settings, seed, catalog).entries()) {
     const error = validateProject(project, settings, catalog);
     if (error) throw new Error(error);
-    albums.push({ ...review(project, settings, catalog, seeded(seed + 'cpu' + index)), player: profile[0], cpu: true });
-  });
+    albums.push({ ...review(project, settings, catalog, seeded(seed + 'cpu' + index)), player: identity.personality,
+      identity, cpu: true });
+  }
   const standings = albums.map((album, index) => ({ index, score: settings.voting && votes ?
     votes.filter(vote => vote === index).length : album.overall }))
     .sort((a, b) => b.score - a.score || (!settings.voting ? albums[b.index].challenge - albums[a.index].challenge : 0));
@@ -246,4 +284,4 @@ function releaseDeluxe(body) {
     deluxe: { added, spent: budgetChange, deltas, original: original.title } };
 }
 
-module.exports = { releaseAlbums, releaseDeluxe };
+module.exports = { releaseAlbums, releaseDeluxe, scoutRivals };

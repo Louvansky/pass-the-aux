@@ -213,17 +213,17 @@
       busy = true;
       start.disabled = true;
       const current = epoch;
-      const next = { ...scout, genres: [...chosen], players: scout.players.map(value => value.trim()) };
+      const next = { ...scout, scoring: 'competitive', genres: [...chosen], players: scout.players.map(value => value.trim()) };
       try {
         const data = await request('/api/album/setup', next);
         if (current !== epoch) return;
-        state = { id: sessionId(), settings: next, seed: data.seed, producers: data.producers, minLead: data.minLead, economy: 'credits', artists: {}, projects:
+        state = { id: sessionId(), settings: next, seed: data.seed, rivals: data.rivals, producers: data.producers, minLead: data.minLead, economy: 'credits', artists: {}, projects:
           next.players.map((_, i) => r.newProject(i === 0 ? audience : 'General music listeners', i === 0 ? secondary : '')),
-          turn: 0, step: 0, phase: 'studio', votes: [] };
+          turn: 0, step: 0, phase: data.rivals.length ? 'rival-intro' : 'studio', votes: [] };
         setupDefaults = next;
         resetTalent();
         save();
-        renderStudio(true);
+        render(true);
       } catch (error) { feedback.textContent = error.message; }
       finally { busy = false; start.disabled = false; }
     }, 'album-primary');
@@ -973,6 +973,44 @@
     text('small', `${finished} of ${target} tracks titled and assigned`), progress));
   }
 
+  function rivalCard(rival, step) {
+    const title = node('header', '', text('small', rival.label), text('h3', rival.name), text('strong', rival.personality));
+    const sharedTarget = p().audience === rival.audience;
+    const leadNews = rival.lead.tier === 'Very mainstream' ? 'Superstar signing' : 'Lead signing';
+    const card = node('article', 'album-rival', title, text('p', rival.philosophy),
+      text('p', `Opening budget · ${r.credits(budget())} · Target · ${rival.audience}`),
+      text('p', `Strength · ${pretty(rival.strength)}`),
+      ...(step >= 1 ? [text('p', `${leadNews} · ${rival.lead.name}`)] : []),
+      ...(step >= 2 ? [text('p', `Production desk · ${rival.producers[0]} joined. ${rival.features.length ?
+        `${rival.features.length} guest signing${rival.features.length === 1 ? '' : 's'} reported.` : 'No guest signings reported.'}`)] : []),
+      ...(step >= 3 ? [cover(rival, rival.lead), text('p', `${rival.tracks} tracks · ${rival.direction}`),
+        text('p', `Production · ${rival.producers.join(', ')} · Guests · ${rival.features.join(', ') || 'Solo album'}`),
+        text('p', `${rival.strategy} · ${r.credits(rival.promotion)} for promotion`),
+        node('div', 'album-metrics', metric('Projected hype', rival.hype), metric('Projected reach', rival.reach)),
+        text('p', `Potential weakness · ${rival.weakness}`)] : []),
+      ...(sharedTarget && step >= 0 ? [text('p', 'This rival is aiming for the same audience. You can keep the brief or differentiate your sound or rollout.')] : []));
+    card.style.setProperty('--rival-accent', r.palettes[rival.palette][1]);
+    return card;
+  }
+
+  function publicRivals(step) {
+    const rivals = state.deluxe ? [] : state.rivals ?? [];
+    if (!rivals.length) return '';
+    const cards = node('div', 'album-market-grid', ...rivals.map(rival => rivalCard(rival, step)));
+    if (step === 3) return panel('Release-week rival preview', cards);
+    const wire = fold('Industry wire · Simulated rival news', text('p', step === 2 ? 'Production teams are taking shape.' :
+        step === 1 ? 'Lead artist signings are public.' : 'Rival executives have announced their ambitions.'), cards);
+    wire.open = step === 1 || step === 2;
+    return wire;
+  }
+
+  function renderRivalIntro() {
+    show([openTitle('Meet the Rival Executives', 'The contenders are working from the same starting budget and release brief.'),
+      node('div', 'album-market-grid', ...state.rivals.map(rival => rivalCard(rival, -1))),
+      actions(button('Enter Studio', () => { state.phase = 'studio'; save(); render(true); }, 'album-primary'),
+        button('Save & Return Home', goHome))], true);
+  }
+
   function renderStudio(scroll = false) {
     const spending = node('div', 'album-budget');
     status = node('p', 'album-status');
@@ -998,7 +1036,7 @@
     header.append(studioProgress());
     if (scroll && !reducedMotion()) content.classList.add('album-reveal-in');
     show([header,
-      spending, sessionNav(), status, content, panel('Simulated audience projection', projection), nextActions, actions(motion, audioToggle)], scroll);
+      spending, sessionNav(), status, publicRivals(state.step), content, panel('Simulated audience projection', projection), nextActions, actions(motion, audioToggle)], scroll);
     refreshProjection();
   }
 
@@ -1298,7 +1336,7 @@
         project.producerContracts = Object.fromEntries(project.producers.map(id => [id, 'Executive']));
         project.featureContracts = Object.fromEntries(project.features.map(id => [id, 'Three-song bundle']));
       }
-      state = { id: sessionId(), settings, seed: studio.seed, producers: studio.producers, minLead: studio.minLead, economy: 'credits', artists: copyData(entry.artists),
+      state = { id: sessionId(), settings, seed: studio.seed, rivals: studio.rivals, producers: studio.producers, minLead: studio.minLead, economy: 'credits', artists: copyData(entry.artists),
         projects: [project], phase: 'studio', turn: 0, step: 2, votes: [] };
       resetTalent();
       save();
@@ -1475,7 +1513,8 @@
   }
 
   function render(scroll = false) {
-    if (state.phase === 'studio') renderStudio(scroll);
+    if (state.phase === 'rival-intro') renderRivalIntro();
+    else if (state.phase === 'studio') renderStudio(scroll);
     else if (state.phase === 'release') renderRelease();
     else if (state.phase === 'handoff') show([openTitle('Pass the device', `It’s ${state.settings.players[state.turn]}’s turn in the studio.`),
       button('Enter Studio', () => { state.phase = 'studio'; save(); render(true); }, 'album-primary'),
