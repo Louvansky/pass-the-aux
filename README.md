@@ -255,3 +255,18 @@ After release, advance from Release Night through Days 1, 3, 5, and 7. The simul
 - `POST /api/album/deluxe` validates the original tracks and commitments, enforces the remaining credits and the 3–10 bonus track limit, and returns a separate review with changes from the original.
 
 Run `npm run check:album` for the local API test suite.
+
+## Aux DNA
+
+Open **Aux DNA** from the main navigation or the homepage. Choose a source label, enter a nickname, and add at least five distinct picks across artists, songs, and albums. Each category supports up to 100 entries. Add genres, a listening period, play counts, and minutes if you have them. Source labels such as Spotify Wrapped and Apple Music Replay are for manual entry and imports.
+
+Paste one pick per line. For a song or album, use `Title — Artist`. Add optional counts like `| 25 plays` or `| 14 minutes`. For CSV, use a header such as `track,artist,plays,minutes`, or use `kind,title,artist,plays,minutes` to combine categories. Supported JSON includes normalized row arrays, streaming-history rows with `trackName/artistName/msPlayed` or `master_metadata_track_name/master_metadata_album_artist_name/ms_played`, and Last.fm recent-track records. Other formats can use the paste or manual editor. Repeated history rows are grouped locally. Large imports show the leading 100 picks per category.
+
+Use **Check catalog matches** to review aliases and ambiguous titles. An unknown pick stays in the profile and contributes where its supplied information supports analysis. File contents, timestamps, credentials, and the actual nickname stay in the browser. Confirmed music picks and the necessary normalized settings are sent to the stateless analysis API. Saved profiles stay on this device unless you explicitly export them. Local matching only searches the saved library.
+
+- Catalog-backed metrics describe submitted preferences using editorial tags. A complete set of plays or minutes in one category is required for measured listening concentration. Era and mood metrics need at least three corresponding entries. The discovery proxy measures appreciation of catalog artists tagged regional, emerging, or underrated. It does not infer when you discovered them.
+- The subjective taste rating averages available depth, appreciation, discovery, distinctiveness, and the stronger of focus or breadth. It requires at least four catalog-matched picks and two usable score components.
+- Compatibility uses weighted Jaccard overlap over normalized artist, song, genre, mood, and era distributions. Ranking and supplied frequency influence entry weights. Comparable listening concentration contributes separately. Available weights are normalized from 30/25/15/15/10/5, with limited-evidence results rounded to five-point steps. Compatibility describes music choices and is reported separately from data completeness and confidence.
+- Export a sanitized JSON profile or preview square and vertical profile and compatibility cards. A text fallback is available from the same share controls.
+
+The Express routes are `POST /api/aux-dna/recognize`, `/analyze`, `/compare`, and `/match` under the same prefix. Run `npm run check:aux-dna` for local API and parser fixtures.

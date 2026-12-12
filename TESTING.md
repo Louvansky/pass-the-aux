@@ -451,3 +451,20 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 - The API compared published rival projects with setup scouting and verified that changing the player’s track count, audience, and marketing left all rival albums identical.
 - Across 30 builds on five briefs with identical talent, tracks, and spending under both formulas, the previous range was 81–99 with 18 scores at 93+. Competitive scoring yielded 79–97 with 13 scores at 93+. The existing economy, voting, and deluxe API checks passed.
 - Chrome playthroughs at 1440, 390, and 320 pixels verified rival introductions, staged scouting, release coverage, the champion panel, opponent inspection, and deluxe. The desktop run also advanced through all five days and revealed awards individually.
+
+## Aux DNA manual verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DNA01 | Paste ranked artists including NBA YoungBoy, Beyoncé without accents, and an unlisted artist. Check catalog matches. | Verified aliases match, while the unknown remains available exactly as entered. | Pending |
+| DNA02 | Upload a supported CSV or listening-history JSON. Inspect the preview and browser requests. | The file is processed locally. Only normalized picks and settings are sent on analysis. | Pending |
+| DNA03 | Analyze a profile without play counts or dated tracks. Then analyze a profile with complete counts. | Unsupported metrics are explained and withheld. Complete counts enable concentration. | Pending |
+| DNA04 | Finish or skip the reveal, then save, reload, edit, export, and delete a profile. | The profile is saved by ID, exports use the sanitized schema, and deletion updates the local library. | Pending |
+| DNA05 | Save two or more profiles and compare the same pair in both orders. Run musical twin matching. | Scores are symmetrical and the selected profile is excluded from matches. Confidence and completeness are visible. | Pending |
+| DNA06 | Preview and export a share graphic on a phone with reduced motion. | Square and vertical exports work and the text fallback remains available. | Pending |
+
+### Local verification
+
+- Express and parser fixtures covered alias matching, ambiguous track titles, unknown retention, frequency requirements, CSV and JSON normalization, oversized and malformed requests, deterministic analysis, score symmetry, and match ordering. The identical, partially overlapping, and distant fixtures scored 100, 40, and 5.
+- Chrome playthroughs passed at 1440, 390, and 320 pixels. They covered paste, recognition, reveal and skip, local save, comparison, matching, reload, and navigation. The desktop run also checked file preview, editing, sanitized export and import, deletion, and both PNG layouts.
+- Existing Music Draft and championship regression checks passed. These tests use catalog-based fixtures. Testing with voluntarily submitted listening histories and manual Vercel verification are pending.

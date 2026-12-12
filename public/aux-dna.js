@@ -99,6 +99,11 @@
       ranked: profile.ranked, roast: profile.roast, genres: profile.genres,
       ...(profile.minutes !== undefined ? { minutes: profile.minutes } : {}), rows: profile.rows.map(clean) };
   }
+  function analysisPayload(profile) {
+    const payload = normalized(profile);
+    if (payload.period) payload.period = 'Reported';
+    return payload;
+  }
   async function api(action, body) {
     const response = await fetch('/api/aux-dna/' + action, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -264,7 +269,7 @@
       report.textContent = 'Reading your rotation…';
       try {
         const approved = { ...normalized(draft), nickname: draft.nickname };
-        const result = await api('analyze', normalized(approved));
+        const result = await api('analyze', analysisPayload(approved));
         if (target !== scene) return;
         reveal({ id: id ?? uid(), profile: approved, analysis: result }, 0);
       } catch (error) { report.textContent = error.message; }
@@ -502,7 +507,7 @@
     controls.push(action('Compare profiles', () => run(async current => {
       if (base.value === opponent.value) throw new Error('Choose two different profiles.');
       const entries = [base, opponent].map(control => saved.find(record => record.id === control.value));
-      const result = await api('compare', { profiles: entries.map(item => normalized(item.profile)) });
+      const result = await api('compare', { profiles: entries.map(item => analysisPayload(item.profile)) });
       if (current()) displayComparison(...entries, result);
     }), 'dna-primary'));
     controls.push(action('Find your musical twin', () => run(async current => {
@@ -511,8 +516,8 @@
       const results = [];
       for (let i = 0; i < candidates.length && current(); i += 2) {
         const batch = candidates.slice(i, i + 2);
-        const response = await api('match', { profile: normalized(selected.profile),
-          candidates: batch.map(item => normalized(item.profile)) });
+        const response = await api('match', { profile: analysisPayload(selected.profile),
+          candidates: batch.map(item => analysisPayload(item.profile)) });
         results.push(...response.matches.map(match => ({ match, record: batch[match.index] })));
       }
       if (!current()) return;

@@ -1,0 +1,93 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const app = require('../server');
+const input = require('../public/aux-dna-input');
+const imports = require('../public/aux-dna-imports');
+
+async function run() {
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/aux-dna/';
+  const post = async (route, body, expected = 200, raw = false, type = 'application/json') => {
+    const response = await fetch(base + route, { method: 'POST', headers: { 'Content-Type': type },
+      body: raw ? body : JSON.stringify(body) });
+    const result = await response.json();
+    assert.equal(response.status, expected, result.error);
+    return result;
+  };
+  const make = (names, overrides = {}) => ({ nickname: 'Fixture', source: 'Manual profile', period: '2025',
+    genres: [], ranked: true, roast: false, rows: names.map(title => ({ kind: 'artist', title })), ...overrides });
+  try {
+    assert.deepEqual(input.parseList('1. California Love — Tupac | 25 plays\n2. If You Know You Know — Pusha T (10 minutes)', 'song').rows,
+      [{ kind: 'song', title: 'California Love', artist: 'Tupac', plays: 25 },
+        { kind: 'song', title: 'If You Know You Know', artist: 'Pusha T', minutes: 10 }]);
+    assert.equal(input.dedupe([{ kind: 'artist', title: 'Beyoncé' }, { kind: 'artist', title: 'BEYONCE' }]).duplicates, 1);
+    const localCsv = imports.parseHistory('track,artist,plays,minutes\n"Hello, Again",Example Artist,3,12.2\n"Hello, Again",Example Artist,2,3', true);
+    assert.deepEqual(localCsv.rows, [{ kind: 'song', title: 'Hello, Again', artist: 'Example Artist', plays: 5, minutes: 15.2 }]);
+    const localJson = imports.parseHistory(JSON.stringify([
+      { master_metadata_track_name: 'California Love', master_metadata_album_artist_name: 'Tupac', ms_played: 120000, ip_addr: 'private' },
+      { master_metadata_track_name: 'California Love', master_metadata_album_artist_name: 'Tupac', ms_played: 60000, ts: 'private' },
+    ]), false);
+    assert.deepEqual(localJson.rows, [{ kind: 'song', title: 'California Love', artist: 'Tupac', plays: 2, minutes: 3 }]);
+    const lastFm = imports.parseHistory(JSON.stringify({ recenttracks: { track: [
+      { name: 'California Love', artist: { '#text': 'Tupac' }, date: { uts: '1234' } },
+    ] } }), false);
+    assert.deepEqual(lastFm.rows, [{ kind: 'song', title: 'California Love', artist: 'Tupac', plays: 1 }]);
+    assert.throws(() => imports.parseHistory('[{"email":"inapplicable"}]', false));
+
+    const recognition = await post('recognize', { rows: [
+      { kind: 'artist', title: 'NBA YoungBoy' },
+      { kind: 'artist', title: 'beyonce' },
+      { kind: 'song', title: 'California Love (feat. Dr. Dre)', artist: 'Tupac' },
+      { kind: 'song', title: 'California Love' },
+      { kind: 'artist', title: 'Unlisted Fixture Name' },
+    ] });
+    assert.equal(recognition.matches[0].match.title, 'YoungBoy Never Broke Again');
+    assert.equal(recognition.matches[1].match.title, 'Beyoncé');
+    assert.equal(recognition.matches[2].match.title, 'California Love');
+    assert.equal(recognition.matches[3].match, null);
+    assert(recognition.matches[3].choices.length > 0);
+    assert.equal(recognition.matches[4].match, null);
+
+    const rotation = make(['NBA YoungBoy', 'NoCap', 'SZA', 'Beyoncé', 'The Weeknd', 'Unlisted Fixture Name']);
+    const analysis = await post('analyze', rotation);
+    assert.deepEqual(await post('analyze', rotation), analysis);
+    assert.equal(analysis.matched, 5);
+    assert.equal(analysis.favorites.artist.at(-1).title, 'Unlisted Fixture Name');
+    assert(!analysis.metrics.some(item => item.name === 'Listening concentration'));
+    const tracked = { ...rotation, rows: rotation.rows.map((row, index) => ({ ...row, plays: [40, 12, 9, 7, 5, 2][index] })) };
+    assert((await post('analyze', tracked)).metrics.some(item => item.name === 'Listening concentration' && item.value === 53));
+    assert(analysis.recommendations.every(item => item.id && item.title));
+    const relative = make(['SZA', 'Beyoncé', 'J. Cole', 'Drake', '2Pac', 'Nas', 'Wizkid']);
+    const identical = await post('compare', { profiles: [rotation, rotation] });
+    assert.equal(identical.score, 100);
+    const pair = await post('compare', { profiles: [rotation, relative] });
+    const reversed = await post('compare', { profiles: [relative, rotation] });
+    assert.equal(pair.score, reversed.score);
+    assert.deepEqual(pair.components, reversed.components);
+    assert(pair.score < identical.score && pair.sharedArtists.includes('SZA'));
+    const other = make(['Miles Davis', 'John Coltrane', 'Ella Fitzgerald', 'Queen', 'Metallica']);
+    const sorted = await post('match', { profile: rotation, candidates: [other, relative, rotation] });
+    assert.deepEqual(sorted.matches.map(item => item.index), [2, 1, 0]);
+    const veryThin = make([], { rows: Array.from({ length: 5 }, (_, i) => ({ kind: 'song', title: 'Unlisted title ' + i, artist: 'Single unlisted artist' })) });
+    const limited = await post('analyze', veryThin);
+    assert.equal(limited.overall, null);
+    assert.equal((await post('compare', { profiles: [veryThin, rotation] })).score, null);
+
+    await post('analyze', make(['2Pac', 'Tupac', 'Drake', 'Nas', 'SZA']), 400);
+    await post('analyze', { ...rotation, rawHistory: [] }, 400);
+    await post('analyze', { ...rotation, rows: [{ kind: 'artist', title: 'SZA', plays: -1 }] }, 400);
+    await post('recognize', { rows: Array.from({ length: 101 }, (_, i) => ({ kind: 'artist', title: String(i) })) }, 400);
+    await post('match', { profile: rotation, candidates: [] }, 400);
+    await post('analyze', '', 400, true);
+    await post('analyze', '{', 400, true);
+    await post('analyze', 'x'.repeat(1024 * 1024 + 20), 413, true);
+    await post('analyze', '{}', 415, true, 'text/plain');
+    console.log(`Aux DNA fixtures passed: aliases, ambiguity, unknown retention, local parsing, deterministic metrics, privacy schema, symmetry, matching, and rejection. Fixture similarity: self ${identical.score}, partial ${pair.score}, distant ${sorted.matches.at(-1).score}.`);
+  } finally {
+    server.close();
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });
