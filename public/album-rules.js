@@ -1,8 +1,12 @@
 'use strict';
 
 const AlbumRules = (() => {
-  const budgets = { Independent: 40, Established: 65, 'Major Label': 100, Superstar: 150, Sandbox: Infinity };
-  const budgetFor = name => name === 'Unlimited' ? Infinity : budgets[name];
+  const budgets = { Independent: 60, Established: 78, 'Major Label': 100, Superstar: 150, Sandbox: Infinity };
+  const budgetNames = { Easy: 'Independent', Normal: 'Established', Hard: 'Major Label', Expert: 'Superstar', Unlimited: 'Sandbox' };
+  const budgetLabels = { Independent: 'Easy · Independent', Established: 'Normal · Established',
+    'Major Label': 'Hard · Major Label', Superstar: 'Expert · Superstar', Sandbox: 'Sandbox' };
+  const normalizeBudget = name => typeof name === 'string' && Object.hasOwn(budgetNames, name) ? budgetNames[name] : name;
+  const budgetFor = name => budgets[normalizeBudget(name)];
   const lengths = Array.from({ length: 26 }, (_, i) => i + 5);
   const presets = { EP: [5, 7], 'Short album': [8, 11], 'Standard album': [12, 16],
     'Extended album': [17, 22], 'Double album': [23, 30], Custom: [5, 30] };
@@ -97,15 +101,18 @@ const AlbumRules = (() => {
   const fame = { 'Very mainstream': 7, 'Low-key mainstream': 3, Regional: 1, Emerging: 0, Underrated: 0 };
   function artistCost(artist, feature = false) {
     const commercial = Math.max(0, artist.ratings['Commercial appeal'] - 60);
-    const craft = Math.max(...Object.entries(artist.ratings).filter(([key]) => key !== 'Commercial appeal').map(([, rating]) => rating));
-    return Math.round(feature ? 2 + commercial * .26 + (fame[artist.popularity] ?? 0) * .45 + (craft >= 94 ? 1 : 0) :
-      6 + commercial * .72 + (fame[artist.popularity] ?? 0) + (craft >= 94 ? 1 : 0));
+    const specialist = ['Lyricism', 'Melody', 'Storytelling', 'Emotion', 'Production', 'Live performance']
+      .some(key => artist.ratings[key] >= 94);
+    const bookingTier = fame[artist.popularity] ?? 0;
+    const value = bookingTier < 7 ? Math.min(4, Math.max(0, (24 - commercial) / 3)) : 0;
+    return Math.round(feature ? 2 + commercial * .26 + bookingTier * .45 + Number(specialist) - value / 2 :
+      6 + commercial * .72 + bookingTier + Number(specialist) - value);
   }
   function producerCost(producer, contract = 'Executive') {
     const single = Math.max(1, Math.round(producer.cost / 20));
     if (contract === 'Single track') return single;
-    if (contract === 'Five-track package') return Math.round(single * 2.15 + 2);
-    return Math.round(single * 2.6 + 1);
+    if (contract === 'Five-track package') return Math.max(single + 1, Math.round(single * 1.85 + 1));
+    return Math.max(4, Math.round(single * (single <= 4 ? 2.3 : 2.6) + 1));
   }
   const producerPlan = (project, id) => project.producerContracts?.[id] ?? (project.executive === id ? 'Executive' : 'Five-track package');
   const featurePlan = (project, id) => project.featureContracts?.[id] ?? 'Single song';
@@ -123,7 +130,8 @@ const AlbumRules = (() => {
       Lead: lead ? artistCost(lead) : 0,
       Producers: discount(project, producers.reduce((sum, producer) => sum + producerCost(producer, producerPlan(project, producer.id)), 0)),
       Features: project.features.reduce((sum, id) => sum + (catalog.artists.has(id) ? featureCost(catalog.artists.get(id), featurePlan(project, id)) : 0), 0),
-      Recording: basicRecording(project.tracks.length) + project.tracks.reduce((sum, track) => sum + track.investment, 0),
+      Recording: basicRecording(project.tracks.length),
+      'Track upgrades': project.tracks.reduce((sum, track) => sum + track.investment, 0),
       'Mixing & mastering': basicMix(project.tracks.length),
       'Cover production': project.tracks.length ? requiredArtwork : 0,
       Marketing: project.marketing, Video: project.video, Artwork: project.artwork,
@@ -351,7 +359,7 @@ const AlbumRules = (() => {
       release: 'Independent grassroots release', expansion: 'Serve the core', cover: 'Amethyst', event: '' };
   }
 
-  return { budgets, budgetFor, lengths, presets, producerPlans, featurePlans, foundation, challenges, audiences, directions, purposes, releases, campaigns, expansions,
+  return { budgets, budgetFor, normalizeBudget, budgetLabels, lengths, presets, producerPlans, featurePlans, foundation, challenges, audiences, directions, purposes, releases, campaigns, expansions,
     traits, palettes, trim, round, mean, weight, credits, genresFor, artistCost, producerCost, featureCost, producerPlan, featurePlan, licensed, canUse, budgetStatus, spending, totalCost,
     corePriorities, trackProjection, trackAppeal, projectAlbum, recommendedDirection, newProject, generatedTracks };
 })();

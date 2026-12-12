@@ -161,7 +161,7 @@
     const settings = setupDefaults ?? { challenge: keys(r.challenges)[0], budget: 'Independent', length: 15,
       genres: categories.genres.filter(genre => genre !== 'All genres'), era: 'All Time',
       popularity: 'Balanced mix', players: ['Executive 1'], cpus: 1, voting: false, events: true };
-    const budgetName = settings.budget === 'Unlimited' ? 'Sandbox' : settings.budget;
+    const budgetName = r.normalizeBudget(settings.budget);
     let preset = keys(r.presets).find(key => settings.length >= r.presets[key][0] && settings.length <= r.presets[key][1]);
     const trackCount = choose(r.lengths, settings.length, value => { scout.length = Number(value); });
     const changePreset = value => {
@@ -237,7 +237,7 @@
       savedProject, archive,
       grid(panel('The brief',
         field('Album challenge', choose(keys(r.challenges), scout.challenge, set('challenge'))),
-        field('Fictional budget', choose(options(keys(r.budgets), name => `${name} · ${r.credits(r.budgets[name])}`), scout.budget, set('budget'))),
+        field('Fictional budget', choose(options(keys(r.budgets), name => `${r.budgetLabels[name]} · ${r.credits(r.budgets[name])}`), scout.budget, set('budget'))),
         grid(field('Project preset', choose(keys(r.presets), preset, changePreset)), field('Exact track count', trackCount),
           field('Artist era', choose(categories.eras, scout.era, set('era')))),
         field('Artist popularity', choose(categories.artistPopularity, scout.popularity, set('popularity'))),
@@ -524,7 +524,7 @@
           update('event', active ? 'Studio package' : '', true);
         }))) : '';
     return grid(panel('Talent market', market),
-      node('div', 'album-stack', stage, panel('Production team', producerList, field('Producer shortlist', producerOptions), quote,
+      node('div', 'album-stack', stage, panel('Production team', text('p', 'Producer contracts cover creative work. Basic recording covers studio time, and mixing and mastering cover final delivery. Per-track upgrades are optional.'), producerList, field('Producer shortlist', producerOptions), quote,
         ...(p().producers.length ? [field('Executive producer', choose(p().producers.map(id =>
           ({ value: id, label: catalog().producers.get(id).name })), p().executive, value => update('executive', value)))] : []), event)));
   }

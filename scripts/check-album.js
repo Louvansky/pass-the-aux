@@ -135,6 +135,44 @@ async function main() {
     const changedOriginal = structuredClone(deluxeProject);
     changedOriginal.tracks[0].title = 'Changed track';
     await call('deluxe', { ...deluxe, project: changedOriginal }, 400);
+    assert.deepEqual(['Easy', 'Normal', 'Hard', 'Expert', 'Sandbox'].map(r.budgetFor), [60, 78, 100, 150, Infinity]);
+    const poppaSettings = { ...baseline, budget: 'Easy', length: 15 };
+    const poppaCatalog = projectCatalog(poppaSettings);
+    const alchemist = setup.producers.find(item => item.name === 'The Alchemist');
+    const metro = setup.producers.find(item => item.name === 'Metro Boomin');
+    for (const item of setup.producers) {
+      assert(r.producerCost(item, 'Five-track package') < 5 * r.producerCost(item, 'Single track'));
+      assert(r.producerCost(item) < 15 * r.producerCost(item, 'Single track'));
+    }
+    for (const length of [12, 15]) {
+      const settings = { ...poppaSettings, length };
+      await call('setup', settings);
+      const album = { ...build(settings, 'artist-lil-poppa'), producers: [alchemist.id], executive: alchemist.id,
+        features: ['artist-nocap', 'artist-saba', 'artist-mick-jenkins'], marketing: 5, campaignSpend: 2,
+        campaign: 'Listening parties' };
+      album.tracks = r.generatedTracks(settings, album);
+      const easy = await call('preview', { settings, project: album });
+      assert(easy.budget.discretionary >= 3);
+      assert.equal(easy.spending.Lead, 15);
+      assert.equal(easy.spending.Recording + easy.spending['Mixing & mastering'] + easy.spending['Cover production'], r.foundation(length));
+      assert.equal(easy.spending['Track upgrades'], 0);
+      assert.equal(easy.spending.Video, 0);
+      assert.equal(new Set(album.tracks.map(track => track.feature).filter(Boolean)).size, 3);
+      const expanded = { ...album, producers: [metro.id, alchemist.id], executive: metro.id, marketing: 8, video: 3 };
+      expanded.tracks = r.generatedTracks(settings, expanded);
+      await call('preview', { settings, project: expanded }, 400);
+      const normal = await call('preview', { settings: { ...settings, budget: 'Normal' }, project: expanded });
+      assert(normal.budget.discretionary >= 0 && normal.budget.discretionary <= 5);
+      await call('preview', { settings: { ...settings, budget: 'Normal' }, project: { ...expanded, video: 12 } }, 400);
+      const superstar = { ...album, lead: drake.id };
+      await call('preview', { settings, project: superstar }, 400);
+      const leanStar = build(settings, drake.id);
+      const starCost = r.totalCost(leanStar, poppaCatalog);
+      assert(starCost >= 58);
+      await call('preview', { settings, project: leanStar }, starCost <= 60 ? 200 : 400);
+      console.log(`${length} tracks: Lil Poppa Easy plan ${easy.budget.spent}/60, expanded Normal plan ${normal.budget.spent}/78, Drake with house production ${starCost}/60`);
+    }
+    assert(r.artistCost(poppaCatalog.artists.get('artist-nocap')) < r.artistCost(drake) / 2);
     const matrix = [
       ['Independent solo', 'Independent', 7, 'artist-rylo-rodriguez', 'Underground Classic', 'Underground listeners', 0, 0],
       ['Established production-first', 'Established', 12, 'artist-nocap', 'Lyrical Masterpiece', 'Hip-hop purists', 2, 0],

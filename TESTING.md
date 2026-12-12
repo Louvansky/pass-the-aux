@@ -410,3 +410,12 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 - Express checks passed for 11 genres, all budget tiers, flexible lengths, multi-single validation, producer and guest limits, oversized bodies, CPU budgets, and deluxe immutability.
 - Chrome checks passed at 1440, 390, and 320 pixels for the budget, saving, adding and cutting tracks, listening feedback, and a four-track deluxe that preserved the original release. A 390-pixel playthrough also verified a 25-track double album, bulk moods, four singles, and a same-length CPU rival.
 - Music Draft and championship regression checks passed. Deployed manual checks remain pending.
+
+## Dream Album difficulty rebalance
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DAE07 | On Easy, build a 12- or 15-track Lil Poppa album with The Alchemist as executive producer, and NoCap, Saba, and Mick Jenkins on one track each. Spend five marketing and two campaign credits. | The plans cost 55/60 and 57/60 credits. Premium track upgrades and a video can stay at zero. | Pending |
+| DAE08 | Compare the Easy Lil Poppa build with Drake at 12 and 15 tracks. | Drake with the house team costs 59 credits for 12 tracks and 61 for 15. The longer project requires a cut or a larger budget. | Pending |
+
+The local Express suite verified all five budget caps, 12- and 15-track builds, discounted contracts, separate mandatory production charges, and the expanded Normal plan at 76/78 and 78/78 credits. The existing release, scoring, voting, and deluxe validation cases passed.

@@ -33,7 +33,7 @@ function validateSetup(settings) {
   }
   const genres = validateGenres(settings);
   if (genres) return genres;
-  if (!known(rules.challenges, settings.challenge) || (!known(rules.budgets, settings.budget) && settings.budget !== 'Unlimited') ||
+  if (!known(rules.challenges, settings.challenge) || !known(rules.budgets, rules.normalizeBudget(settings.budget)) ||
       !rules.lengths.includes(settings.length) || !categories.eras.includes(settings.era) ||
       !categories.artistPopularity.includes(settings.popularity)) return 'Choose a valid challenge, budget, track count, era, and popularity.';
   if (!Array.isArray(settings.players) || !int(settings.players.length, 1, 6) ||
