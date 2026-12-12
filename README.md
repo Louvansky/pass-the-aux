@@ -231,6 +231,12 @@ Easy (Independent), Normal (Established), Hard (Major Label), and Expert (Supers
 
 All booking prices, attributes, reviews, chart positions, and audience figures are gameplay values. Producer skills are editorial ratings and credits are fictional session assignments. The catalog includes producers such as Teo Macero and Jean Hérard “Richie” Richard. [Miles Davis official archive](https://www.milesdavis.com/person/teo-macero/) · [KEMA profile](https://kemawards.com/atis/richie/)
 
+### Studio and release broadcast
+
+Successful signings call out the deal, cost, and specialty. Studio effects follow the **Reduce animation** setting and system reduced-motion preferences. **Studio sounds** enables short synthesized cues. The studio’s rollout board previews fictional buzz while the budget and creative scores continue to follow their normal rules.
+
+After release, advance from Release Night through Days 1, 3, 5, and 7. The simulated feed draws on the album’s tracks, credits, and reception. First-week performance compares sales to a fictional lead-artist benchmark based on commercial appeal. Day 7 opens the Showdown ceremony or shared-device voting. **Reveal All** skips the staged presentation while preserving voting. The retrospective puts the cover and main scores first, with review, audience, credits, budget, tracklist, and graphics in expandable sections.
+
 ### Results and audience fit
 
 - Track scores combine production (29%), replay (16%), challenge fit (16%), audience fit (13%), and execution of the track’s purpose (26%), with a direction adjustment. The attributes use artist skills, producer specialty, guest blend, mood, and recording investment with diminishing returns. Longer projects can gain reach and streams from more effective material. Repetitive sequences on long discs can cause fatigue. Sequencing rewards an intentional opener, closer, varied purposes, and transitions that bridge large energy changes.

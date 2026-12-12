@@ -419,3 +419,20 @@ Local Chrome checks at 1440, 390, and 320 pixels passed for established rivalry 
 | DAE08 | Compare the Easy Lil Poppa build with Drake at 12 and 15 tracks. | Drake with the house team costs 59 credits for 12 tracks and 61 for 15. The longer project requires a cut or a larger budget. | Pending |
 
 The local Express suite verified all five budget caps, 12- and 15-track builds, discounted contracts, separate mandatory production charges, and the expanded Normal plan at 76/78 and 78/78 credits. The existing release, scoring, voting, and deluxe validation cases passed.
+
+## Dream Album broadcast manual verification
+
+| ID | Manual steps | Expected result | Deployed status |
+| --- | --- | --- | --- |
+| DAB01 | Sign a lead, feature, and producer. Attempt an unaffordable signing. | Each completed signing shows its cost and role. A rejected offer shows the existing budget error. | Pending |
+| DAB02 | Add, remove, drag, and edit tracks. Compare the recording meter, budget, and track badges. | The tracklist keeps its existing controls, animates eligible changes, and updates progress and projections. | Pending |
+| DAB03 | Change the rollout, select a different single, and drop the album. | The simulated hype board responds to project choices. Release Night shows the cover and credits before later statistics. | Pending |
+| DAB04 | Advance to Day 1, save and reload, then advance through Day 7 and reveal the Showdown awards. | The saved broadcast resumes on Day 1. Each stage reveals the relevant commentary and figures. The ceremony ends with the winner and rationale. | Pending |
+| DAB05 | Enable reduced motion or the in-game toggle. Use Reveal All in a shared-device session. | Animations stop. Reveal All keeps the ballot flow intact, and players still cannot vote for themselves. | Pending |
+| DAB06 | Compare two albums from the retrospective. Expand the review, audience, tracklist, budget, and export controls. | Album-specific scores, credits, budget, and audience strategy are available and exports still work. | Pending |
+
+### Local verification
+
+- The existing Dream Album economy, scoring, voting, and deluxe API checks passed. Music Draft and championship regression suites passed.
+- Chrome playthroughs at 1440, 390, and 320 pixels checked signing announcements, hype, release stages, skip controls, retrospective access, PNG export, and a deluxe release. The desktop run resumed on Day 1 after reload and advanced through category awards. The phone runs used reduced motion.
+- A separate three-human 390-pixel run skipped the broadcast, inspected competing tracklists, completed voting without self-votes, and displayed tied standings. Live YouTube and deployed manual checks remain pending.
