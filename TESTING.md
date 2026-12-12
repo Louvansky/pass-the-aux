@@ -480,3 +480,14 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Review catalog matches for artist aliases, song credits, ambiguous titles, OCR typo suggestions, and unknown picks | Passed API/parser fixtures. Chrome confirmed the OCR-derived California Love credit resolves to 2Pac. | Pending manual verification |
 | Disable all external requests and inspect the review and analysis traffic | Passed in Chrome. OCR loaded its model from the local site. No POST occurred before the catalog check, and the checked requests contained normalized results without raw images, private fixture identifiers, or the real nickname. | Pending manual verification |
 | Import an actual Replay, Wrapped, YouTube Music Recap, or Last.fm screenshot, with crop/rotation as needed | Pending manual verification with real platform screenshots | Pending manual verification |
+
+## Standalone music import investigation
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Look up a public ListenBrainz profile with no credentials | Chrome previewed 75 live entries across artists, songs, and releases. Export passed the existing Aux DNA history parser. | Prototype kept separate. |
+| Look up a native public ListenBrainz playlist with no credentials | Chrome previewed 50 live tracks. Export kept order and omitted play counts. | Prototype kept separate. |
+| Read two pages of top recordings and two chunks of recent listens | Live API returned different top recordings at offsets 0 and 2. A timestamp cursor returned older listen events. | Prototype kept separate. |
+| Attempt direct browser requests, then same-origin requests through the standalone server | Direct requests hit a gateway response without CORS headers. Requests from the server with the documented application User-Agent worked. | Vercel egress and production behavior unverified. |
+| Convert an Apple Music playlist XML file | A synthetic plist fixture preserved playlist item order, passed the Aux DNA history parser, and made zero network requests. Real Mac exports still need a manual check. | Prototype kept separate. |
+| Try an unsupported provider URL in the prototype | Chrome rejected the Spotify test URL and kept the download unavailable. | Prototype kept separate. |

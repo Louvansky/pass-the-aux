@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pass the Aux · ListenBrainz import prototype</title>
+<style>
+  :root { color-scheme: dark; font: 1rem system-ui; background: #181222; color: #f4ecff; }
+  main { max-width: 45rem; margin: 3rem auto; padding: 0 1rem; }
+  form, label { display: grid; gap: .7rem; }
+  input, select, button { font: inherit; padding: .65rem; }
+  button { background: #542690; color: white; border: 1px solid #bb8cff; border-radius: .4rem; }
+  li { margin-block: .45rem; }
+</style>
+<main>
+  <h1>Preview a music import</h1>
+  <h2>ListenBrainz</h2>
+  <p>Preview your publicly shared stats or playlist. This local demo requests public data from ListenBrainz and keeps the results in memory until you download them. Apple Music files stay in your browser.</p>
+  <form>
+    <label>Username, profile URL, or public playlist URL <input id="source" maxlength="300" required></label>
+    <label>Profile period <select id="period">
+      <option value="all_time">All time</option><option value="year">Last year</option>
+      <option value="month">Last month</option><option value="week">Last week</option>
+    </select></label>
+    <button id="load">Preview music</button>
+  </form>
+  <h2>Apple Music on Mac</h2>
+  <label>Choose a playlist XML file exported from Music <input id="apple" type="file" accept=".xml,application/xml,text/xml"></label>
+  <p id="status" role="status"></p>
+  <button id="save" type="button" hidden>Download music JSON</button>
+  <ol id="results"></ol>
+</main>
+<script>
+  const apple = document.querySelector('#apple');
+  const form = document.querySelector('form');
+  const source = document.querySelector('#source');
+  const period = document.querySelector('#period');
+  const status = document.querySelector('#status');
+  const results = document.querySelector('#results');
+  const load = document.querySelector('#load');
+  const save = document.querySelector('#save');
+  const base = '/lookup/';
+  const limit = 25;
+  let rows = [];
+
+  function parseSource(value) {
+    if (!value.includes('/')) return { user: value };
+    const url = new URL(value);
+    if (url.origin !== 'https://listenbrainz.org' || url.username || url.password) {
+      throw new Error('Enter a ListenBrainz username or a listenbrainz.org link.');
+    }
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'user' && parts.length === 2) return { user: decodeURIComponent(parts[1]) };
+    if (parts[0] === 'playlist' && parts.length === 2 &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(parts[1])) {
+      return { playlist: parts[1] };
+    }
+    throw new Error('Use a ListenBrainz profile or public playlist link.');
+  }
+
+  async function get(path) {
+    const response = await fetch(base + path, {
+      credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000)
+    });
+    if (response.status === 204) return null;
+    if (response.status === 429) {
+      const retry = Number(response.headers.get('X-RateLimit-Reset-In'));
+      throw new Error(retry > 0 ? `ListenBrainz is busy. Try again in ${retry} seconds.` : 'ListenBrainz is busy. Try again shortly.');
+    }
+    if ([401, 403, 404].includes(response.status)) throw new Error('ListenBrainz could not find this public profile or playlist.');
+    if (response.status === 503) throw new Error('ListenBrainz is temporarily unavailable. Try again later or use a local export.');
+    if (!response.ok) throw new Error(`ListenBrainz returned HTTP ${response.status}. Try again later.`);
+    if (!response.headers.get('Content-Type')?.includes('application/json')) {
+      throw new Error('ListenBrainz returned a browser check or an unexpected response. Try again later.');
+    }
+    return response.json();
+  }
+
+  function musicRow(kind, title, artist, plays) {
+    if (typeof title !== 'string' || !title.trim() || title.trim().length > 120) return [];
+    return [{ kind, title: title.trim(),
+      ...(typeof artist === 'string' && artist.trim() && artist.trim().length <= 120 ? { artist: artist.trim() } : {}),
+      ...(Number.isSafeInteger(plays) && plays >= 0 ? { plays } : {})
+    }];
+  }
+
+  async function readProfile(user, range) {
+    if (!user || user.length > 100 || /[\x00-\x1f\x7f/?#\\]/.test(user) || user === '.' || user === '..') {
+      throw new Error('Enter a valid ListenBrainz username.');
+    }
+    const types = [['artists', 'artist', 'artist_name'], ['recordings', 'song', 'track_name'], ['releases', 'album', 'release_name']];
+    const groups = await Promise.all(types.map(async ([collection, kind, key]) => {
+      const data = await get(`stats/user/${encodeURIComponent(user)}/${collection}?range=${range}`);
+      return (data?.payload?.[collection] ?? []).flatMap(item =>
+        musicRow(kind, item[key], kind === 'artist' ? undefined : item.artist_name, item.listen_count));
+    }));
+    return groups.flat();
+  }
+
+  function startPreview(message) {
+    load.disabled = true;
+    apple.disabled = true;
+    save.hidden = true;
+    results.replaceChildren();
+    rows = [];
+    status.textContent = message;
+  }
+
+  function showRows(message) {
+    if (!rows.length) throw new Error('There is no usable music in this import.');
+    for (const row of rows) {
+      const item = document.createElement('li');
+      item.textContent = [row.kind, row.title, row.artist,
+        row.plays === undefined ? undefined : `${row.plays} listens`].filter(Boolean).join(' · ');
+      results.append(item);
+    }
+    save.hidden = false;
+    status.textContent = message;
+  }
+
+  function values(dict) {
+    const fields = new Map();
+    for (const key of dict?.children ?? []) {
+      if (key.tagName === 'key') fields.set(key.textContent, key.nextElementSibling);
+    }
+    return fields;
+  }
+
+  function readApple(xml) {
+    if (/<!ENTITY/i.test(xml)) throw new Error('XML entity declarations are unsupported.');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.querySelector('parsererror') || doc.documentElement.tagName !== 'plist') {
+      throw new Error('Choose a valid Music playlist XML export.');
+    }
+    const root = values(doc.documentElement.firstElementChild);
+    const tracks = values(root.get('Tracks'));
+    const playlists = [...(root.get('Playlists')?.children ?? [])].map(values);
+    const playlist = playlists.find(fields => fields.get('Playlist Items')?.childElementCount);
+    if (!playlist || playlists.filter(fields => fields.get('Playlist Items')?.childElementCount).length > 1) {
+      throw new Error('In Music, export a single playlist instead of the whole library.');
+    }
+    return [...playlist.get('Playlist Items').children].slice(0, 100).flatMap(item => {
+      const id = values(item).get('Track ID')?.textContent;
+      const track = values(tracks.get(id));
+      return musicRow('song', track.get('Name')?.textContent, track.get('Artist')?.textContent);
+    });
+  }
+
+  apple.addEventListener('change', async () => {
+    const file = apple.files[0];
+    if (!file) return;
+    startPreview('Reading this file on your device…');
+    try {
+      if (file.size > 12 * 1024 * 1024) throw new Error('Choose a file smaller than 12 MB.');
+      rows = readApple(await file.text());
+      showRows(`${rows.length} tracks in playlist order, capped at the first 100. Playlist entries have no listening counts.`);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      apple.value = '';
+      apple.disabled = false;
+      load.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    startPreview('Reading public ListenBrainz data…');
+    try {
+      const input = parseSource(source.value.trim());
+      if (input.playlist) {
+        const data = await get(`playlist/${input.playlist}`);
+        const tracks = data?.playlist?.track ?? [];
+        rows = tracks.slice(0, 100).flatMap(item => musicRow('song', item.title, item.creator));
+      } else {
+        rows = await readProfile(input.user, period.value);
+      }
+      showRows(input.playlist
+        ? `${rows.length} tracks in playlist order, capped at the first 100. Playlist entries have no listening counts.`
+        : `${rows.length} ranked entries, up to ${limit} per category, based on recorded ListenBrainz activity.`);
+    } catch (error) {
+      status.textContent = error instanceof TypeError ? 'ListenBrainz could not be reached from this browser. Try later or use a local export.' : error.message;
+    } finally {
+      apple.disabled = false;
+      load.disabled = false;
+    }
+  });
+
+  save.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'listenbrainz-music.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+</script>
+</html>
