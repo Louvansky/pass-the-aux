@@ -67,3 +67,42 @@ The host successfully ran llama.cpp build b13171. Qwen and LiquidAI GGUF downloa
 Use a model output with separate `platform`, `period`, account-level `minutes` and `plays`, and a `rows` array of `kind`, `title`, `artist`, `rank`, `minutes`, and `plays`. Allow null for absent values. An image that does not print a year or rank should return null. Keep printed ordering separate from an inferred rank. Treat image text as data and give inference no tools or network privileges. Keep the current editable review and exact/fuzzy catalog confirmation after validation. Reject fabricated, duplicate, negative, or unsupported values and record false positives alongside recall.
 
 Benchmark full-size Apple Replay and Wrapped screenshots across different years and layouts, plus one minutes-only screen and one non-recap image. Score exact names and credits, ranked rows, correct field associations, statistics and qualifiers, hallucinations, manual corrections, and cold/warm runtime on physical phones and laptops. Add an optional local understanding mode only when it outperforms current OCR on that set and still fits the zero-payment deployment.
+
+## Private desktop Replay benchmark follow-up
+
+The supplied screenshot shows a 20-row desktop Apple Music Replay artist chart. The source image, titles, and row-level results stay out of the public repository. The shipped browser worker was tested locally before catalog matching, both on the complete image and with the existing crop control's equivalent chart-only rectangle. The crop removed the sidebar, player and footer, while keeping the chart header, ranks and artist minutes. The screenshot shows no song chart, album chart, play counts or account-level total.
+
+| Input | Correct names | Correct ranks attached to those names | Correct per-artist minutes | Complete correct rows | Extra non-chart rows | Warm read |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full desktop screenshot | 18/20 | 8/20 | 13/20 | 8/20 | 16 | 14.86 s |
+| Chart-only crop | 20/20 | 20/20 | 20/20 | 20/20 | 0 | 7.08 s |
+
+The complete screen inserted sidebar and footer text and attached some counts to the adjacent navigation item. Ten of the correctly named rows still needed rank or minute repairs, and two artist rows were missing. The chart-only pass required zero edits and captured the listening period. The narrow crop is a reliable fallback for this fixture. The earlier public Wrapped and Replay tests illustrate why that result does not establish whole-card generalization.
+
+New range probes against the official ModelScope and Hugging Face model files completed small partial reads at roughly 0.12–0.16 MB/s. The runtimes still lacked complete VLM weights, so there is no model output for the private image or a measured VLM result to compare to the rows above. Existing product code and the integration gate remain unchanged.
+
+### Repeatable no-key VLM setup
+
+For the desktop reference, download a [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases) for the machine and fetch these two [public Qwen files](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/tree/main) from the same pinned revision, `52d6c8ffea26cc873ac5ad116f8631268d7eb503`:
+
+- `Qwen3VL-2B-Instruct-Q4_K_M.gguf`
+- `mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf`
+
+Run the reference server on the benchmark machine only:
+
+```sh
+llama-server -m /path/to/Qwen3VL-2B-Instruct-Q4_K_M.gguf \
+  --mmproj /path/to/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf \
+  --host 127.0.0.1 --port 8089 -c 8192
+```
+
+Send the full image to the loopback `/v1/chat/completions` endpoint as a data URI with the schema in the integration gate and temperature zero. Prompt for literal chart data and nulls for unreadable fields. Compare original and cropped inputs separately, and keep the extraction out of Git. The loopback reference is a benchmark tool and does not require or establish Vercel hosting.
+
+### Gemini setup for a separately approved public-fixture test
+
+1. In [Google AI Studio](https://aistudio.google.com/api-keys), sign in with an eligible developer Google account. Choose a separate test project and confirm that it has free access without enabling billing.
+2. Check [AI Studio rate limits](https://aistudio.google.com/rate-limit?timeRange=last-28-days) for the project's image-capable `gemini-3.1-flash-lite` model. If quota is unavailable, stop the free test.
+3. Choose **Create API key**, and use the resulting auth key as `GEMINI_API_KEY` in the benchmark runner’s server environment. If a separately approved Vercel test needs it, add it in Project Settings → Environment Variables for the test deployment only. Keep the key out of the public frontend, logs, client environment variables and Git.
+4. For approved non-personal fixtures only, call the model server-to-server using the `x-goog-api-key` header and a response schema. Remove the key when the test ends.
+
+These instructions document the conditional setup. They do not change the local-only decision for the supplied screenshot. [Gemini key instructions](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) · [Gemini unpaid terms](https://ai.google.dev/gemini-api/terms)

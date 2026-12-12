@@ -509,3 +509,10 @@ The local Express suite verified all five budget caps, 12- and 15-track builds, 
 | Compare the same seven fixtures using native macOS Vision and the current recap parser | Run completed. Recovered all five artists on the full Wrapped artist card, with four printed ranks. Other Replay fields were mixed. | Native research only |
 | Probe the browser's on-device language model for image input | WebGPU adapter available in local Chrome. Chrome Prompt API reported image input unavailable. | Research only |
 | Attempt local instruction-following model inference | llama.cpp executable ran and Transformers.js installed. Interrupted downloads and incomplete weights blocked Qwen, SmolVLM, and LiquidAI accuracy runs. No images were submitted to hosted inference. | Research only |
+
+### Private desktop Replay follow-up
+
+| Case | Local result | Vercel result |
+| --- | --- | --- |
+| Run the shipped browser screenshot reader on a private 20-row Replay artist chart | Full image produced 18 correct names, 8 correct associated ranks, and 13 correct associated minute values. Crop reproduced all 20 complete rows. Only aggregate metrics were retained in the repo. | Research only |
+| Retry credential-free VLM delivery | Public model range probes worked, but no complete model reached local inference. No claim of VLM accuracy and no screenshot sent to hosted inference. | Research only |
