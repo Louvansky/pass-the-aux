@@ -164,3 +164,8 @@
 .dna-id-stamp strong { font-size: clamp(1.7rem, 5vw, 3.5rem); color: var(--card-accent); }
 .dna-roast-line, .dna-flag { border-inline-start: 4px solid #d191ff; padding: .8rem; background: #231634; display: grid; gap: .5rem; }
 .dna-roast-line h3 { font-size: clamp(1.2rem, 4vw, 2rem); }
+
+.dna-court-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem 1rem; }
+.dna-court-score { font-size: clamp(3rem, 12vw, 7rem); line-height: 1; color: #ffe5a6; }
+.dna-verdict { margin-block: .4rem; --medal: 42; }
+@media (prefers-reduced-motion: no-preference) { .dna-court-score, .dna-verdict { animation: dna-medal-in .6s ease-out both; } }

@@ -34,7 +34,11 @@ const AuxDNAShare = (() => {
     }
     const name = toggle('Include my nickname');
     const stats = toggle('Include selected listening details');
-    const rowContent = () => [...card.rows, ...(stats.checked.checked ? card.privateRows ?? [] : [])];
+    const rowContent = () => [
+      ...(card.sample ? ['Fictional demo'] : []),
+      ...(stats.checked.checked ? card.privateRows ?? [] : []),
+      ...(stats.checked.checked && card.replacePublicRows ? [] : card.rows),
+    ];
     const score = () => card.score != null && (!card.privateScore || stats.checked.checked) ? card.score + '/100' : '';
     function updateText() {
       textVersion.value = ['PASS THE AUX / AUX DNA', name.checked.checked ? card.nickname : '', card.title, card.subtitle,

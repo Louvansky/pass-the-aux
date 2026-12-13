@@ -601,3 +601,9 @@ The local API suite verified symmetric friend scoring, shared albums and subgenr
 ### Aux DNA social cards and roast
 
 Local Chrome at 390 px verified the identity card, portrait preview, explicit nickname and listening-detail sharing, and a context-based roast with switchable intensity and visible receipts. Native sharing remains device-dependent and was not exercised.
+
+### Aux DNA social rooms
+
+Local Chrome at 390 px with reduced motion and external requests blocked opened three fictional sample profiles without uploading music. The browser completed a 15-question Replay quiz with answers revealed after each choice and confirmed the saved score. It completed Aux Court with a separate split jury, the three-profile award ceremony, and friend compatibility. This was viewport emulation. Physical-device and deployed checks remain pending.
+
+The Node social fixture verified quiz evidence and recap boundaries, roast counts, exclusion of limited-evidence Court metrics, and shared group trophies for tied scores. The existing Aux DNA API suite also passed.

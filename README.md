@@ -300,3 +300,5 @@ The Aux DNA reveal has ten chapters. Skip to the complete profile at any point o
 Explore **Your Alternate Universe** for catalog-backed discovery routes. Save a profile under successive comparable dates (YYYY or YYYY-MM) to compare listening periods. The app keeps up to eight compact fingerprint snapshots with that profile on the device. Sanitized friend exports include music picks and ranking evidence and omit the nickname, original recap labels, and play or minute counts.
 
 The Official Aux Identity Card and Roast My Rotation offer square and portrait cards. Nickname and detailed listening evidence are off by default in exported cards. On browsers with native sharing, the Share button opens the device share sheet.
+
+Open **Try With Sample Data** in Aux DNA for three clearly labeled fictional rotations. **Aux Court** compares selected categories supported by both profiles and optionally records a separate shared-device jury verdict. **Guess My Replay** offers 5, 10, or 15 questions when enough comparable chart evidence exists and saves scores on the device. **Friend Group Aux Awards** requires three profiles and can include a separate audience vote.

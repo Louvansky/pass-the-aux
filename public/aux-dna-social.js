@@ -76,6 +76,17 @@ const AuxDNASocial = (() => {
     };
     for (const group of groups.values()) {
       const kind = group[0].kind;
+      const ranked = order(group, 'rank');
+      const threshold = kind === 'artist' ? 20 : kind === 'song' ? 100 : 0;
+      if (threshold) {
+        const inside = ranked.filter(row => row.rank <= threshold).slice(-3);
+        const outside = ranked.filter(row => row.rank > threshold).slice(0, 3);
+        inside.forEach((row, i) => {
+          const other = outside[i % outside.length];
+          if (other) add(`Which ${kind} made my top ${threshold}?`, row, other,
+            `${row.title} ranked #${row.rank}. ${other.title} ranked #${other.rank}.`);
+        });
+      }
       for (const field of kind === 'artist' ? ['minutes', 'rank'] : ['plays', 'rank']) {
         const sorted = order(group, field);
         for (let i = 0; i < Math.min(sorted.length, 35); i++) for (const b of sorted.slice(i + 1, i + 4)) {
