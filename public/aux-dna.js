@@ -821,6 +821,53 @@
     return node('div', 'dna-stack', cards, actions(next));
   }
 
+  function identityCard(record, story) {
+    const data = record.analysis;
+    const identity = data.archetypes[0]?.name ?? 'Your Aux Identity';
+    const verdict = story.twist?.lines[0] ?? 'Your rotation is ready for another spin.';
+    const card = node('article', 'dna-id-card', text('small', 'OFFICIAL AUX IDENTITY CARD'), text('h2', identity),
+      text('strong', record.profile.nickname), text('p', story.reputation),
+      node('div', 'dna-id-stamp', text('strong', data.overall ?? '—'), text('small', 'TASTE RATING')),
+      ...(data.spotlight ? [artTile(data.spotlight)] : []),
+      text('p', data.topArtists.slice(0, 3).join(' · ')),
+      ...(story.trait ? [text('p', 'Signature · ' + story.trait)] : []), text('p', verdict));
+    card.dataset.palette = story.theme;
+    return node('div', 'dna-stack', card, AuxDNAShare.control({
+      label: 'Share identity card', title: identity, subtitle: story.reputation, nickname: record.profile.nickname,
+      theme: story.theme, score: data.overall, privateScore: true,
+      rows: [...(story.trait ? ['Signature · ' + story.trait] : []), 'Issued by Pass the Aux'],
+      privateRows: [data.topArtists.slice(0, 3).join(' · '), verdict].filter(Boolean),
+    }));
+  }
+
+  function roastRoom(record) {
+    const story = AuxDNASocial.rotation(record.profile, record.analysis);
+    const intensity = select([{ value: '0', label: 'Friendly' }, { value: '1', label: 'Group Chat' },
+      { value: '2', label: 'No Mercy' }], '0');
+    const output = node('div', 'dna-stack');
+    function render() {
+      const voices = story.bits.map(({ category, evidence, lines }) =>
+        node('article', 'dna-roast-line', text('small', category), text('h3', lines[Number(intensity.value)]),
+          fold('Show receipts', text('p', evidence))));
+      output.replaceChildren(...(voices.length ? voices : [text('p', 'Add counted songs or artist minutes to give the roast some receipts.')]),
+        ...(voices.length ? [AuxDNAShare.control({ label: 'Share roast card', title: 'Roast My Rotation',
+          subtitle: intensity.selectedOptions[0].textContent, theme: story.theme, nickname: record.profile.nickname,
+          score: null, rows: ['The group chat has entered the booth.'],
+          privateRows: story.bits.slice(0, 5).map(item => item.lines[Number(intensity.value)]) })] : []));
+    }
+    intensity.addEventListener('change', render);
+    render();
+    show(title('Roast My Rotation', 'Choose how loud the group chat gets.'), panel('Pick the intensity',
+      field('Roast intensity', intensity), output), actions(action('Back to profile', () => profileView(record))));
+  }
+
+  function rotationFlags(story) {
+    const flags = story.bits.filter(item => ['Catalog addiction', 'Most overplayed song', 'Unexpected turn', 'Comfort zone', 'Feature obsession'].includes(item.category));
+    return flags.length ? flags.map(item => node('article', 'dna-flag',
+      text('strong', ['Catalog addiction', 'Unexpected turn', 'Feature obsession'].includes(item.category) ? 'Green flag' : 'Red flag'),
+      text('p', item.lines[0]), text('small', item.evidence))) : [text('p', 'More counted or catalog-tagged music will unlock rotation flags.')];
+  }
+
   function profileView(record) {
     const data = record.analysis;
     const message = alertBox();
@@ -839,10 +886,7 @@
       if (store(next)) { message.textContent = 'Saved on this device.'; save.disabled = true; }
       else message.textContent = 'Local storage could not save this profile.';
     }, 'dna-primary');
-    const share = AuxDNAShare.control({
-      title: data.archetypes[0]?.name ?? 'Your Aux DNA', subtitle: data.genres[0]?.name ?? 'Music fingerprint',
-      score: data.overall, rows: (data.awards ?? []).slice(0, 6).map(item => item.glyph + '  ' + item.name),
-    });
+    const story = AuxDNASocial.rotation(record.profile, data);
     const motion = checkbox(skipReveal());
     motion.addEventListener('change', () => {
       try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* Keep the active view usable. */ }
@@ -852,12 +896,15 @@
     const hero = node('header', 'dna-results-hero',
       node('div', 'dna-stack', text('small', 'AUX DNA · ' + record.profile.source), text('h1', data.archetypes[0]?.name ?? 'Your Rotation'),
         text('p', record.profile.nickname + (record.profile.period ? ' · ' + record.profile.period : '')),
-        ...(data.commentary.length ? [text('p', data.commentary[0])] : [])),
+        ...(story.twist ? [text('p', story.twist.lines[1])] : data.commentary.length ? [text('p', data.commentary[0])] : [])),
       ...(spotlight ? [node('div', 'dna-results-spotlight',
         artTile(spotlight),
         text('small', 'Rotation spotlight'), text('strong', spotlight.title))] : []));
     hero.dataset.palette = data.genres[0]?.name === 'R&B' ? 'rose' : data.genres[0]?.name === 'Afrobeats' ? 'gold' : 'violet';
-    show(hero, grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
+    show(hero, actions(action('Roast My Rotation', () => roastRoom(record), 'dna-primary')),
+      panel('Official Aux Identity Card', identityCard(record, story)),
+      fold('Musical red and green flags', ...rotationFlags(story)),
+      grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
         text('p', 'A just-for-fun score based on the listening patterns you shared.'))),
       panel('Musical fingerprint', fingerprintView(data)),
       panel('What stands out', personalityView(data)),
@@ -891,7 +938,7 @@
       fold('How the taste rating works', ...data.components.map(item => meter(item.name, item.value)),
         text('p', 'Averages available artist variety, catalog exploration, and genre breadth on an entertainment scale. Each contributes once.'),
         text('p', 'Artist loyalty and Preference Alignment describe separate behaviors. Discovery and consistency over time require comparable listening periods. Community rarity is unavailable.')),
-      share, actions(action('Back to Aux DNA', landing)));
+      actions(action('Back to Aux DNA', landing)));
   }
 
   function library() {

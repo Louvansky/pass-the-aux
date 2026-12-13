@@ -1,0 +1,119 @@
+'use strict';
+
+const AuxDNASocial = (() => {
+  const count = value => value.toLocaleString('en-US');
+  const title = row => [row.title, row.artist].filter(Boolean).join(' · ');
+  const order = (rows, field) => rows.filter(row => Number.isFinite(row[field])).sort((a, b) =>
+    field === 'rank' ? a.rank - b.rank : b[field] - a[field]);
+  const metrics = analysis => new Map((analysis.fingerprint?.characteristics ?? []).filter(item =>
+    item.value != null && !['Limited', 'Unavailable'].includes(item.confidence)).map(item => [item.name, item.value]));
+
+  function rotation(profile, analysis) {
+    const artists = profile.rows.filter(row => row.kind === 'artist');
+    const songs = profile.rows.filter(row => row.kind === 'song');
+    const [lead, runner] = order(artists, 'minutes');
+    const [track, next] = order(songs, 'plays');
+    const genre = analysis.genres[0];
+    const side = analysis.genres[1];
+    const supporters = new Map();
+    for (const song of songs) {
+      const credit = song.artist?.trim();
+      if (credit) {
+        if (!supporters.has(credit)) supporters.set(credit, new Set());
+        supporters.get(credit).add(song.title);
+      }
+    }
+    const [deep, depth] = [...supporters].sort((a, b) => b[1].size - a[1].size)[0] ?? [];
+    const [feature, featureCount] = [...supporters].filter(([name]) => /[,;&]|\s+x\s+/i.test(name))
+      .sort((a, b) => b[1].size - a[1].size)[0] ?? [];
+    const bits = [];
+    const add = (category, evidence, friendly, chat, mercy) => bits.push({ category, evidence, lines: [friendly, chat, mercy] });
+    if (lead && lead.minutes > 0 && (!runner || lead.minutes > runner.minutes)) add('Artist obsession', `${lead.title} led reported minutes with ${count(lead.minutes)}.`,
+      `${lead.title} definitely got the front seat.`, `${lead.title} got ${count(lead.minutes)} minutes. Put them on the family plan.`,
+      `${count(lead.minutes)} minutes for ${lead.title}. At this point the aux has a residency contract.`);
+    if (track && track.plays > 0 && (!next || track.plays > next.plays)) add('Most overplayed song', `${track.title} led counted songs with ${count(track.plays)} plays.`,
+      `“${track.title}” deserved its encore.`, `You gave “${track.title}” ${count(track.plays)} encores. The opening act is still waiting.`,
+      `“${track.title}” clocked ${count(track.plays)} plays. That repeat button wants workers’ comp.`);
+    if (lead && track?.artist && !track.artist.toLowerCase().includes(lead.title.toLowerCase())) add('Plot twist', `${lead.title} led minutes. “${track.title}” by ${track.artist} led counted songs.`,
+      `${lead.title} took the artist crown. ${track.artist} took the single.`, `${track.artist} walked off with the song trophy at ${lead.title}’s award show.`,
+      `You booked ${lead.title} to headline and gave the whole encore to ${track.artist}. Tremendous scheduling.`);
+    if (depth?.size >= 3) add('Catalog addiction', `${deep} appears as the exact credit on ${depth.size} distinct song titles.`,
+      `You went beyond the singles with ${deep}.`, `${depth.size} different ${deep} songs. That’s a syllabus.`,
+      `${deep} released a catalog and you took it as a personal assignment.`);
+    if (featureCount?.size >= 2) add('Feature obsession', `${feature} share ${featureCount.size} exact song credits.`,
+      `${feature} work well together in your rotation.`, `${feature} are basically a package deal on your aux.`,
+      `Book ${feature} separately challenge: failed ${featureCount.size} times.`);
+    if (genre?.value >= 65) add('Comfort zone', `${genre.value}% of genre-tagged weight went to ${genre.name}.`,
+      `${genre.name} is your home base.`, `The aux took one look at ${genre.name} and renewed the lease.`,
+      `${genre.name} took ${genre.value}% of your tagged rotation and still asked for extra legroom.`);
+    if (side && side.value >= 8) add('Unexpected turn', `${side.name} makes up ${side.value}% of tagged listening behind ${genre.name}.`,
+      `${side.name} is the surprise second act.`, `${genre.name} hosted the party. ${side.name} showed up and took over a room.`,
+      `Your ${genre.name} aux was so sure of itself until ${side.name} showed up with a guest list.`);
+    const trait = [...metrics(analysis)].filter(([name]) => /storytelling|melodic|lyrical|energy|emotional/i.test(name))
+      .sort((a, b) => b[1] - a[1])[0]?.[0];
+    const twist = bits.find(item => item.category === 'Plot twist') ?? bits.find(item => item.category === 'Unexpected turn') ?? bits[0];
+    return { bits, trait, twist, reputation: depth?.size >= 5 ? 'Catalog Regular' : side?.value >= 18 ? 'Wildcard on the Aux' :
+      genre?.value >= 65 ? 'Scene Captain' : bits.length ? 'Rotation With Receipts' : 'Rookie on the Aux',
+    theme: genre?.name === 'R&B' ? 'rose' : ['Afrobeats', 'Haitian Kompa'].includes(genre?.name) ? 'gold' :
+      trait === 'Storytelling appreciation' ? 'teal' : 'violet' };
+  }
+
+  function questions(rows, random = Math.random) {
+    const groups = new Map();
+    for (const row of rows) {
+      const key = JSON.stringify([row.kind, row.recap ?? '']);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const result = [];
+    const seen = new Set();
+    const add = (prompt, a, b, evidence) => {
+      if (title(a) === title(b)) return;
+      const key = JSON.stringify([title(a), title(b)].sort());
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push({ prompt, choices: random() < .5 ? [title(a), title(b)] : [title(b), title(a)], answer: title(a), evidence });
+    };
+    for (const group of groups.values()) {
+      const kind = group[0].kind;
+      for (const field of kind === 'artist' ? ['minutes', 'rank'] : ['plays', 'rank']) {
+        const sorted = order(group, field);
+        for (let i = 0; i < Math.min(sorted.length, 35); i++) for (const b of sorted.slice(i + 1, i + 4)) {
+          const a = sorted[i];
+          if (a[field] === b[field]) continue;
+          add(field === 'rank' ? `Which ${kind} ranked higher?` : field === 'plays' ? 'Which pick did I play more?' : 'Who had more listening minutes?',
+            a, b, `${a.title}: ${a[field]} · ${b.title}: ${b[field]} ${field}`);
+        }
+      }
+    }
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  }
+  const courtCategories = ['Catalog depth', 'Artist variety', 'Genre diversity', 'International rotation',
+    'Underground appreciation', 'Mainstream familiarity', 'Melodic preferences', 'Storytelling appreciation',
+    'Artist loyalty', 'Musical versatility'];
+  function court(left, right) {
+    const a = metrics(left), b = metrics(right);
+    return courtCategories.filter(name => a.has(name) && b.has(name)).map(name => ({
+      name, left: a.get(name), right: b.get(name), winner: Math.sign(a.get(name) - b.get(name)),
+    }));
+  }
+  function groupAwards(records) {
+    const titles = new Map([['Catalog depth', 'The Catalog Professor'], ['Mainstream familiarity', 'The Biggest Hit Merchant'],
+      ['Underground appreciation', 'The Underground Plug'], ['International rotation', 'The International DJ'],
+      ['Artist loyalty', 'The Most Loyal Fan'], ['Genre diversity', 'The Group’s Musical Wildcard'],
+      ['Musical versatility', 'The Road Trip DJ'], ['Artist variety', 'The Open Invite']]);
+    const assessed = records.map(record => ({ name: record.profile.nickname, metrics: metrics(record.analysis) }));
+    return [...titles].flatMap(([metric, award]) => {
+      const eligible = assessed.filter(row => row.metrics.has(metric));
+      if (eligible.length < 3) return [];
+      const best = Math.max(...eligible.map(row => row.metrics.get(metric)));
+      return [{ award, metric, value: best, assessed: eligible.length, winners: eligible.filter(row => row.metrics.get(metric) === best).map(row => row.name) }];
+    });
+  }
+  return { rotation, questions, court, groupAwards };
+})();
+if (typeof module !== 'undefined') module.exports = AuxDNASocial;

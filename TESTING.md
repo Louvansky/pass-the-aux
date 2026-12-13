@@ -597,3 +597,7 @@ Local Chrome at 390 px with reduced motion and external traffic blocked imported
 ### Aux DNA flagship stage 4
 
 The local API suite verified symmetric friend scoring, shared albums and subgenres, exclusion of absent comparison categories, and catalog-backed discovery picks outside the submitted artist list. Self comparison was 100, the partial fixture 40, and the distant fixture 10. At 390 px in local Chrome, two synthetic saved profiles went through period history, alternate discovery routes, sanitized JSON download, friend comparison, and a personalized face-off. The downloaded JSON used a generic nickname and omitted play and minute counts. Production and physical-device checks remain pending.
+
+### Aux DNA social cards and roast
+
+Local Chrome at 390 px verified the identity card, portrait preview, explicit nickname and listening-detail sharing, and a context-based roast with switchable intensity and visible receipts. Native sharing remains device-dependent and was not exercised.

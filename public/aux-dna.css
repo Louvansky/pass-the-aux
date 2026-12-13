@@ -147,3 +147,20 @@
 }
 #aux-dna.dna-quiet *, #aux-dna.dna-quiet *::before, #aux-dna.dna-quiet *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .dna-reveal .dna-trophy { animation: none; } }
+
+.dna-id-card {
+  --card-accent: #ddb2ff;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .65rem;
+  align-items: center; padding: clamp(1rem, 5vw, 3rem); border: 2px solid var(--card-accent); border-radius: 1.25rem;
+  background: radial-gradient(ellipse at 95% -10%, color-mix(in srgb, var(--card-accent) 42%, #1c1231), transparent 65%), #170f24;
+}
+.dna-id-card[data-palette="rose"] { --card-accent: #ffa8d3; }
+.dna-id-card[data-palette="gold"] { --card-accent: #ffd28b; }
+.dna-id-card[data-palette="teal"] { --card-accent: #9af5dc; }
+.dna-id-card h2 { font-size: clamp(1.9rem, 6vw, 4.75rem); line-height: .95; grid-column: 1 / -1; color: var(--card-accent); }
+.dna-id-card > p, .dna-id-card > small { grid-column: 1 / -1; }
+.dna-id-card > .result-artwork, .dna-id-card > .dna-art-fallback { width: clamp(3.5rem, 13vw, 8rem); height: auto; aspect-ratio: 1; border-radius: .9rem; }
+.dna-id-stamp { display: grid; grid-column: 2; justify-items: end; }
+.dna-id-stamp strong { font-size: clamp(1.7rem, 5vw, 3.5rem); color: var(--card-accent); }
+.dna-roast-line, .dna-flag { border-inline-start: 4px solid #d191ff; padding: .8rem; background: #231634; display: grid; gap: .5rem; }
+.dna-roast-line h3 { font-size: clamp(1.2rem, 4vw, 2rem); }
