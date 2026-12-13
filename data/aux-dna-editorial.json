@@ -1,0 +1,34 @@
+{
+  "artists": {
+    "Drake": {"melody": 0.83, "storytelling": 0.66, "emotion": 0.78, "lyricism": 0.74, "energy": 0.55},
+    "Lil Poppa": {"melody": 0.82, "storytelling": 0.83, "emotion": 0.9, "lyricism": 0.76, "energy": 0.38},
+    "YoungBoy Never Broke Again": {"melody": 0.75, "storytelling": 0.76, "emotion": 0.85, "lyricism": 0.72, "energy": 0.77},
+    "Lil Durk": {"melody": 0.77, "storytelling": 0.8, "emotion": 0.82, "lyricism": 0.77, "energy": 0.68},
+    "Rod Wave": {"melody": 0.95, "storytelling": 0.87, "emotion": 0.94, "lyricism": 0.73, "energy": 0.4},
+    "PARTYNEXTDOOR": {"melody": 0.91, "emotion": 0.84, "energy": 0.35},
+    "NoCap": {"melody": 0.8, "storytelling": 0.82, "emotion": 0.86, "lyricism": 0.89},
+    "Rylo Rodriguez": {"melody": 0.76, "storytelling": 0.9, "emotion": 0.8, "lyricism": 0.88},
+    "Kendrick Lamar": {"storytelling": 0.96, "lyricism": 0.96, "emotion": 0.8},
+    "Nas": {"storytelling": 0.95, "lyricism": 0.96},
+    "MF DOOM": {"lyricism": 0.95, "storytelling": 0.77},
+    "SZA": {"melody": 0.91, "emotion": 0.88},
+    "Burna Boy": {"melody": 0.87, "energy": 0.74},
+    "Wizkid": {"melody": 0.87, "energy": 0.59},
+    "Klass": {"melody": 0.85, "energy": 0.7},
+    "Carimi": {"melody": 0.84, "energy": 0.73},
+    "Aaliyah": {"melody": 0.87, "emotion": 0.78},
+    "D’Angelo": {"melody": 0.91, "emotion": 0.83},
+    "Taylor Swift": {"storytelling": 0.89, "melody": 0.82, "emotion": 0.84},
+    "Adele": {"melody": 0.91, "emotion": 0.94},
+    "Queen": {"melody": 0.91, "energy": 0.76},
+    "Metallica": {"energy": 0.94},
+    "Radiohead": {"emotion": 0.85, "melody": 0.76},
+    "Fela Kuti": {"energy": 0.85},
+    "Tabou Combo": {"energy": 0.8, "melody": 0.79}
+  },
+  "songs": {
+    "Drake | Slime You Out (feat. SZA)": {"melody": 0.92, "emotion": 0.85, "energy": 0.28},
+    "Lil Poppa | Ms. Barbara Grandson": {"melody": 0.8, "emotion": 0.9, "storytelling": 0.83},
+    "Kendrick Lamar | DUCKWORTH.": {"storytelling": 0.97, "lyricism": 0.94}
+  }
+}

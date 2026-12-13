@@ -128,6 +128,28 @@ async function run() {
     const tracked = { ...rotation, rows: rotation.rows.map((row, index) => ({ ...row, plays: [40, 12, 9, 7, 5, 2][index] })) };
     assert((await post('analyze', tracked)).metrics.some(item => item.name === 'Listening concentration' && item.value === 53));
     assert(analysis.recommendations.every(item => item.id && item.title));
+    const styles = [
+      ['mainstream rap', ['Drake', 'Future', 'Kendrick Lamar', 'Lil Wayne', 'Jay-Z'], 'Hip-Hop/Rap'],
+      ['melodic rap', ['Lil Poppa', 'Rod Wave', 'NoCap', 'Rylo Rodriguez', 'Lil Durk'], 'Hip-Hop/Rap'],
+      ['underground hip-hop', ['MF DOOM', 'Aesop Rock', 'El-P', 'Ka', 'billy woods'], 'Hip-Hop/Rap'],
+      ['R&B', ['SZA', 'Aaliyah', 'D’Angelo', 'Brandy', 'Toni Braxton'], 'R&B'],
+      ['Afrobeats and Kompa', ['Burna Boy', 'Wizkid', 'Davido', 'Carimi', 'Klass'], 'Afrobeats'],
+      ['rock', ['Queen', 'Metallica', 'Radiohead', 'Nirvana', 'The Beatles'], 'Rock'],
+      ['pop', ['Taylor Swift', 'Adele', 'Madonna', 'Lady Gaga', 'Britney Spears'], 'Pop'],
+      ['mixed genres', ['Drake', 'Burna Boy', 'Carimi', 'Aaliyah', 'Queen'], null],
+    ];
+    for (const [label, names, genre] of styles) {
+      const result = await post('analyze', make(names));
+      assert.equal(result.picks, 5, label);
+      assert.equal(result.fingerprint.version, 1, label);
+      if (genre) assert.equal(result.genres[0]?.name, genre, label);
+      assert(result.metrics.every(item => item.evidence && item.confidence && item.value !== 100 ||
+        item.name === 'Mainstream familiarity' || item.name === 'Underground appreciation' || item.name === 'Nostalgia'), label);
+      if (label === 'melodic rap') {
+        const narrative = result.metrics.find(item => item.name === 'Storytelling appreciation');
+        assert(narrative.value >= 70 && narrative.evidence.direct === 0, label);
+      }
+    }
     const relative = make(['SZA', 'Beyoncé', 'J. Cole', 'Drake', '2Pac', 'Nas', 'Wizkid']);
     const identical = await post('compare', { profiles: [rotation, rotation] });
     assert.equal(identical.score, 100);
@@ -143,6 +165,7 @@ async function run() {
     const limited = await post('analyze', veryThin);
     assert(Number.isInteger(limited.overall));
     assert.equal(limited.matched, 0);
+    assert.equal(limited.metrics.find(item => item.name === 'Storytelling appreciation').value, null);
     assert.equal(limited.completeness, 100);
     assert.equal(limited.metadataCounts.releaseYear, 0);
     assert.equal((await post('analyze', { ...veryThin, rows: veryThin.rows.map(({ artist, ...row }) => row) })).overall, null);

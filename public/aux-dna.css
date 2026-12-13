@@ -89,3 +89,36 @@
 .dna-ocr-summary dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .45rem 1rem; margin: 0; }
 .dna-ocr-summary dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
 .dna-ocr-summary details p { overflow-wrap: anywhere; }
+
+.dna-results-hero {
+  --dna-glow: #7032bd;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 25%);
+  align-items: end;
+  gap: clamp(1rem, 4vw, 3rem);
+  padding: clamp(1.3rem, 5vw, 4rem);
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at top right, var(--dna-glow), transparent 75%), #150d22;
+  border: 1px solid #9469bd;
+}
+.dna-results-hero[data-palette="rose"] { --dna-glow: #a03873; }
+.dna-results-hero[data-palette="gold"] { --dna-glow: #905525; }
+.dna-results-hero h1 { font-size: clamp(2.35rem, 6.5vw, 6rem); line-height: .94; overflow-wrap: anywhere; }
+.dna-results-spotlight { display: grid; gap: .4rem; min-width: 0; }
+.dna-results-spotlight img, .dna-results-spotlight .dna-art-fallback { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 1rem; }
+.dna-art-fallback { display: grid; place-items: center; background: linear-gradient(145deg, #7042a5, #241637); font-weight: 800; }
+.dna-ranked-artists { list-style: none; padding: 0; display: grid; gap: .3rem; }
+.dna-ranked-artists li { display: grid; grid-template-columns: 2rem 2.8rem minmax(0, 1fr); align-items: center; gap: .65rem; padding: .4rem; border-bottom: 1px solid #ffffff20; }
+.dna-ranked-artists img, .dna-ranked-artists .dna-art-fallback { width: 2.8rem; height: 2.8rem; object-fit: cover; border-radius: .4rem; }
+.dna-ranked-artists small { display: block; }
+.dna-mix { display: grid; gap: .5rem; }
+.dna-mix button { text-align: left; background: linear-gradient(90deg, #7146a1 var(--mix), #261a38 var(--mix)); }
+.dna-mix button[aria-pressed="true"] { outline: 2px solid #d7affe; }
+@media (max-width: 550px) {
+  .dna-results-hero { grid-template-columns: 1fr; }
+  .dna-results-spotlight { width: min(100%, 13rem); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dna-results-hero { animation: dna-results-arrive 500ms ease-out both; }
+  @keyframes dna-results-arrive { from { opacity: 0; transform: translateY(.65rem); } }
+}

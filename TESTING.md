@@ -568,3 +568,16 @@ A standalone continuation screenshot initially failed without chart context. Cha
 #### Original Apple Music Replay batch
 
 Five private screenshots spanning ranks 1–99 produced 99 retained songs in both local Chrome and the production Vercel page. The pages returned 21, 22, 22, 22, and 12 rows, with no failed screenshots, merges, rejections, or missing ranks. Two entries were flagged for review. Local analysis, viewing all results, saving, and reopening kept all 99 songs. The production check stopped at import review with all non-GET requests blocked. The screenshots stayed on the device.
+
+### Aux DNA scoring and presentation
+
+The scoring audit found that the previous storytelling and melody numbers divided one set of positive editorial tags by all observed tags. That made an untagged trait look absent. Underground appreciation measured only tagged popularity tiers. International rotation counted regional labels and versatility counted genre plus mood labels; both could hit the cap without balanced listening. Loyalty duplicated the leading artist's concentration. Genre diversity used weighted evenness, while the overall score combined multiple versions of repeat listening and rewarded region count. Exact reproduction of the historical score requires the original confirmed payload.
+
+| Local case | Observed result |
+| --- | --- |
+| Six original Replay screenshots, external requests blocked | 20 artists and 99 songs survived browser import, analysis, interactive genre selection, saving, and reopening. Two OCR rows remained flagged. |
+| Storytelling and melody on that profile | 75 and 84, each with moderate confidence. Storytelling used 49 assessed song rows and melody used 51. |
+| Other metrics on that profile | Underground 10, international rotation 50, subgenre versatility 75, artist loyalty 67, artist concentration 18, genre diversity 45, entertainment rating 87. Era metrics stayed unavailable. |
+| Contrasting API profiles | Passed mainstream rap, melodic rap, underground hip-hop, R&B, Afrobeats/Kompa, rock, pop, and mixed-genre fixtures. Uncatalogued picks stayed visible and an unsupported storytelling metric was unavailable. |
+
+Production and physical-phone presentation remain pending manual verification. The private screenshots and profile data were kept outside the repository.

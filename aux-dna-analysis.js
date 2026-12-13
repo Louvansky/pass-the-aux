@@ -17,6 +17,13 @@ const overlap = (a, b) => {
     total([...keys].map(key => Math.max(a.get(key) ?? 0, b.get(key) ?? 0)));
 };
 
+const editorial = require('./data/aux-dna-editorial.json');
+const artistEditorial = new Map(Object.entries(editorial.artists).map(([name, values]) => [canonicalArtist(name), values]));
+const songEditorial = new Map(Object.entries(editorial.songs).map(([key, values]) => [input.normalize(key), values]));
+const axes = { storytelling: 'Storytelling appreciation', melody: 'Melodic preferences', emotion: 'Emotional rotation',
+  energy: 'Energy preference', lyricism: 'Lyrical preferences' };
+const evenness = map => 1 - total([...share(map).values()].map(value => value ** 2));
+
 const knownArtists = new Map(all.filter(entry => entry.kind === 'artist').map(entry => [canonicalArtist(entry.title), entry]));
 function creditsFor(row) {
   if (row.kind === 'artist') return [row.title];
@@ -57,6 +64,8 @@ function summarize(profile) {
   const estimateBasis = rows.some(row => row.kind === 'song') ? 'song' : 'album';
   const metadataCounts = { genre: 0, mood: 0, traits: 0, releaseYear: 0, artistFallback: 0 };
   const taggedTiers = new Set();
+  const taggedRegions = new Set();
+  let taggedStyles = 0;
   const frequency = new Map();
   const kindCounts = Object.fromEntries(input.kinds.map(kind => [kind, rows.filter(row => row.kind === kind).length]));
   const frequencyEvidence = ['plays', 'minutes'].flatMap(key => ['song', 'album', 'artist'].map(kind => ({ key, kind })))
@@ -66,7 +75,11 @@ function summarize(profile) {
         same.some(row => row[key] > 0);
     });
   const { key: measure, kind: frequencyKind } = frequencyEvidence ?? {};
-  const max = Math.max(1, ...rows.map(row => row.plays ?? row.minutes ?? 0));
+  const maxima = Object.fromEntries(input.kinds.map(kind => [kind, Object.fromEntries(['minutes', 'plays'].map(unit =>
+    [unit, Math.max(1, ...rows.filter(row => row.kind === kind).map(row => row[unit] ?? 0))]))]));
+  const axisEvidence = Object.fromEntries(Object.keys(axes).map(key => [key, []]));
+  const artistChart = new Map();
+  const styles = new Map();
   const ranks = { artist: 0, song: 0, album: 0 };
   let resolved = 0;
   let taggedMoods = 0;
@@ -74,8 +87,10 @@ function summarize(profile) {
   let dated = 0;
   for (const row of rows) {
     const rank = ranks[row.kind]++;
-    const evidence = row.plays ?? row.minutes;
-    const rankWeight = profile.ranked ? 1 / Math.sqrt(rank + 1) : 1;
+    const unit = row.kind === 'artist' && row.minutes !== undefined ? 'minutes' : row.plays !== undefined ? 'plays' : 'minutes';
+    const evidence = row[unit];
+    const max = maxima[row.kind][unit];
+    const rankWeight = profile.ranked ? 1 / Math.sqrt(row.rank ?? rank + 1) : 1;
     const weight = rankWeight * (evidence > 0 ? 1 + Math.log1p(evidence) / Math.log1p(max) : 1);
     const entry = row.match;
     const artist = row.artist ?? entry?.artist?.name;
@@ -93,6 +108,21 @@ function summarize(profile) {
       if (measure && row.kind === frequencyKind) add(frequency, canonicalArtist(name), row[measure] / credits.length);
       if (row.kind === estimateBasis) add(artistEstimates, name, weight / credits.length);
     }
+    if (row.kind === 'artist') add(artistChart, credits[0], row.minutes ?? row.plays ?? rankWeight);
+    const exact = row.kind === 'song' && artist ? songEditorial.get(input.normalize(artist + ' | ' + title)) : undefined;
+    const estimates = credits.map(name => artistEditorial.get(canonicalArtist(name))).filter(Boolean);
+    for (const key of Object.keys(axes)) {
+      const values = estimates.map(item => item[key]).filter(Number.isFinite);
+      const direct = exact?.[key];
+      if (Number.isFinite(direct) || values.length) axisEvidence[key].push({
+        value: direct ?? total(values) / values.length, weight, direct: Number.isFinite(direct), kind: row.kind,
+      });
+    }
+    const subgenres = (entry ? genreEntries(entry.item) : artistEntries.flatMap(info => genreEntries(info.item)))
+      .map(tag => tag.subgenre).filter(Boolean);
+    const distinctStyles = new Set(subgenres);
+    if (distinctStyles.size) taggedStyles++;
+    for (const style of distinctStyles) add(styles, style, weight / distinctStyles.size);
     if (entry) resolved++;
     else if (artistEntries.length) metadataCounts.artistFallback++;
 
@@ -112,26 +142,30 @@ function summarize(profile) {
     if (year) { dated++; add(eras, Math.floor(year / 10) * 10 + 's', weight); }
     for (const info of artistEntries.length ? artistEntries : entry ? [entry] : []) {
       const influence = weight / (artistEntries.length || 1);
-      if (info.artist.region) add(regions, info.artist.region, influence);
+      if (info.artist.region) {
+        taggedRegions.add(row);
+        const region = /\bUS$/.test(info.artist.region) ? 'United States' : info.artist.region;
+        add(regions, region, influence);
+      }
       if (info.artist.popularity) {
-        taggedTiers.add(row.id);
+        taggedTiers.add(row);
         add(tiers, info.artist.popularity, influence);
       }
     }
   }
-  for (const genre of profile.genres) add(genres, genre, .7);
+
   // Every submitted row was validated before analysis. Duplicate rows are combined.
   const complete = 100;
-  Object.assign(metadataCounts, { mood: taggedMoods, traits: taggedTraits, releaseYear: dated, popularity: taggedTiers.size });
+  Object.assign(metadataCounts, { mood: taggedMoods, traits: taggedTraits, releaseYear: dated, popularity: taggedTiers.size, regions: taggedRegions.size, styles: taggedStyles });
   return { profile, rows, artists, items, genres, moods, eras, regions, traits, tiers, artistGroups, frequency,
     frequencyKind, measure, titles, complete, resolved, taggedMoods, taggedTraits, dated, kindCounts,
-    artistEstimates, estimateBasis, metadataCounts };
+    artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles };
 }
 
 function recommendations(model) {
   const known = new Set(model.rows.map(row => row.id));
   const liked = new Set([...model.artists.keys()].map(input.normalize));
-  const topGenres = ordered(model.genres).slice(0, 3).map(([name]) => name);
+  const topGenres = [...new Set([...ordered(model.genres).map(([name]) => name), ...model.profile.genres])].slice(0, 3);
   const topMoods = ordered(model.moods).slice(0, 3).map(([name]) => name);
   if (!topGenres.length && !topMoods.length) return [];
   const score = entry => 4 * genreEntries(entry.item).filter(tag => topGenres.includes(tag.genre)).length +
@@ -160,78 +194,100 @@ function analyze(profile) {
   const concentration = m.measure && m.frequency.size ? Math.max(...share(m.frequency).values()) : null;
   const strongestRepeat = Math.max(0, ...[...m.artistGroups.values()].map(group => group.size));
   const hits = [];
-  const addMetric = (name, value, explanation, available = true) => {
-    if (available) hits.push({ name, value: percent(value), explanation });
+  const addMetric = (name, value, explanation, observed = m.rows.length, direct = observed, denominator = m.rows.length) => {
+    const coverage = denominator ? percent(observed / denominator) : 0;
+    const confidence = observed < 3 || value == null ? 'Unavailable' :
+      observed >= 10 && coverage >= 70 && direct >= observed * .75 ? 'High' :
+      observed >= 5 && coverage >= 40 ? 'Moderate' : 'Limited';
+    hits.push({ name, value: confidence === 'Unavailable' ? null : percent(value), explanation, confidence,
+      evidence: { observed, direct, denominator, coverage } });
   };
-  addMetric('Genre diversity', 1 - total([...share(m.genres).values()].map(value => value ** 2)),
-    'Evenness across submitted and catalog genres. Genre count alone earns no bonus.', m.genres.size > 0);
-  addMetric('Listening concentration', concentration, `Largest artist share of submitted ${m.measure ?? 'frequency'} in one complete category. Collaboration counts are shared equally.`, concentration !== null);
-  addMetric('Artist loyalty', concentration, 'The biggest artist share in your measured category. This describes this sample.', concentration !== null);
-  addMetric('Mainstream familiarity', fraction(m.tiers, key => key === 'Very mainstream'), 'Weighted share tagged Very mainstream.', m.metadataCounts.popularity >= 3);
+  const genreMix = share(m.genres);
+  const genreRows = m.metadataCounts.genre;
+  addMetric('Genre diversity', evenness(m.genres), 'Probability that two weighted picks come from different genres.', genreRows);
+  if (concentration !== null) addMetric('Listening concentration', concentration,
+    `Largest credited artist share of ${m.frequencyKind} ${m.measure}. Collaborations split their weight.`,
+    m.kindCounts[m.frequencyKind], m.kindCounts[m.frequencyKind], m.kindCounts[m.frequencyKind]);
+  const depths = ordered(new Map([...m.artistGroups].map(([name, picks]) => [name, picks.size])));
+  const [deepArtist, depth = 0] = depths[0] ?? [];
+  const media = m.kindCounts.song + m.kindCounts.album;
+  const repeated = m.rows.filter(row => row.kind !== 'artist' && creditsFor(row).some(name => m.artistGroups.get(name)?.size >= 2)).length;
+  addMetric('Artist loyalty', media ? repeated / media : null,
+    'Share of submitted tracks and albums featuring an artist credited on at least two distinct picks. Measures catalog return within this sample.', media, media, media);
+  addMetric('Mainstream familiarity', fraction(m.tiers, key => key === 'Very mainstream'),
+    'Weighted share of popularity-tagged picks in the Very mainstream tier.', m.metadataCounts.popularity);
   addMetric('Underground appreciation', fraction(m.tiers, key => ['Underrated', 'Regional', 'Emerging'].includes(key)),
-    'Weighted share of catalog picks tagged underrated, regional, or emerging.', m.metadataCounts.popularity >= 3);
-  addMetric('Era diversity', 1 - total([...share(m.eras).values()].map(value => value ** 2)), 'Evenness across dated songs and albums.', m.dated >= 3);
-  addMetric('Nostalgia', fraction(m.eras, decade => Number(decade.slice(0, 4)) < 2000), 'Share of dated tracks and albums released before 2000.', m.dated >= 3);
-  addMetric('Catalog depth', strongestRepeat / 6, 'Distinct submitted tracks or albums by the most represented artist, capped at six.',
-    strongestRepeat > 0 && m.kindCounts.song + m.kindCounts.album >= 3);
-  addMetric('Musical versatility', (m.genres.size + m.moods.size) / 9, 'Breadth of observed genre and mood labels.', m.resolved >= 4 && m.taggedMoods >= 3);
-  addMetric('International rotation', (m.regions.size - 1) / 6, 'Breadth of regions in catalog entries. Your location is never used.', m.regions.size > 0 && m.resolved >= 4);
-  for (const [label, map, words, evidence] of [
-    ['Emotional rotation', m.moods, /heartbreak|romantic/i, m.taggedMoods],
-    ['Energy preference', m.moods, /turn-up|motivation/i, m.taggedMoods],
-    ['Storytelling appreciation', m.traits, /storytelling/i, m.taggedTraits],
-    ['Melodic preferences', m.traits, /melody|vocals/i, m.taggedTraits],
-  ]) addMetric(label, fraction(map, key => words.test(key)), 'Share of observed editorial tags in this group.', evidence >= 3);
+    'Weighted share in these catalog popularity tiers. Cult favorites can also appear in other tiers.', m.metadataCounts.popularity);
+  addMetric('Era diversity', evenness(m.eras), 'Evenness across decades among dated songs and albums.', m.dated);
+  addMetric('Nostalgia', fraction(m.eras, decade => Number(decade.slice(0, 4)) < 2000), 'Share of dated picks released before 2000.', m.dated);
+  addMetric('International rotation', evenness(m.regions), 'How evenly weighted picks span catalog regions. No home region is assumed.',
+    m.metadataCounts.regions);
+  addMetric('Musical versatility', evenness(m.styles), 'Variety across observed subgenres, including styles within the same genre.', m.metadataCounts.styles);
+  for (const [key, label] of Object.entries(axes)) {
+    const samples = m.axisEvidence[key];
+    const chosen = samples.filter(item => item.kind === (m.kindCounts.song ? 'song' : m.kindCounts.album ? 'album' : 'artist'));
+    const weight = total(chosen.map(item => item.weight));
+    const direct = chosen.filter(item => item.direct).length;
+    const count = m.kindCounts.song || m.kindCounts.album || m.kindCounts.artist;
+    addMetric(label, weight ? total(chosen.map(item => item.value * item.weight)) / weight : null,
+      `${direct} song assessments and ${chosen.length - direct} artist-based estimates. Unassessed picks are excluded.`,
+      chosen.length, direct, count);
+  }
   const creditWeights = m.artistEstimates.size ? m.artistEstimates : m.artists;
-  const creditShares = [...share(creditWeights).values()];
-  addMetric('Artist variety', 1 - total(creditShares.map(value => value ** 2)),
-    'Evenness across credited artists in the selected listening category.', creditWeights.size >= 2);
+  addMetric('Artist variety', evenness(creditWeights), 'Evenness across credited artists within the available category.',
+    creditWeights.size ? m.rows.length : 0);
   const metrics = Object.fromEntries(hits.map(item => [item.name, item.value]));
+  const measuredTop = ordered(m.artistChart.size ? m.artistChart : creditWeights);
+  const top = measuredTop.slice(0, 5).map(([name]) => name);
+  const lead = top[0];
   const genre = ordered(m.genres)[0]?.[0];
-  const top = ordered(m.artists).slice(0, 5).map(([name]) => name);
-  const topMood = m.taggedMoods >= 3 ? ordered(m.moods)[0]?.[0] : null;
+  const mood = ordered(m.moods)[0]?.[0];
+  const style = ordered(m.styles)[0]?.[0];
+  const bestSong = m.rows.filter(row => row.kind === 'song' && row.plays !== undefined).sort((a, b) => b.plays - a.plays)[0];
+  const collaborators = new Map();
+  for (const row of m.rows.filter(row => row.kind === 'song')) {
+    const credits = creditsFor(row).sort();
+    for (let i = 0; i < credits.length; i++) for (const partner of credits.slice(i + 1)) add(collaborators, credits[i] + ' and ' + partner, 1);
+  }
+  const [pair, appearances] = ordered(collaborators)[0] ?? [];
+  const genreShare = percent(genreMix.get(genre) ?? 0);
+  const anchors = top.slice(0, 3).join(', ');
   const options = [
-    ['The Loyalist', metrics['Listening concentration'], 'one artist accounts for a large share of your measured rotation'],
-    ['The Underground Scout', metrics['Underground appreciation'], 'your submitted rotation favors regional, emerging, and underrated catalog artists'],
-    ['The Hitmaker', metrics['Mainstream familiarity'], 'your rotation consistently picks out familiar mainstream talent'],
-    ['The Catalog Deep Diver', metrics['Catalog depth'], `you went back to the same artist’s catalog for ${strongestRepeat} different picks`],
-    ['The Genre Explorer', metrics['Genre diversity'], 'your rotation distributes its attention across genres'],
-    ['The Old Head', metrics.Nostalgia, 'pre-2000 releases carry a large share of the dated picks'],
-    ['The Turn-Up Specialist', metrics['Energy preference'], 'your tagged tracks lean toward turn-up and motivation'],
-    ['The Melodic Storyteller', metrics['Melodic preferences'], 'melody or vocals dominate the available editorial tags'],
-    ['The Lyricist', metrics['Storytelling appreciation'], 'storytelling appears frequently among your observed tags'],
-    ['The Emotional Rotation Specialist', metrics['Emotional rotation'], 'your tagged rotation leans toward heartbreak and romance'],
-    ['The Album Purist', m.kindCounts.album >= 3 ? percent(m.kindCounts.album / m.rows.length) : 0, 'albums make up most of the project choices you submitted'],
-    ['The Late-Night Listener', m.taggedMoods >= 3 ? percent(fraction(m.moods, key => /chill|late-night/i.test(key))) : 0, 'chill or late-night tags recur in the submitted rotation'],
-    ['The R&B Connoisseur', m.resolved >= 3 ? percent(fraction(m.genres, key => key === 'R&B')) : 0, 'R&B carries much of your genre mix'],
-    ['The Global Listener', metrics['International rotation'], 'your picks include catalog artists associated with several regions'],
-  ].filter(([, score]) => score >= 58).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name, , reason]) => ({ name, reason }));
+    ['The Melodic Storyteller', Math.min(metrics['Melodic preferences'], metrics['Storytelling appreciation']), `${anchors} anchor the rotation, and the available editorial evidence points to both melody and narrative.`],
+    ['The Street Rap Specialist', percent(fraction(m.styles, key => /street|drill|trap/i.test(key))), `${style} leads the style mix. Your leading artists include ${anchors}.`],
+    ['The Emotional Listener', metrics['Emotional rotation'], `The assessed rotation leans toward emotional expression, with ${lead} among its anchors.`],
+    ['The Catalog Deep Diver', depth >= 4 ? 65 + Math.min(20, depth) : 0, `${deepArtist} appears on ${depth} distinct tracks or albums you supplied.`],
+    ['The Underground Scout', metrics['Underground appreciation'], `${metrics['Underground appreciation']}% of popularity-tagged listening falls in regional, emerging, or underrated tiers.`],
+    ['The Global Listener', metrics['International rotation'], `Your weighted listening spans ${m.regions.size} catalog regions, including ${ordered(m.regions).slice(0, 2).map(([name]) => name).join(' and ')}.`],
+    ['The R&B Romantic', mood && /romantic|heartbreak/i.test(mood) ? percent(genreMix.get('R&B') ?? 0) : 0, `R&B and ${mood} lead the tagged mix, with ${lead} among your top artists.`],
+    ['The Cultural Crossover', Math.min(metrics['International rotation'], metrics['Genre diversity']), `${genre} leads a rotation spanning ${m.genres.size} genres and ${m.regions.size} catalog regions.`],
+    ['The Lyrical Purist', metrics['Lyrical preferences'], `Lyricism scores strongly among your assessed picks. Your leading artists include ${anchors}.`],
+    ['The Mainstream Connoisseur', metrics['Mainstream familiarity'], `${metrics['Mainstream familiarity']}% of your popularity-tagged rotation is in the Very mainstream tier.`],
+    ['The Genre Explorer', metrics['Genre diversity'], `${genre} accounts for ${genreShare}% of tagged listening across ${m.genres.size} genres.`],
+    ['The Late-Night Curator', m.taggedMoods >= 3 ? percent(fraction(m.moods, key => /chill|late-night/i.test(key))) : 0, `${mood} leads the tagged mood mix, with ${lead} anchoring the rotation.`],
+    ['The Loyalist', metrics['Artist loyalty'], `${repeated} submitted tracks or albums feature a repeat artist, led by ${deepArtist} on ${depth} picks.`],
+    ['The Musical Historian', metrics.Nostalgia, `${metrics.Nostalgia}% of weighted dated listening is from before 2000.`],
+  ].filter(([, score]) => score >= 55).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, , reason]) => ({ name, reason }));
   const detail = [
-    ['Musical diversity', metrics['Genre diversity']],
-    ['Artist variety', metrics['Artist variety']],
-    ['Observed artist focus', metrics['Listening concentration']],
-    ['Artist appreciation', strongestRepeat >= 2 ? 64 + Math.min(33, strongestRepeat * 6) : undefined],
-    ['Depth of rotation', strongestRepeat >= 2 ? 55 + Math.min(43, strongestRepeat * 8) : undefined],
-    ['Discovery proxy', metrics['Underground appreciation'] == null ? undefined : 55 + .42 * metrics['Underground appreciation']],
-    ['Distinctiveness', m.resolved < 4 ? undefined : 60 + .23 * fraction(m.tiers, key => key !== 'Very mainstream') * 100 +
-      Math.min(13, m.regions.size * 3)],
-    ['Musical consistency', genre && m.resolved >= 4 ? 60 + 38 * (share(m.genres).get(genre) ?? 0) : undefined],
-  ].map(([name, value]) => ({ name, value: value == null ? null : Math.round(value) }));
-  const evidence = detail.filter(row => row.value !== null && row.name !== 'Musical diversity');
-  const breadthAlternative = detail[0].value === null ? null : 55 + .45 * detail[0].value;
-  const scores = evidence.map(row => row.name === 'Musical consistency' ? Math.max(row.value, breadthAlternative ?? 0) : row.value);
-  const overall = scores.length ? Math.round(total(scores) / scores.length) : null;
-  const commentary = [top.length ? `${top.slice(0, 3).join(', ')} ${top.length === 1 ? 'anchors' : 'anchor'} this rotation.` :
-    `“${m.rows[0].title}” opens the submitted rotation.`,
-  genre ? `${genre} leads the genre mix${topMood ? `, with ${topMood.toLowerCase()} prominent among tagged picks` : ''}.` : 'These picks have limited catalog metadata.',
-  ...(strongestRepeat >= 3 ? [`At least one artist appears on ${strongestRepeat} distinct submitted tracks or albums.`] : []),
-  ...(profile.roast ? [top.length ? `${top[0]} might have a reserved parking spot in your queue.` : 'Your queue refuses to give the catalog an easy assignment.'] : [])];
-  const unavailable = [
-    ...(!m.measure ? ['Measured loyalty and concentration need a complete set of play counts or minutes in one category.'] : []),
-    ...(m.dated < 3 ? ['Era diversity and nostalgia need at least three dated songs or albums.'] : []),
-    ...(m.taggedMoods < 3 ? ['Mood preferences need at least three mood-tagged picks.'] : []),
-    'Discovery over time needs chronological evidence. The discovery proxy uses editorial popularity tags.',
+    { name: 'Artist variety', value: metrics['Artist variety'] },
+    { name: 'Catalog exploration', value: media >= 3 && depth ? percent(depth / (depth + 4)) : null },
+    { name: 'Genre breadth', value: metrics['Genre diversity'] },
   ];
+  const scores = detail.filter(item => item.value != null);
+  const overall = scores.length && (creditWeights.size || genreRows) ? Math.round(50 + .5 * total(scores.map(item => item.value)) / scores.length) : null;
+  const commentary = [
+    lead && (m.artistChart.size ? `${lead} leads your submitted artist chart.` : `${lead} leads the artist estimates from your submitted credits.`),
+    bestSong && `“${bestSong.title}”${bestSong.artist ? ' by ' + bestSong.artist : ''} has the highest submitted song count at ${bestSong.plays} plays.`,
+    depth >= 2 && `${deepArtist} appears on ${depth} distinct tracks or albums in this profile.`,
+    genreRows >= 3 && `${genre} accounts for ${genreShare}% of catalog-tagged listening. ${style ? style + ' leads the subgenre mix.' : ''}`,
+    m.artistChart.size && bestSong?.artist && canonicalArtist(bestSong.artist) !== canonicalArtist(lead) &&
+      `Your leading artist is ${lead}, while your most-played submitted track is credited to ${bestSong.artist}.`,
+    appearances >= 2 && `${pair} share credits on ${appearances} submitted songs.`,
+    profile.roast && lead && `${lead} might have a reserved parking spot in your queue.`,
+  ].filter(Boolean);
+  const unavailable = hits.filter(item => item.value === null).map(item => `${item.name} has insufficient evidence.`);
+  const fingerprint = { version: 1, artists: distribution(creditWeights), songs: distribution(m.items.song),
+    genres: distribution(m.genres), characteristics: hits.map(({ name, value, confidence }) => ({ name, value, confidence })) };
   const favorites = Object.fromEntries(input.kinds.map(kind => [kind, m.rows.filter(row => row.kind === kind)
     .map(row => ({ ...(row.match ? record(row.match) : {}), kind, title: row.title, artist: row.artist ?? row.match?.artist.name,
       rank: row.rank, plays: row.plays, minutes: row.minutes }))]));
@@ -246,7 +302,8 @@ function analyze(profile) {
   return { completeness: m.complete, confidence,
     counts: m.kindCounts, matched: m.resolved, picks: m.rows.length, submitted: profile.rows.length,
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
-    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top,
+    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint,
+    spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));
       return found ? record(found) : { title };
