@@ -560,7 +560,7 @@
         .filter(id => !saved.find(item => item.id === record.id)?.earnedAwards?.includes(id)))),
       () => personalityView(data, 'roast'),
       () => challengeLaunch(record),
-      () => recommendations(data.alternate?.length ? data.alternate : data.recommendations),
+      () => alternateView(data),
       () => node('div', 'dna-stack', text('p', 'Save profiles to compare your rotations on this device.'), action('Browse saved profiles', library)),
     ];
     const motion = checkbox(false);
@@ -691,10 +691,13 @@
     for (const item of history) for (const name of new Set((item.disagreements ?? []).map(choice => choice.kept))) {
       defenses.set(name, (defenses.get(name) ?? 0) + 1);
     }
+    const evaluated = history.filter(item => item.comparisons > 0 && Number.isFinite(item.score));
+    const latest = evaluated[0];
     const [defended, rounds] = [...defenses].sort((a, b) => b[1] - a[1])[0] ?? [];
 
     return node('div', 'dna-stack', grid(field('Challenge', mode), field('Play with', kind)), actions(start, draft), status,
       ...(draft.disabled ? [text('small', 'Rotation Draft needs six catalog-matched entries in your imported artist chart.')] : []),
+      ...(latest ? [text('p', `Latest Preference Alignment · ${latest.score}% across ${latest.comparisons} comparable choices.`)] : []),
       ...(rounds >= 2 ? [text('p', `You defended ${defended} against higher-listed picks in ${rounds} challenges.`)] : []),
       ...(history.length ? [fold('Recent challenges', list(history.slice(0, 6).map(item =>
         `${game.modes[item.mode]?.title ?? item.mode} · ${item.score === null ? 'Alignment unavailable' : item.score + '% alignment'}`)))] : []));
@@ -760,6 +763,64 @@
     render();
   }
 
+  function archiveFingerprint(record, previous) {
+    const snapshots = previous?.fingerprintHistory ?? [];
+    const period = record.profile.period;
+    if (!/^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?$/.test(period ?? '')) return snapshots;
+    const { source } = record.profile;
+    const { analysis } = record;
+    const snapshot = { period, source, version: analysis.fingerprint.version,
+      counts: analysis.counts, artist: analysis.topArtists[0], genres: analysis.genres.slice(0, 8),
+      traits: analysis.fingerprint.characteristics.filter(item => item.value !== null),
+    };
+    return [snapshot, ...snapshots.filter(item => item.period !== period || item.source !== source)].slice(0, 8);
+  }
+
+  function fingerprintHistory(history) {
+    if (history.length < 2) return text('p', 'Save two comparable recap years or months on this profile to see changes.');
+    const ordered = history.slice().sort((a, b) => b.period.localeCompare(a.period));
+    const options = ordered.map((item, i) => ({ value: String(i), label: `${item.period} · ${item.source}` }));
+    const latest = select(options, '0');
+    const earlier = select(options, '1');
+    const result = node('div', 'dna-stack');
+    function update() {
+      const a = ordered[Number(latest.value)], b = ordered[Number(earlier.value)];
+      const [older, newer] = [a, b].sort((x, y) => x.period.localeCompare(y.period));
+      if (older.period === newer.period || older.source !== newer.source || older.period.length !== newer.period.length ||
+          older.version !== newer.version || !input.kinds.every(kind => Boolean(older.counts[kind]) === Boolean(newer.counts[kind]))) {
+        result.replaceChildren(text('p', 'Choose different periods with the same source, date precision, and listening categories.'));
+        return;
+      }
+      const olderGenres = new Map(older.genres.map(item => [item.name, item.value]));
+      const changes = newer.genres.filter(item => olderGenres.has(item.name)).map(item =>
+        ({ ...item, prior: olderGenres.get(item.name) })).filter(item => item.value !== item.prior)
+        .sort((x, y) => Math.abs(y.value - y.prior) - Math.abs(x.value - x.prior));
+      result.replaceChildren(text('p', `${older.period} → ${newer.period}`),
+        ...(older.artist && newer.artist ? [text('p', older.artist === newer.artist ?
+          `${newer.artist} leads both submitted samples.` : `Leading artist changed from ${older.artist} to ${newer.artist}.`)] : []),
+        ...(changes.length ? [list(changes.map(item => `${item.name}: ${item.prior}% → ${item.value}% of tagged listening.`))] :
+          [text('p', 'No change in the shared genre shares shown here.')]));
+    }
+    latest.addEventListener('change', update);
+    earlier.addEventListener('change', update);
+    update();
+    return node('div', 'dna-stack', grid(field('First listening period', latest), field('Second listening period', earlier)), result);
+  }
+
+  function alternateView(data) {
+    if (!data.alternate?.length) return text('p', 'Add catalog-matched listening evidence to open more discovery paths.');
+    let offset = 0;
+    const cards = node('div', '');
+    const refresh = () => {
+      const picks = Array.from({ length: Math.min(3, data.alternate.length) }, (_, i) => data.alternate[(offset + i) % data.alternate.length]);
+      cards.replaceChildren(recommendations(picks.map(item => ({ ...item, reason: item.lane + ' · ' + item.reason }))));
+    };
+    refresh();
+    const next = action('Explore another route', () => { offset = (offset + 3) % data.alternate.length; refresh(); });
+    next.hidden = data.alternate.length <= 3;
+    return node('div', 'dna-stack', cards, actions(next));
+  }
+
   function profileView(record) {
     const data = record.analysis;
     const message = alertBox();
@@ -768,12 +829,13 @@
     const priorAwards = new Set(previous?.earnedAwards ?? []);
     const earned = (data.awards ?? []).map(award => award.id);
     const unlocked = new Set(earned.filter(id => !priorAwards.has(id)));
+    const archive = archiveFingerprint(record, previous);
     const save = action(isSaved ? 'Save profile changes' : 'Save profile on this device', () => {
       if (!isSaved && saved.length >= 24 && !saved.some(item => item.id === record.id)) {
         message.textContent = 'The local library is full. Delete a profile before saving another.';
         return;
       }
-      const next = [{ ...record, earnedAwards: [...new Set([...priorAwards, ...earned])] }, ...saved.filter(item => item.id !== record.id)];
+      const next = [{ ...record, fingerprintHistory: archive, earnedAwards: [...new Set([...priorAwards, ...earned])] }, ...saved.filter(item => item.id !== record.id)];
       if (store(next)) { message.textContent = 'Saved on this device.'; save.disabled = true; }
       else message.textContent = 'Local storage could not save this profile.';
     }, 'dna-primary');
@@ -803,12 +865,19 @@
       panel('Your Aux DNA challenges', challengeLaunch(record)),
       actions(save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
         action('Add screenshots', () => editor(structuredClone(record.profile), record.id, 'screenshots')),
-        action('Export sanitized profile', () => { AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: record.profile }); }),
+        action('Export sanitized profile', () => {
+          const profile = analysisPayload(record.profile);
+          const { rows, genres, ranked } = profile;
+          AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: { nickname: 'Friend', source: 'Manual profile', genres, ranked,
+            rows: rows.map(({ minutes, plays, ...row }) => row) } });
+        }),
         action('Saved profiles', library), field('Skip reveal and animations', motion)), message,
       fold('Imported music and original rankings', grid(...input.kinds.map(kind => panel('Top ' + titles[kind].toLowerCase(), profileCollection(data.favorites[kind], kind))),
         ...(data.topArtistCards?.length ? [panel('Artists estimated from ' + (data.artistEstimateSource === 'album' ? 'albums' : 'songs'),
           text('p', 'Based on submitted credits. Each collaboration shares the same listening weight.'), profileCollection(data.topArtistCards, 'artist'))] : []))),
       grid(panel('Genre mix', interactiveMix(data.genres, 'genre')), panel('Mood mix', interactiveMix(data.moods, 'mood'))),
+      panel('Your Alternate Universe', alternateView(data)),
+      fold('Compare saved listening periods', fingerprintHistory(archive)),
       panel('Recommendations', recommendations(data.recommendations)),
       fold('Listening statistics and methodology', text('p', `${data.picks} distinct picks · ${data.matched} direct catalog matches · ${data.confidence}.`),
         ...(data.metadataCounts ? [text('p', `${data.metadataCounts.genre} genre-tagged picks · ${data.metadataCounts.artistFallback} using credited-artist metadata.`)] : []),
@@ -820,7 +889,8 @@
         ...data.metrics.map(item => node('div', 'dna-stack', meter(item.name, item.value), text('p', (item.evidence ? `${item.confidence} evidence · ${item.evidence.observed} of ${item.evidence.denominator} picks assessed. ` : '') + item.explanation))),
         text('h3', 'Era breakdown'), distribution(data.eras), list(data.unavailable)),
       fold('How the taste rating works', ...data.components.map(item => meter(item.name, item.value)),
-        text('p', 'Averages available artist variety, catalog exploration, and genre breadth on an entertainment scale. Each contributes once. Missing components are omitted.')),
+        text('p', 'Averages available artist variety, catalog exploration, and genre breadth on an entertainment scale. Each contributes once.'),
+        text('p', 'Artist loyalty and Preference Alignment describe separate behaviors. Discovery and consistency over time require comparable listening periods. Community rarity is unavailable.')),
       share, actions(action('Back to Aux DNA', landing)));
   }
 
@@ -831,7 +901,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (item.analysis.fingerprint?.version === 2) { profileView(item); return; }
+          if (Array.isArray(item.analysis.alternate)) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));
@@ -886,7 +956,7 @@
     const detail = (heading, values) => panel(heading, list(values));
     const share = AuxDNAShare.control({
       title: result.label ?? 'Aux DNA Compatibility', subtitle: 'Two rotations compared',
-      score: result.score, rows: [...result.sharedArtists.slice(0, 5), `Confidence: ${result.confidence}`, result.sharedGenres.join(' / ')].filter(Boolean),
+      score: result.score, rows: [`Confidence: ${result.confidence}`, result.sharedGenres.join(' / ')].filter(Boolean),
     });
     show(title(result.label ?? 'More evidence needed', left.profile.nickname + ' × ' + right.profile.nickname, 'AUX DNA / MUSIC COMPATIBILITY'),
       grid(panel('Musical compatibility', result.score === null ? text('p', 'There are too few comparable preferences for a numeric score.') : rating(result.score),
@@ -894,17 +964,27 @@
         text('p', `Profile completeness · ${result.completeness[0]}% / ${result.completeness[1]}%`)),
       panel('How you connect', ...result.components.map(item => meter(item.name, item.similarity)), text('p', 'This compares musical preferences.'))),
       grid(detail('Shared artists', result.sharedArtists), detail('Shared songs', result.sharedSongs),
-        detail('Shared genres', result.sharedGenres), detail('Shared moods', result.sharedMoods),
+        detail('Shared albums', result.sharedAlbums ?? []), detail('Shared genres', result.sharedGenres),
+        detail('Shared subgenres', result.sharedSubgenres ?? []), detail('Shared moods', result.sharedMoods),
         detail(`${left.profile.nickname}’s distinctive artists`, result.unique[0]), detail(`${right.profile.nickname}’s distinctive artists`, result.unique[1]),
-        detail('Biggest differences', result.differences), detail('Tracks to exchange', result.exchange.length ? result.exchange : result.unique.flat()),
+        detail('Strongest similarities', result.similarities ?? []), detail('Biggest differences', result.differences), detail('Tracks to exchange', result.exchange.length ? result.exchange : result.unique.flat()),
         detail('Playlist suggestions', result.playlist)),
+      ...([left, right].every((_, index) => result.unique[index].length) ? [panel('Friend face-off',
+        action('Play a head-to-head', () => {
+          const [a, b] = result.unique.map(items => items[0]);
+          const vote = chosen => {
+            show(title(chosen + ' takes the aux', 'A pick drawn from one friend’s distinctive favorites.'),
+              actions(action('Back to comparison', () => displayComparison(left, right, result))));
+          };
+          show(title('Friend face-off', 'Which artist gets the aux?'), panel('Choose one', actions(action(a, () => vote(a)), action(b, () => vote(b)))));
+        }))] : []),
       share, actions(action('Compare more profiles', compareScreen), action('Back to Aux DNA', landing)));
   }
   function compareScreen() {
     saved = load();
     if (saved.length < 2) {
       show(title('Compare music taste', 'Save at least two profiles on this device to find a match.'),
-        actions(action('Create a profile', () => editor(blank())), action('Back', library)));
+        actions(action('Create a profile', () => editor(blank())), action('Import a friend’s profile', importProfile), action('Back', library)));
       return;
     }
     const names = saved.map(({ id, profile }) => ({ value: id, label: profile.nickname }));

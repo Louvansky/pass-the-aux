@@ -186,6 +186,49 @@ function recommendations(model) {
   ].filter(Boolean).filter((item, i, entries) => entries.findIndex(entry => entry.id === item.id) === i);
 }
 
+function alternateUniverse(model) {
+  const heard = new Set([...model.artists.keys()].map(canonicalArtist));
+  const genre = ordered(model.genres)[0]?.[0];
+  const mainRegion = ordered(model.regions)[0]?.[0];
+  const normalizeRegion = name => /\bUS$/.test(name ?? '') ? 'United States' : name;
+  const topMood = ordered(model.moods)[0]?.[0];
+  const targets = Object.keys(axes).map(key => {
+    const entries = model.axisEvidence[key];
+    return [key, entries.length >= 3 ? total(entries.map(item => item.value * item.weight)) /
+      total(entries.map(item => item.weight)) : 0];
+  }).sort((a, b) => b[1] - a[1]);
+  const strongest = targets[0]?.[1] >= .65 ? targets[0][0] : null;
+  const recurringStyle = ordered(model.styles)[0]?.[0];
+  if (!genre && !topMood && !strongest) return [];
+  const included = new Set();
+  const artists = all.filter(entry => entry.kind === 'artist' && !heard.has(canonicalArtist(entry.title)));
+  const lanes = [
+    ['The 1990s timeline', item => item.activeDecades?.includes(1990), () => 'Active in the 1990s'],
+    ['The R&B timeline', item => genre !== 'R&B' && genreEntries(item).some(tag => tag.genre === 'R&B'), () => 'Catalog genre: R&B'],
+    ['Across the map', item => mainRegion && item.region && normalizeRegion(item.region) !== mainRegion, item => 'Catalog region: ' + item.region],
+    ['Below the radar', item => ['Underrated', 'Regional', 'Emerging'].includes(item.popularity), item => 'Catalog tier: ' + item.popularity],
+    ['Same sensibility, different genre', item => genre && item.genre !== genre, item => 'Outside your leading genre: ' + item.genre],
+    ['The contrast pick', item => genre && item.genre !== genre && !item.moods?.includes(topMood), item => 'A change from your usual ' + genre + ' lane'],
+  ];
+  return lanes.flatMap(([lane, eligible, label]) => {
+    const candidates = artists.filter(entry => !included.has(entry.item.id) && eligible(entry.item)).map(entry => {
+      const item = entry.item;
+      const sameMood = topMood && item.moods?.includes(topMood);
+      const sameStyle = recurringStyle && genreEntries(item).some(tag => tag.subgenre === recurringStyle);
+      const assessed = strongest ? artistEditorial.get(canonicalArtist(entry.title))?.[strongest] : null;
+      const editorialFit = assessed >= .7;
+      const score = Number(Boolean(sameMood)) * 3 + Number(Boolean(sameStyle)) * 2 + Number(editorialFit) * 4 +
+        Number(Boolean(item.genre === genre));
+      return { entry, score, fit: editorialFit ? `Editorial artist assessment: ${axes[strongest].toLowerCase()}` :
+        sameMood ? 'Shared mood tag: ' + topMood : sameStyle ? 'Shared subgenre: ' + recurringStyle : null };
+    }).sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title));
+    const pick = candidates[0];
+    if (!pick) return [];
+    included.add(pick.entry.item.id);
+    return [{ ...record(pick.entry), lane, reason: [label(pick.entry.item), pick.fit ?? 'Exploratory suggestion'].join(' · '), evidence: pick.fit ? 'Catalog connection' : 'Exploratory' }];
+  });
+}
+
 function analyze(profile) {
   const error = validateProfile(profile);
   if (error) return { error };
@@ -369,12 +412,12 @@ function analyze(profile) {
     genres: distribution(m.genres), moods: m.taggedMoods >= 3 ? distribution(m.moods) : [],
     eras: m.dated >= 3 ? distribution(m.eras) : [], unavailable,
     listening: { reportedMinutes: profile.minutes, reportedPlays: profile.plays, frequencyField: m.measure, frequencyCategory: m.frequencyKind },
-    recommendations: recommendations(m) };
+    recommendations: recommendations(m), alternate: alternateUniverse(m) };
 }
 
-const compatibilityLabel = score => score >= 95 ? 'Musical Twins' : score >= 85 ? 'Elite Aux Chemistry' :
-  score >= 70 ? 'Same Vibe, Different Rotation' : score >= 55 ? 'Compatible With Differences' :
-    score >= 40 ? 'Aux Negotiations Required' : 'Completely Different Rotations';
+const compatibilityLabel = score => score >= 96 ? 'Musical Soulmates' : score >= 85 ? 'Certified Aux Partners' :
+  score >= 70 ? 'Same Rotation, Different Favorites' : score >= 55 ? 'Road Trip Compatible' :
+    score >= 40 ? 'Opposites Attract' : score >= 25 ? 'Aux Cord Rivals' : 'Keep Your Playlists Separate';
 const artistWeights = model => {
   const weights = new Map();
   model.artists.forEach((weight, name) => add(weights, input.normalize(name), weight));
@@ -384,16 +427,26 @@ function comparison(a, b) {
   const l = artistWeights(a);
   const r = artistWeights(b);
   const fields = [
-    ['Artists', 30, l, r], ['Songs', 25, share(a.items.song), share(b.items.song)],
-    ['Genres', 15, share(a.genres), share(b.genres)],
-    ['Moods', 15, a.taggedMoods >= 3 ? share(a.moods) : new Map(), b.taggedMoods >= 3 ? share(b.moods) : new Map()],
-    ['Eras', 10, a.dated >= 3 ? share(a.eras) : new Map(), b.dated >= 3 ? share(b.eras) : new Map()],
+    ['Artists', 25, l, r], ['Songs', 20, share(a.items.song), share(b.items.song)],
+    ['Albums', 10, share(a.items.album), share(b.items.album)],
+    ['Genres', 10, share(a.genres), share(b.genres)],
+    ['Subgenres', 8, share(a.styles), share(b.styles)],
+    ['Moods', 7, a.taggedMoods >= 3 ? share(a.moods) : new Map(), b.taggedMoods >= 3 ? share(b.moods) : new Map()],
+    ['Eras', 5, a.dated >= 3 ? share(a.eras) : new Map(), b.dated >= 3 ? share(b.eras) : new Map()],
+    ['Popularity tiers', 5, a.metadataCounts.popularity >= 3 ? share(a.tiers) : new Map(),
+      b.metadataCounts.popularity >= 3 ? share(b.tiers) : new Map()],
   ];
-  const pattern = a.measure && a.measure === b.measure && a.frequencyKind === b.frequencyKind ?
-    1 - Math.abs(Math.max(0, ...share(a.frequency).values()) - Math.max(0, ...share(b.frequency).values())) : null;
   const components = fields.filter(([, , left, right]) => left.size && right.size)
     .map(([name, weight, left, right]) => ({ name, weight, similarity: overlap(left, right) }));
-  if (pattern !== null) components.push({ name: 'Listening patterns', weight: 5, similarity: pattern });
+  const axisAverage = items => total(items.map(item => item.value * item.weight)) / total(items.map(item => item.weight));
+  const sharedAxes = Object.keys(axes).filter(key => a.axisEvidence[key].length >= 3 && b.axisEvidence[key].length >= 3);
+  if (sharedAxes.length) components.push({ name: 'Musical characteristics', weight: 7,
+    similarity: 1 - total(sharedAxes.map(key => Math.abs(axisAverage(a.axisEvidence[key]) - axisAverage(b.axisEvidence[key])))) / sharedAxes.length });
+  const chartDepth = model => Math.max(0, ...[...model.artistGroups.values()].map(group => group.size));
+  if ([a, b].every(model => model.kindCounts.song + model.kindCounts.album >= 3)) {
+    const depthScore = model => chartDepth(model) / (chartDepth(model) + 4);
+    components.push({ name: 'Catalog exploration', weight: 3, similarity: 1 - Math.abs(depthScore(a) - depthScore(b)) });
+  }
   const coverage = total(components.map(item => item.weight));
   const adequate = coverage >= 25 && (Math.min(l.size, r.size) >= 3 || Math.min(a.items.song.size, b.items.song.size) >= 5);
   const raw = adequate ? total(components.map(item => item.weight * item.similarity)) / coverage : null;
@@ -406,6 +459,7 @@ function comparison(a, b) {
   const names = new Map([...a.artists.keys(), ...b.artists.keys()].map(name => [input.normalize(name), name]));
   const sharedArtists = common(l, r).map(key => names.get(key));
   const sharedSongs = common(a.items.song, b.items.song).map(id => a.titles.get(id) ?? b.titles.get(id));
+  const sharedAlbums = common(a.items.album, b.items.album).map(id => a.titles.get(id) ?? b.titles.get(id));
   const suggestions = [
     ...[...a.items.song.keys()].filter(id => !b.items.song.has(id)),
     ...[...b.items.song.keys()].filter(id => !a.items.song.has(id)),
@@ -425,9 +479,10 @@ function comparison(a, b) {
   }
   return { score, label: score === null ? null : compatibilityLabel(score), confidence, coverage,
     completeness: [a.complete, b.complete], components: components.map(item => ({ ...item, similarity: percent(item.similarity) })),
-    sharedArtists, sharedSongs, sharedGenres, sharedMoods: common(a.moods, b.moods),
+    sharedArtists, sharedSongs, sharedAlbums, sharedGenres, sharedSubgenres: common(a.styles, b.styles), sharedMoods: common(a.moods, b.moods),
     unique: [ordered(l).filter(([key]) => !r.has(key)).slice(0, 5).map(([key]) => names.get(key)),
       ordered(r).filter(([key]) => !l.has(key)).slice(0, 5).map(([key]) => names.get(key))],
+    similarities: [...components].sort((x, y) => y.similarity - x.similarity).slice(0, 2).map(item => item.name),
     differences: [...components].sort((x, y) => x.similarity - y.similarity).slice(0, 2).map(item => item.name),
     exchange: suggestions, playlist: playlist.slice(0, 8) };
 }

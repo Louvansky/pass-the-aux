@@ -167,6 +167,16 @@ async function run() {
     assert.deepEqual(pair.components, reversed.components);
     assert(pair.score < identical.score && pair.sharedArtists.includes('SZA'));
     const other = make(['Miles Davis', 'John Coltrane', 'Ella Fitzgerald', 'Queen', 'Metallica']);
+    assert(pair.components.some(item => item.name === 'Subgenres'));
+    assert(!pair.components.some(item => item.name === 'Albums'));
+    assert(pair.similarities.length);
+    const albumRow = { kind: 'album', title: 'Fixture Shared Album', artist: 'Fixture Artist' };
+    const albumPair = await post('compare', { profiles: [rotation, relative].map(profile =>
+      ({ ...profile, rows: [...profile.rows, albumRow] })) });
+    assert.equal(albumPair.components.find(item => item.name === 'Albums').similarity, 100);
+    assert(albumPair.sharedAlbums[0].includes(albumRow.title));
+    assert(analysis.alternate.length >= 3);
+    assert(analysis.alternate.every(item => item.id && item.lane && item.reason && !rotation.rows.some(row => row.title === item.title)));
     const sorted = await post('match', { profile: rotation, candidates: [other, relative, rotation] });
     assert.deepEqual(sorted.matches.map(item => item.index), [2, 1, 0]);
     const veryThin = make([], { rows: Array.from({ length: 5 }, (_, i) => ({ kind: 'song', title: 'Unlisted title ' + i, artist: 'Single unlisted artist' })) });

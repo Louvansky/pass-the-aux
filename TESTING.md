@@ -593,3 +593,7 @@ At 390 px in local Chrome, a saved profile completed Replay Betrayal, Blind Rank
 ### Aux DNA flagship stage 3
 
 Local Chrome at 390 px with reduced motion and external traffic blocked imported the six original Replay screenshots, advanced through all ten reveal chapters, and rendered square (1080 × 1080) and portrait (1080 × 1920) previews. The exported share text excluded the profile nickname. The saved profile reopened with all 20 artists and 99 songs. Physical-device and production checks remain pending.
+
+### Aux DNA flagship stage 4
+
+The local API suite verified symmetric friend scoring, shared albums and subgenres, exclusion of absent comparison categories, and catalog-backed discovery picks outside the submitted artist list. Self comparison was 100, the partial fixture 40, and the distant fixture 10. At 390 px in local Chrome, two synthetic saved profiles went through period history, alternate discovery routes, sanitized JSON download, friend comparison, and a personalized face-off. The downloaded JSON used a generic nickname and omitted play and minute counts. Production and physical-device checks remain pending.
