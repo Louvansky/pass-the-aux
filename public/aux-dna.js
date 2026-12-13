@@ -629,6 +629,117 @@
     })) : text('p', 'Awards unlock when your profile has enough evidence for a specific listening milestone.');
   }
 
+  const gameHistoryKey = 'pass-the-aux.dna.challenges.v1';
+  function gameHistory() {
+    try {
+      const items = JSON.parse(localStorage.getItem(gameHistoryKey));
+      return Array.isArray(items) ? items : [];
+    } catch { return []; }
+  }
+
+  function challengeLaunch(record) {
+    const game = AuxDNAChallenges;
+    const kind = select(input.kinds.map(value => ({ value, label: titles[value] })), 'artist');
+    const mode = select(Object.entries(game.modes).map(([value, details]) => ({ value, label: details.title })), 'betrayal');
+    const status = alertBox();
+    const entries = record.profile.rows;
+    const start = action('Start challenge', () => {
+      const picked = game.lineup(entries, kind.value, mode.value);
+      if (!picked.length) { status.textContent = 'This challenge needs more distinct picks of that type.'; return; }
+      challengeRound(record, mode.value, picked);
+    }, 'dna-primary');
+    function check() {
+      const details = game.modes[mode.value];
+      for (const option of kind.options) option.disabled = !details.kinds.includes(option.value);
+      if (kind.selectedOptions[0]?.disabled) kind.value = details.kinds[0];
+      const count = game.pool(entries, kind.value).length;
+      start.disabled = count < details.size;
+      status.textContent = count < details.size ? `Add at least ${details.size} distinct ${titles[kind.value].toLowerCase()} to play.` : '';
+    }
+    kind.addEventListener('change', check);
+    mode.addEventListener('change', check);
+    check();
+    const rotation = [...new Set(record.analysis.favorites.artist.map(item => item.id).filter(Boolean))];
+    const draft = action('Your Rotation Draft', () => {
+      leave();
+      location.hash = 'rotation-draft';
+      window.openAuxRotationDraft(rotation, genres);
+    });
+    draft.disabled = rotation.length < 6;
+    const history = gameHistory().filter(item => item.profile === record.id);
+    const defenses = new Map();
+    for (const item of history) for (const name of new Set((item.disagreements ?? []).map(choice => choice.kept))) {
+      defenses.set(name, (defenses.get(name) ?? 0) + 1);
+    }
+    const [defended, rounds] = [...defenses].sort((a, b) => b[1] - a[1])[0] ?? [];
+
+    return node('div', 'dna-stack', grid(field('Challenge', mode), field('Play with', kind)), actions(start, draft), status,
+      ...(draft.disabled ? [text('small', 'Rotation Draft needs six catalog-matched entries in your imported artist chart.')] : []),
+      ...(rounds >= 2 ? [text('p', `You defended ${defended} against higher-listed picks in ${rounds} challenges.`)] : []),
+      ...(history.length ? [fold('Recent challenges', list(history.slice(0, 6).map(item =>
+        `${game.modes[item.mode]?.title ?? item.mode} · ${item.score === null ? 'Alignment unavailable' : item.score + '% alignment'}`)))] : []));
+  }
+
+  function challengeRound(record, mode, picks) {
+    const game = AuxDNAChallenges;
+    const selected = [];
+    const slots = Array(picks.length).fill(null);
+    const label = item => item.title + (item.artist && item.kind !== 'artist' ? ' · ' + item.artist : '');
+    const sourceLabel = item => [label(item), item.rank ? `Replay #${item.rank}` : '',
+      item.plays !== undefined ? `${item.plays} plays` : '', item.minutes !== undefined ? `${item.minutes} min` : ''].filter(Boolean).join(' · ');
+    function finish(preferred, removed = []) {
+      const result = game.evaluate(preferred, removed, mode !== 'eliminate');
+      const entry = { profile: record.id, mode, savedAt: new Date().toISOString(), score: result.score,
+        comparisons: result.comparisons, preferred: preferred.map(label), removed: removed.map(label), disagreements: result.decisions.filter(item => !item.aligned) };
+      let saved = false;
+      try {
+        localStorage.setItem(gameHistoryKey, JSON.stringify([entry, ...gameHistory()].slice(0, 60)));
+        saved = true;
+      } catch { /* Results remain available in this view. */ }
+      show(title('Your picks vs. your Replay', game.modes[mode].title),
+        panel('Preference Alignment', result.score === null ? text('p', 'These picks don’t have comparable ranks or listening counts.') : rating(result.score),
+          text('p', `${result.aligned} of ${result.comparisons} comparable decisions agreed with your listening history.`),
+          text('p', 'Alignment describes this challenge. Choose what you prefer today.')),
+        panel('Your decisions', list([...preferred.map((item, i) => (mode === 'lineup' ? ['Start', 'Bench', 'Cut'][i] : 'Pick ' + (i + 1)) + ' · ' + sourceLabel(item)),
+          ...removed.map(item => 'Eliminated · ' + sourceLabel(item))])),
+        ...(entry.disagreements.length ? [panel('Where you disagreed', list(entry.disagreements.map(item =>
+          `You chose ${item.kept} over ${item.other}. Your ${item.basis} favored ${item.other}.`)))] : []),
+        ...(!saved ? [text('p', 'Local storage could not save this challenge.')] : []),
+        actions(action('Run it back', () => challengeRound(record, mode, game.lineup(record.profile.rows, picks[0].kind, mode)), 'dna-primary'),
+          action('Back to profile', () => profileView(record))));
+    }
+    function render() {
+      const current = picks[selected.length];
+      const body = mode === 'blind' ? [
+        text('h3', label(current)),
+        actions(...slots.map((item, index) => {
+          const button = action(item ? `#${index + 1} · ${label(item)}` : `#${index + 1}`, () => {
+            slots[index] = current;
+            selected.push(current);
+            if (selected.length === picks.length) finish(slots);
+            else render();
+          });
+          button.disabled = Boolean(item);
+          return button;
+        })),
+      ] : [actions(...picks.filter(item => !selected.includes(item)).map(item => action(label(item), () => {
+        if (mode === 'betrayal') finish([item], picks.filter(pick => pick !== item));
+        else if (mode === 'eliminate') finish(picks.filter(pick => pick !== item), [item]);
+        else {
+          selected.push(item);
+          if (selected.length === 2) finish([...selected, picks.find(pick => !selected.includes(pick))]);
+          else render();
+        }
+      })))];
+      const instruction = mode === 'blind' ? `Lock pick ${selected.length + 1} of ${picks.length} into a rank.` :
+        mode === 'betrayal' ? 'Choose the one you prefer.' : mode === 'eliminate' ? 'Choose one to eliminate.' :
+          selected.length ? 'Choose who to bench. The final pick is cut.' : 'Choose your starter.';
+      show(title(game.modes[mode].title, instruction),
+        panel('Your rotation', ...body), actions(action('Back to profile', () => profileView(record))));
+    }
+    render();
+  }
+
   function profileView(record) {
     const data = record.analysis;
     const message = alertBox();
@@ -665,6 +776,7 @@
       panel('Musical fingerprint', fingerprintView(data)),
       panel('What stands out', personalityView(data)),
       panel('Music taste awards', awardView(data, unlocked)),
+      panel('Your Aux DNA challenges', challengeLaunch(record)),
       actions(save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
         action('Add screenshots', () => editor(structuredClone(record.profile), record.id, 'screenshots')),
         action('Export sanitized profile', () => { AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: record.profile }); }),

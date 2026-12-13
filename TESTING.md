@@ -585,3 +585,7 @@ Production and physical-phone presentation remain pending manual verification. T
 ### Aux DNA flagship stage 1
 
 The local Aux DNA API suite passed the existing capacity and unknown-metadata checks, alongside profiles for mainstream rap, melodic rap, underground hip-hop, R&B, pop, rock, Haitian Kompa, Afrobeats, and mixed listening. The expanded assertions checked multiple award and identity signatures, complete award evidence, distinct analysis voices, and fingerprint versioning. Production and physical-device checks remain pending.
+
+### Aux DNA flagship stage 2
+
+At 390 px in local Chrome, a saved profile completed Replay Betrayal, Blind Rank Your Rotation, One Gotta Go, and Start, Bench, Cut. Ranks remained hidden during play. Four gameplay records were stored separately and the saved music rows stayed identical. The Node fixtures exercised every supported media type and checked perfect agreement, reversal, ties, unrelated recap periods, insufficient pools, and source-row immutability. The Music Draft API suite confirmed a rotation-restricted board and showdown and rejected unknown artist IDs. Physical-device and production checks remain pending.

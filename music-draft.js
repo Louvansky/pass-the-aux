@@ -43,15 +43,20 @@ for (const song of songs) {
 const rankedArtists = artists.map(artist => ({ ...artist, ratings: legacyRatings(artist),
   collaborators: [...partners.get(artist.id)] }));
 
+const catalogIds = new Set(rankedArtists.map(artist => artist.id));
+
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const fields = ['genres', 'era', 'popularity', 'challenge', 'priorities', 'size', 'timer', 'difficulty',
-  'order', 'showdown', 'participants', 'recent', 'evaluation', 'overrides', 'calibration'];
+  'order', 'showdown', 'participants', 'recent', 'evaluation', 'overrides', 'calibration', 'rotation'];
 const validName = name => typeof name === 'string' && name.trim().length > 0 && name.length <= 32 &&
   !/[\u0000-\u001f\u007f]/.test(name);
 const unique = items => new Set(items).size === items.length;
 
 function validateDraft(settings) {
   if (!isObject(settings) || Object.keys(settings).some(key => !fields.includes(key))) return 'Send supported draft settings.';
+  if (settings.rotation !== undefined && (!Array.isArray(settings.rotation) || settings.rotation.length < 6 ||
+      settings.rotation.length > 100 || !unique(settings.rotation) ||
+      settings.rotation.some(id => typeof id !== 'string' || !catalogIds.has(id)))) return 'Choose 6–100 distinct catalog artists from your rotation.';
   const genreError = validateGenres(settings);
   if (genreError) return genreError;
   if (!categories.eras.includes(settings.era) || !categories.artistPopularity.includes(settings.popularity)) return 'Choose a supported era and popularity.';
@@ -88,7 +93,8 @@ function validateDraft(settings) {
 
 function eligible(settings) {
   const { theme } = rules.challenges[settings.challenge];
-  return rankedArtists.filter(artist => entryGenres(artist, settings.genres).length &&
+  const rotation = settings.rotation ? new Set(settings.rotation) : null;
+  return rankedArtists.filter(artist => (!rotation || rotation.has(artist.id)) && entryGenres(artist, settings.genres).length &&
     matchesEntryEra({ ...artist, artistId: artist.id }, settings.era) &&
     (settings.popularity === 'Balanced mix' || artist.popularity === settings.popularity) &&
     (!settings.evaluation || rateArtist(artist, settings).eligible) && themeMatches(artist, theme));

@@ -141,6 +141,11 @@ async function run() {
     const later = await post('/api/draft', { ...settings, genres: multi, recent: board.map(artist => artist.id) });
     assert(!later.board.some(artist => board.some(previous => previous.id === artist.id)));
     for (const size of rules.sizes) await play({ ...settings, size, participants, order: 'random', evaluation: 'Career', calibration: 'Expanded' });
+    const rotation = artistCatalog.slice(0, 8).map(item => item.id);
+    const rotationBoard = await post('/api/draft', { ...settings, rotation });
+    assert.deepEqual(rotationBoard.board.map(item => item.id).sort(), rotation.slice().sort());
+    await play({ ...settings, rotation });
+    await post('/api/draft', { ...settings, rotation: [...rotation.slice(1), 'missing-artist'] }, 400);
     const { payload } = await play(settings);
     const duplicate = structuredClone(payload);
     duplicate.picks[1] = duplicate.picks[0];

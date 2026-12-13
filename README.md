@@ -291,3 +291,5 @@ Profiles support up to 100 artists, 200 songs, and 100 albums. Use View All to s
 The Express routes are `POST /api/aux-dna/recognize`, `/analyze`, `/compare`, and `/match` under the same prefix. Run `npm run check:aux-dna` for local API and parser fixtures.
 
 Aux DNA's musical fingerprint exposes supported characteristics and their evidence. Switch between Analyst, Hype Man, and Roast without running the analysis again. Earned trophies are remembered when the profile is saved on the device.
+
+Use **Your Aux DNA challenges** to rank or choose among imported favorites. Preference Alignment divides aligned choices by comparable choices in the same recap. Original ranks stay unchanged, and the last 60 challenges are saved separately on the device. Rotation Draft uses the existing draft room and needs at least six matched artists in the imported artist chart.

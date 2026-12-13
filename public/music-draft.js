@@ -15,6 +15,7 @@
   const customKey = 'pass-the-aux.music-draft-ratings.v1';
   const recentKey = 'pass-the-aux.music-draft-recent.v1';
   let metadata;
+  let rotationRoom = false;
   let state;
   let preview;
   let interval;
@@ -145,11 +146,14 @@
     dashboard.hidden = false;
     document.body.classList.remove('draft-active');
     room.replaceChildren();
-    launcher.focus({ preventScroll: true });
+    if (rotationRoom) {
+      rotationRoom = false;
+      location.hash = 'aux-dna';
+    } else launcher.focus({ preventScroll: true });
   }
 
   function save() {
-    const saved = write(activeKey, state);
+    const saved = write(state.settings.rotation ? activeKey + '.rotation' : activeKey, state);
     if (!saved) state.storageWarning = true;
     return saved;
   }
@@ -398,15 +402,15 @@
     const controls = [...form.querySelectorAll('button, input, select')];
     controls.forEach(control => { control.disabled = true; });
     try {
-      const recentBeforeDraw = recentArtists();
+      const recentBeforeDraw = settings.rotation ? [] : recentArtists();
       const drawn = await api('/api/draft', { ...settings, recent: recentBeforeDraw });
       if (view !== requestView) return;
-      setupSettings = settings;
+      if (!settings.rotation) setupSettings = settings;
       const storedSettings = { ...settings, recent: recentBeforeDraw, participants: drawn.lineup.map(({ name, label, cpu }) => ({ name, label, cpu })) };
       state = { ...drawn, settings: storedSettings, picks: [], rounds: [], watch: {}, events: [], phase: 'draft', choices: [],
         votes: [], moves: [], managementTurn: 0, proposals: {}, skipMotion: false, deadline: 0 };
       const recent = [...new Set([...drawn.board.map(artist => artist.id), ...recentBeforeDraw])].slice(0, 180);
-      write(recentKey, recent);
+      if (!settings.rotation) write(recentKey, recent);
       search = '';
       sort = 'Challenge fit';
       boardFilter = 'All artists';
@@ -1197,9 +1201,11 @@
       node('div', 'draft-category-grid', ...rules.categories.map((_, index) => roundPanel(index))));
     const actions = node('footer', 'draft-actions',
       button('Rematch', () => start({ ...state.settings, order: 'manual' }, error, actions), 'draft-primary'),
-      button('New Draft', () => { setupSettings = defaults(); renderSetup(); focusHeading(); }),
-      button('Change Challenge', () => { setupSettings = { ...state.settings }; renderSetup(); room.querySelector('[name="challenge"]').focus(); }),
-      button('Return Home', home));
+      ...(state.settings.rotation ? [button('Change Challenge', () => window.openAuxRotationDraft(state.settings.rotation, state.settings.genres))] : [
+        button('New Draft', () => { setupSettings = defaults(); renderSetup(); focusHeading(); }),
+        button('Change Challenge', () => { setupSettings = { ...state.settings }; renderSetup(); room.querySelector('[name="challenge"]').focus(); }),
+      ]),
+      button(rotationRoom ? 'Back to Aux DNA' : 'Return Home', home));
     const error = alert();
     const winner = standings[0];
     const challenger = standings[1];
@@ -1322,6 +1328,27 @@ Showdown MVP · ${result.mvps.join(', ')}`;
     else renderResults();
     if (changedPhase) window.scrollTo(0, 0);
   }
+
+  window.openAuxRotationDraft = (rotation, openGenreList) => {
+    ++view;
+    rotationRoom = true;
+    state = undefined;
+    room.hidden = false;
+    dashboard.hidden = true;
+    document.body.classList.add('draft-active');
+    const select = dropdown('rotation-challenge', ['Greatest Record Label of All Time', 'Lyrical Superteam',
+      'Generational Heartbreak Album', 'Most Versatile Record Label'], 'Greatest Record Label of All Time');
+    const difficulty = dropdown('rotation-difficulty', rules.difficulties, 'Competitive');
+    const error = alert();
+    const form = panel('Two labels, three picks each', field('Challenge', select), field('CPU difficulty', difficulty), error,
+      button('Start Rotation Draft', () => start({
+        rotation, genres: openGenreList, era: 'All Time', popularity: 'Balanced mix', challenge: select.value, size: 3,
+        timer: 0, difficulty: difficulty.value, order: 'random', showdown: 'score',
+        participants: [{ name: 'Player 1', label: 'Rotation Records', cpu: false }, { name: 'CPU 1', label: 'After Hours Records', cpu: true }],
+      }, error, form), 'draft-primary'), button('Back to Aux DNA', home));
+    room.replaceChildren(heading('Your Rotation Draft', 'Draft exclusively from the catalog-matched artists in your imported artist list.'), form);
+    focusHeading();
+  };
 
   room.addEventListener('pointerdown', activateDraftAudio);
   room.addEventListener('keydown', activateDraftAudio);
