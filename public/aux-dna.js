@@ -7,8 +7,13 @@
   const nav = document.querySelector('#dna-nav');
   const storage = 'pass-the-aux.dna.profiles.v1';
   const titles = { artist: 'Artists', song: 'Songs', album: 'Albums' };
-  const labels = ['Listening foundation', 'Favorite artists', 'Genre identity', 'Musical moods',
-    'Listening strengths', 'Listener archetype', 'Taste rating', 'Your Aux DNA'];
+  const labels = ['Your Rotation', 'Your Musical Fingerprint', 'Your Musical Identity', 'What Makes You Different',
+    'Your Taste Rating', 'Your Musical Awards', 'Your Personalized Roast', 'Your Aux DNA Challenges',
+    'Your Alternate Universe', 'Compare With a Friend'];
+  const motionKey = 'pass-the-aux.dna.skip-reveal';
+  function skipReveal() {
+    try { return localStorage.getItem(motionKey) === 'true'; } catch { return false; }
+  }
   let saved = [];
   let genres;
   let scene = 0;
@@ -68,6 +73,7 @@
     const existing = root.querySelector('h1');
     audition?.stop();
     audition = undefined;
+    root.classList.toggle('dna-quiet', skipReveal());
     root.replaceChildren(...parts);
     root.querySelector('.dna-spectrum')?.setAttribute('aria-hidden', 'true');
     const heading = root.querySelector('h1');
@@ -446,9 +452,13 @@
     return node('div', 'dna-meter', node('div', '', text('strong', name), text('b', score === null ? 'Unavailable' : score + '/100')),
       ...(score === null ? [] : [node('span', 'dna-meter-bar', fill)]));
   }
+  function artTile(item) {
+    return item.artwork ? rankingArtwork(item) :
+      node('span', 'dna-art-fallback', item.title.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase());
+  }
   function collection(items) {
     return items.length ? node('div', 'dna-cards', ...items.map(item => node('article', 'dna-card',
-      ...(item.artwork ? [rankingArtwork(item)] : []),
+      artTile(item),
       node('div', '', ...(item.rank ? [text('small', 'Recap rank #' + item.rank)] : []), text('strong', item.title), ...(item.artist ? [text('p', item.artist)] : []),
         ...(item.plays !== undefined ? [text('small', number(item.plays) + ' plays')] : []),
         ...(item.minutes !== undefined ? [text('small', number(item.minutes, 1) + ' min')] : []))))) : text('p', 'This category was not supplied.');
@@ -478,7 +488,7 @@
       count.textContent = `${shown.length} shown · ${matches.length} ${expanded && needle ? 'matching' : 'available'}`;
       output.replaceChildren(shown.length && kind === 'artist' ? node('ol', 'dna-ranked-artists', ...shown.map((item, index) =>
         node('li', '', text('strong', String(item.rank ?? (expanded ? page * size : 0) + index + 1)),
-          item.artwork ? rankingArtwork(item) : node('span', 'dna-art-fallback', item.title.slice(0, 2).toUpperCase()),
+          artTile(item),
           node('div', '', text('strong', item.title), ...(item.minutes !== undefined ? [text('small', number(item.minutes) + ' min')] : []))))) :
         shown.length ? collection(shown) : text('p', 'No matching entries.'));
       tools.hidden = !expanded;
@@ -498,7 +508,7 @@
   }
   function rating(score) {
     if (score === null) return text('p', 'There is not enough listening evidence for a numerical rating yet. Your imported picks and available statistics are below.');
-    const stamp = node('div', 'dna-score', text('strong', matchMedia('(prefers-reduced-motion: reduce)').matches ? String(score) : '0'), text('small', 'OUT OF 100'));
+    const stamp = node('div', 'dna-score', text('strong', (skipReveal() || matchMedia('(prefers-reduced-motion: reduce)').matches) ? String(score) : '0'), text('small', 'OUT OF 100'));
     const value = stamp.querySelector('strong');
     value.setAttribute('aria-label', String(score) + ' out of 100');
     stamp.style.setProperty('--value', score + '%');
@@ -536,31 +546,41 @@
   }
 
   function reveal(record, index) {
-    if (index >= labels.length - 1) { profileView(record); return; }
+    if (index >= labels.length || skipReveal()) { profileView(record); return; }
     const data = record.analysis;
-    const progress = node('ol', 'dna-progress', ...labels.map((label, position) => {
-      const item = text('li', label);
-      if (index === position) item.setAttribute('aria-current', 'step');
-      if (position < index) item.dataset.done = 'true';
-      return item;
-    }));
     const pages = [
-      () => node('div', '', text('strong', `${data.picks} distinct picks`), text('p', record.profile.source),
-        ...(record.profile.period ? [text('p', record.profile.period)] : [])),
-      () => data.favorites.artist.length ? collection(data.favorites.artist.slice(0, 5)) :
-        node('div', 'dna-stack', text('p', 'Estimated from submitted credits.'),
-          collection((data.topArtistCards ?? data.topArtists.map(title => ({ title }))).slice(0, 5))),
-      () => distribution(data.genres),
-      () => distribution(data.moods),
-      () => node('div', 'dna-stack', ...data.metrics.slice(0, 4).map(item => meter(item.name, item.value)), list(data.commentary)),
+      () => node('div', 'dna-reveal-lineup', ...(data.spotlight ? [artTile(data.spotlight)] : []),
+        node('div', 'dna-stack', text('strong', data.spotlight?.title ?? record.profile.nickname),
+          text('p', `${data.picks} distinct picks · ${record.profile.source}`))),
+      () => fingerprintView(data),
       () => archetypes(data),
-      () => node('div', 'dna-rating-layout', rating(data.overall), text('p', 'A subjective entertainment score from the available profile evidence.')),
+      () => list(data.voices?.analyst ?? data.commentary),
+      () => node('div', 'dna-rating-layout', rating(data.overall), text('p', 'An entertainment score based on the listening evidence you shared.')),
+      () => awardView(data, new Set((data.awards ?? []).map(item => item.id)
+        .filter(id => !saved.find(item => item.id === record.id)?.earnedAwards?.includes(id)))),
+      () => personalityView(data, 'roast'),
+      () => challengeLaunch(record),
+      () => recommendations(data.alternate?.length ? data.alternate : data.recommendations),
+      () => node('div', 'dna-stack', text('p', 'Save profiles to compare your rotations on this device.'), action('Browse saved profiles', library)),
     ];
-    show(title(labels[index], record.profile.nickname, `AUX DNA REVEAL / ${index + 1} OF ${labels.length}`),
-      progress, node('section', 'dna-reveal dna-panel', pages[index]()),
-      actions(action(index === 6 ? 'Open complete profile' : 'Next reveal', () => reveal(record, index + 1), 'dna-primary'),
-        action('Skip reveal', () => profileView(record)), action('Back to Aux DNA', landing)));
+    const motion = checkbox(false);
+    motion.addEventListener('change', () => {
+      try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* A manual skip remains available. */ }
+      if (motion.checked) profileView(record);
+    });
+    const header = title(labels[index], record.profile.nickname, `TRACK ${String(index + 1).padStart(2, '0')} / ${labels.length}`);
+    header.classList.add('dna-chapter');
+    header.style.setProperty('--chapter-tone', String(265 + index * 21 % 95));
+    const progress = document.createElement('progress');
+    progress.className = 'dna-chapter-progress';
+    progress.max = labels.length;
+    progress.value = index + 1;
+    progress.setAttribute('aria-label', 'Aux DNA reveal progress');
+    show(header, progress, node('section', 'dna-reveal dna-panel', pages[index]()),
+      actions(action(index === labels.length - 1 ? 'Open complete profile' : 'Next reveal', () => reveal(record, index + 1), 'dna-primary'),
+        action('Skip reveal', () => profileView(record)), field('Always skip reveal and animations', motion)));
   }
+
   function play(item, container) {
     if (item.kind !== 'song') return;
     const prior = container.querySelector('.blind-soundtrack');
@@ -758,9 +778,13 @@
       else message.textContent = 'Local storage could not save this profile.';
     }, 'dna-primary');
     const share = AuxDNAShare.control({
-      title: record.profile.nickname, subtitle: data.archetypes[0]?.name ?? 'Listener profile',
-      score: data.overall, rows: [...data.topArtists, ...data.commentary.slice(1, 2),
-        ...(data.listening.reportedMinutes !== undefined ? [number(data.listening.reportedMinutes) + ' min reported'] : [])],
+      title: data.archetypes[0]?.name ?? 'Your Aux DNA', subtitle: data.genres[0]?.name ?? 'Music fingerprint',
+      score: data.overall, rows: (data.awards ?? []).slice(0, 6).map(item => item.glyph + '  ' + item.name),
+    });
+    const motion = checkbox(skipReveal());
+    motion.addEventListener('change', () => {
+      try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* Keep the active view usable. */ }
+      root.classList.toggle('dna-quiet', motion.checked);
     });
     const spotlight = data.spotlight;
     const hero = node('header', 'dna-results-hero',
@@ -768,7 +792,7 @@
         text('p', record.profile.nickname + (record.profile.period ? ' · ' + record.profile.period : '')),
         ...(data.commentary.length ? [text('p', data.commentary[0])] : [])),
       ...(spotlight ? [node('div', 'dna-results-spotlight',
-        spotlight.artwork ? rankingArtwork(spotlight) : node('span', 'dna-art-fallback', spotlight.title.slice(0, 2).toUpperCase()),
+        artTile(spotlight),
         text('small', 'Rotation spotlight'), text('strong', spotlight.title))] : []));
     hero.dataset.palette = data.genres[0]?.name === 'R&B' ? 'rose' : data.genres[0]?.name === 'Afrobeats' ? 'gold' : 'violet';
     show(hero, grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
@@ -780,10 +804,10 @@
       actions(save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
         action('Add screenshots', () => editor(structuredClone(record.profile), record.id, 'screenshots')),
         action('Export sanitized profile', () => { AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: record.profile }); }),
-        action('Saved profiles', library)), message,
-      grid(...input.kinds.map(kind => panel('Top ' + titles[kind].toLowerCase(), profileCollection(data.favorites[kind], kind))),
+        action('Saved profiles', library), field('Skip reveal and animations', motion)), message,
+      fold('Imported music and original rankings', grid(...input.kinds.map(kind => panel('Top ' + titles[kind].toLowerCase(), profileCollection(data.favorites[kind], kind))),
         ...(data.topArtistCards?.length ? [panel('Artists estimated from ' + (data.artistEstimateSource === 'album' ? 'albums' : 'songs'),
-          text('p', 'Based on submitted credits. Each collaboration shares the same listening weight.'), profileCollection(data.topArtistCards, 'artist'))] : [])),
+          text('p', 'Based on submitted credits. Each collaboration shares the same listening weight.'), profileCollection(data.topArtistCards, 'artist'))] : []))),
       grid(panel('Genre mix', interactiveMix(data.genres, 'genre')), panel('Mood mix', interactiveMix(data.moods, 'mood'))),
       panel('Recommendations', recommendations(data.recommendations)),
       fold('Listening statistics and methodology', text('p', `${data.picks} distinct picks · ${data.matched} direct catalog matches · ${data.confidence}.`),
@@ -861,7 +885,7 @@
   function displayComparison(left, right, result) {
     const detail = (heading, values) => panel(heading, list(values));
     const share = AuxDNAShare.control({
-      title: left.profile.nickname + ' × ' + right.profile.nickname, subtitle: result.label ?? 'Limited comparison evidence',
+      title: result.label ?? 'Aux DNA Compatibility', subtitle: 'Two rotations compared',
       score: result.score, rows: [...result.sharedArtists.slice(0, 5), `Confidence: ${result.confidence}`, result.sharedGenres.join(' / ')].filter(Boolean),
     });
     show(title(result.label ?? 'More evidence needed', left.profile.nickname + ' × ' + right.profile.nickname, 'AUX DNA / MUSIC COMPATIBILITY'),

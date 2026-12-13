@@ -130,3 +130,20 @@
 .dna-award-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .dna-trophy { display: grid; align-content: start; gap: .5rem; padding: 1rem; border: 1px solid hsl(var(--medal) 45% 62%); border-radius: 1rem; background: linear-gradient(145deg, hsl(var(--medal) 33% 24%), #1a1126 68%); }
 .dna-trophy-icon { font: 700 2.6rem/1.1 system-ui; color: hsl(var(--medal) 77% 80%); }
+
+.dna-chapter { border-color: hsl(var(--chapter-tone) 76% 72%); background: radial-gradient(ellipse at 85% 35%, hsl(var(--chapter-tone) 60% 39%), transparent 70%), #160d24; }
+.dna-chapter .dna-spectrum { opacity: .45; transform: rotate(-12deg); }
+.dna-chapter-progress { width: 100%; height: .4rem; accent-color: #ce8fff; }
+.dna-reveal-lineup { display: flex; align-items: center; gap: clamp(.8rem, 4vw, 2.2rem); }
+.dna-reveal-lineup .result-artwork, .dna-reveal-lineup .dna-art-fallback { flex: 0 0 auto; width: clamp(5rem, 22vw, 13rem); aspect-ratio: 1; height: auto; border-radius: .9rem; }
+.dna-reveal-lineup strong { font-size: clamp(1.4rem, 5vw, 3.4rem); }
+.dna-card .dna-art-fallback { width: 46px; height: 46px; border-radius: .4rem; }
+#aux-dna .dna-fingerprint button { background: linear-gradient(90deg, #743ba8 var(--strand), #22172f var(--strand)); }
+#aux-dna .dna-mix button { background: linear-gradient(90deg, #7146a1 var(--mix), #261a38 var(--mix)); }
+.dna-reveal .dna-trophy { animation: dna-medal-in .6s ease-out both; }
+@keyframes dna-medal-in {
+  from { opacity: .2; transform: translateY(.7rem) scale(.96); }
+  65% { box-shadow: 0 0 2rem hsl(var(--medal) 60% 60% / .28); }
+}
+#aux-dna.dna-quiet *, #aux-dna.dna-quiet *::before, #aux-dna.dna-quiet *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .dna-reveal .dna-trophy { animation: none; } }

@@ -589,3 +589,7 @@ The local Aux DNA API suite passed the existing capacity and unknown-metadata ch
 ### Aux DNA flagship stage 2
 
 At 390 px in local Chrome, a saved profile completed Replay Betrayal, Blind Rank Your Rotation, One Gotta Go, and Start, Bench, Cut. Ranks remained hidden during play. Four gameplay records were stored separately and the saved music rows stayed identical. The Node fixtures exercised every supported media type and checked perfect agreement, reversal, ties, unrelated recap periods, insufficient pools, and source-row immutability. The Music Draft API suite confirmed a rotation-restricted board and showdown and rejected unknown artist IDs. Physical-device and production checks remain pending.
+
+### Aux DNA flagship stage 3
+
+Local Chrome at 390 px with reduced motion and external traffic blocked imported the six original Replay screenshots, advanced through all ten reveal chapters, and rendered square (1080 × 1080) and portrait (1080 × 1920) previews. The exported share text excluded the profile nickname. The saved profile reopened with all 20 artists and 99 songs. Physical-device and production checks remain pending.

@@ -293,3 +293,5 @@ The Express routes are `POST /api/aux-dna/recognize`, `/analyze`, `/compare`, an
 Aux DNA's musical fingerprint exposes supported characteristics and their evidence. Switch between Analyst, Hype Man, and Roast without running the analysis again. Earned trophies are remembered when the profile is saved on the device.
 
 Use **Your Aux DNA challenges** to rank or choose among imported favorites. Preference Alignment divides aligned choices by comparable choices in the same recap. Original ranks stay unchanged, and the last 60 challenges are saved separately on the device. Rotation Draft uses the existing draft room and needs at least six matched artists in the imported artist chart.
+
+The Aux DNA reveal has ten chapters. Skip to the complete profile at any point or disable future reveals and animations on the device. The public identity card offers square and portrait PNGs with identity, genre, entertainment rating, and earned awards.
