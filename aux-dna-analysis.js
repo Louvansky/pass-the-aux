@@ -25,6 +25,27 @@ const axes = { storytelling: 'Storytelling appreciation', melody: 'Melodic prefe
 const evenness = map => 1 - total([...share(map).values()].map(value => value ** 2));
 
 const knownArtists = new Map(all.filter(entry => entry.kind === 'artist').map(entry => [canonicalArtist(entry.title), entry]));
+const recognition = new Map(Object.entries(require('./data/aux-dna-recognition.json')).map(([name, details]) => [canonicalArtist(name), details]));
+const mainstream = new Set(['Global Superstar', 'Major Mainstream']);
+const specialized = new Set(['Established Genre Star', 'Dedicated Fanbase', 'Regional or Niche Recognition',
+  'Emerging Artist', 'Underground or Independent Discovery']);
+const independent = 'Underground or Independent Discovery';
+
+function artistRecognition(name) {
+  const key = canonicalArtist(name);
+  const artist = knownArtists.get(key)?.item;
+  const [curated, source] = recognition.get(key) ?? [];
+  const genre = artist?.genre;
+  const scene = genre === 'Haitian Kompa' || genre === 'Afrobeats' || genre === 'Dancehall' || genre === 'Reggae';
+  const fallback = {
+    'Very mainstream': scene ? 'Established Genre Star' : 'Major Mainstream',
+    'Low-key mainstream': scene ? 'Regional or Niche Recognition' : 'Dedicated Fanbase',
+    Underrated: 'Regional or Niche Recognition', Regional: 'Regional or Niche Recognition', Emerging: 'Emerging Artist',
+  };
+  return { name, tier: curated ?? fallback[artist?.popularity] ?? 'Unknown or Insufficient Metadata',
+    scene: artist?.subgenre ?? genre, genre, source: source ?? artist?.sourceUrl, curated: Boolean(curated) };
+}
+
 function creditsFor(row) {
   if (row.kind === 'artist') return [row.title];
   const primary = row.artist ?? row.match?.artist?.name;
@@ -143,10 +164,16 @@ function summarize(profile) {
     tags.forEach(tag => add(traits, tag, weight));
     const year = row.kind === 'artist' ? undefined : entry?.item.year;
     if (year) { dated++; add(eras, Math.floor(year / 10) * 10 + 's', weight); }
+    for (const name of credits) {
+      const { tier } = artistRecognition(name);
+      if (tier === 'Unknown or Insufficient Metadata') continue;
+      taggedTiers.add(row);
+      add(tiers, tier, weight / credits.length);
+    }
     const creditedMetadata = artistEntries.length ? artistEntries : entry ? [entry] : [];
     annotated.push({ row, weight, credits, genres: genreList, styles: [...distinctStyles], year,
       regions: creditedMetadata.map(info => info.artist.region).filter(Boolean),
-      tiers: creditedMetadata.map(info => info.artist.popularity).filter(Boolean) });
+      tiers: credits.map(name => artistRecognition(name).tier) });
     for (const info of artistEntries.length ? artistEntries : entry ? [entry] : []) {
       const influence = weight / (artistEntries.length || 1);
       if (info.artist.region) {
@@ -154,10 +181,7 @@ function summarize(profile) {
         const region = /\bUS$/.test(info.artist.region) ? 'United States' : info.artist.region;
         add(regions, region, influence);
       }
-      if (info.artist.popularity) {
-        taggedTiers.add(row);
-        add(tiers, info.artist.popularity, influence);
-      }
+
     }
   }
 
@@ -264,10 +288,15 @@ function analyze(profile) {
   const repeated = m.rows.filter(row => row.kind !== 'artist' && creditsFor(row).some(name => m.artistGroups.get(name)?.size >= 2)).length;
   addMetric('Artist loyalty', media ? repeated / media : null,
     'Share of submitted tracks and albums featuring an artist credited on at least two distinct picks. Measures catalog return within this sample.', media, media, media);
-  addMetric('Mainstream familiarity', fraction(m.tiers, key => key === 'Very mainstream'),
-    'Weighted share of popularity-tagged picks in the Very mainstream tier.', m.metadataCounts.popularity);
-  addMetric('Underground appreciation', fraction(m.tiers, key => ['Underrated', 'Regional', 'Emerging'].includes(key)),
-    'Weighted share in these catalog popularity tiers. Cult favorites can also appear in other tiers.', m.metadataCounts.popularity);
+  addMetric('Mainstream familiarity', fraction(m.tiers, key => mainstream.has(key)),
+    'Weighted share of assessed artist credits with major or global mainstream recognition.', m.metadataCounts.popularity);
+  addMetric('Dedicated fanbase appreciation', fraction(m.tiers, key => key === 'Dedicated Fanbase'),
+    'Weighted share of assessed credits with a dedicated following. This can coexist with mainstream listening.', m.metadataCounts.popularity);
+  addMetric('Scene and regional appreciation', fraction(m.tiers, key => key === 'Established Genre Star' || key === 'Regional or Niche Recognition'),
+    'Weighted share of assessed credits with established genre or regional recognition.', m.metadataCounts.popularity);
+  const verifiedIndependent = m.tiers.has(independent);
+  addMetric('Underground appreciation', verifiedIndependent ? fraction(m.tiers, key => key === independent) : null,
+    'Supported underground or independent credits only. Unclassified names and scene stars do not count as underground.', m.metadataCounts.popularity);
   addMetric('Era diversity', evenness(m.eras), 'Evenness across decades among dated songs and albums.', m.dated);
   addMetric('Nostalgia', fraction(m.eras, decade => Number(decade.slice(0, 4)) < 2000), 'Share of dated picks released before 2000.', m.dated);
   addMetric('International rotation', evenness(m.regions), 'How evenly weighted picks span catalog regions. No home region is assumed.',
@@ -307,12 +336,12 @@ function analyze(profile) {
     ['The Street Rap Specialist', percent(fraction(m.styles, key => /street|drill|trap/i.test(key))), `${style} leads the style mix. Your leading artists include ${anchors}.`],
     ['The Emotional Listener', metrics['Emotional rotation'], `The assessed rotation leans toward emotional expression, with ${lead} among its anchors.`],
     ['The Catalog Deep Diver', depth >= 4 ? 65 + Math.min(20, depth) : 0, `${deepArtist} appears on ${depth} distinct tracks or albums you supplied.`],
-    ['The Underground Scout', metrics['Underground appreciation'], `${metrics['Underground appreciation']}% of popularity-tagged listening falls in regional, emerging, or underrated tiers.`],
+    ['The Underground Scout', metrics['Underground appreciation'], `${metrics['Underground appreciation']}% of popularity-tagged listening falls in the curated underground or independent tier.`],
     ['The Global Listener', metrics['International rotation'], `Your weighted listening spans ${m.regions.size} catalog regions, including ${ordered(m.regions).slice(0, 2).map(([name]) => name).join(' and ')}.`],
     ['The R&B Romantic', mood && /romantic|heartbreak/i.test(mood) ? percent(genreMix.get('R&B') ?? 0) : 0, `R&B and ${mood} lead the tagged mix, with ${lead} among your top artists.`],
     ['The Cultural Crossover', Math.min(metrics['International rotation'], metrics['Genre diversity']), `${genre} leads a rotation spanning ${m.genres.size} genres and ${m.regions.size} catalog regions.`],
     ['The Lyrical Purist', metrics['Lyrical preferences'], `Lyricism scores strongly among your assessed picks. Your leading artists include ${anchors}.`],
-    ['The Mainstream Connoisseur', metrics['Mainstream familiarity'], `${metrics['Mainstream familiarity']}% of your popularity-tagged rotation is in the Very mainstream tier.`],
+    ['The Mainstream Connoisseur', metrics['Mainstream familiarity'], `${metrics['Mainstream familiarity']}% of your popularity-tagged rotation is among major mainstream artists and global stars.`],
     ['The Genre Explorer', metrics['Genre diversity'], `${genre} accounts for ${genreShare}% of tagged listening across ${m.genres.size} genres.`],
     ['The Late-Night Curator', m.taggedMoods >= 3 ? percent(fraction(m.moods, key => /chill|late-night/i.test(key))) : 0, `${mood} leads the tagged mood mix, with ${lead} anchoring the rotation.`],
     ['The Loyalist', metrics['Artist loyalty'], `${repeated} submitted tracks or albums feature a repeat artist, led by ${deepArtist} on ${depth} picks.`],
@@ -399,21 +428,38 @@ function analyze(profile) {
     assessment: value == null ? undefined : percent(value), direct,
   });
   const explanations = {};
+  const evidenceKey = row => row.match?.item.id ?? input.identity(row);
+  const usedSongs = new Map();
+  const usedArtists = new Map();
+  const selectEvidence = (candidates, relevance, limit) => {
+    const fresh = candidates.slice();
+    const chosen = [];
+    const seen = new Set();
+    while (chosen.length < limit && fresh.length) {
+      function score(item) {
+        const artist = canonicalArtist(item.credits[0] ?? '');
+        const key = evidenceKey(item.row);
+        return relevance(item) / (1 + .4 * (usedSongs.get(key) ?? 0) + .22 * (usedArtists.get(artist) ?? 0));
+      }
+      fresh.sort((a, b) => score(b) - score(a));
+      const item = fresh.shift();
+      const artist = canonicalArtist(item.credits[0] ?? '');
+      if (seen.has(artist)) continue;
+      seen.add(artist);
+      chosen.push(item);
+      add(usedSongs, evidenceKey(item.row), 1);
+      add(usedArtists, artist, 1);
+    }
+    return chosen;
+  };
   for (const [key, name] of Object.entries(axes)) {
     const category = m.kindCounts.song ? 'song' : m.kindCounts.album ? 'album' : 'artist';
-    const samples = m.axisEvidence[key].filter(item => item.kind === category).sort((a, b) => b.weight - a.weight);
-    const examples = [];
-    const leads = new Set();
-    for (const item of samples) {
-      const leadCredit = item.credits[0];
-      if (leads.has(leadCredit)) continue;
-      leads.add(leadCredit);
-      examples.push(item);
-      if (examples.length === 3) break;
-    }
-    const contrast = samples.filter(item => !examples.includes(item) && item.weight >= (samples[0]?.weight ?? 0) / 4)
-      .sort((a, b) => a.value - b.value)[0];
-    if (contrast && contrast.value < Math.max(0, ...examples.map(item => item.value)) - .08) examples.push(contrast);
+    const samples = m.axisEvidence[key].filter(item => item.kind === category);
+    const maximum = Math.max(0, ...samples.map(item => item.value));
+    const relevant = samples.filter(item => item.value >= maximum - .23);
+    const examples = selectEvidence(relevant, item => item.value * 4 + Number(item.direct) * .65 + item.weight * .55, 3);
+    const contrast = samples.filter(item => !examples.includes(item) && item.value < maximum - .16);
+    examples.push(...selectEvidence(contrast, item => (maximum - item.value) * 3 + item.weight * .35, 1));
     const high = samples.reduce((best, item) => !best || item.value > best.value ? item : best, null);
     const low = samples.reduce((best, item) => !best || item.value < best.value ? item : best, null);
     const range = high && low && high.value !== low.value ?
@@ -431,14 +477,16 @@ function analyze(profile) {
       connections: [...new Set(styleNotes)],
     };
   }
-  const find = predicate => m.annotated.filter(predicate).sort((a, b) => b.weight - a.weight).slice(0, 3).map(describe);
+  const find = predicate => selectEvidence(m.annotated.filter(predicate), item => 1 + item.weight, 3).map(describe);
   const mostConcentrated = ordered(m.frequency)[0]?.[0];
   const groups = [
     ['Genre diversity', item => item.genres.length, distribution(m.genres)],
     ['Musical versatility', item => item.styles.length, distribution(m.styles)],
     ['International rotation', item => item.regions.length, distribution(m.regions)],
-    ['Mainstream familiarity', item => item.tiers.includes('Very mainstream'), distribution(m.tiers)],
-    ['Underground appreciation', item => item.tiers.some(tier => ['Underrated', 'Regional', 'Emerging'].includes(tier)), distribution(m.tiers)],
+    ['Mainstream familiarity', item => item.tiers.some(tier => mainstream.has(tier)), distribution(m.tiers)],
+    ['Dedicated fanbase appreciation', item => item.tiers.includes('Dedicated Fanbase'), distribution(m.tiers)],
+    ['Scene and regional appreciation', item => item.tiers.includes('Established Genre Star') || item.tiers.includes('Regional or Niche Recognition'), distribution(m.tiers)],
+    ['Underground appreciation', item => item.tiers.includes(independent), distribution(m.tiers)],
     ['Era diversity', item => item.year, distribution(m.eras)],
     ['Nostalgia', item => item.year && item.year < 2000, distribution(m.eras)],
     ['Artist loyalty', item => item.row.kind !== 'artist' && item.credits.some(name => m.artistGroups.get(name)?.size > 1), []],
@@ -454,6 +502,44 @@ function analyze(profile) {
       name === 'Catalog depth' && deepArtist ? `${deepArtist} appears on ${depth} distinct submitted tracks or albums.` :
         name === 'Replay habits' && songShare != null ? `The leading song accounts for ${songShare}% of submitted song plays with known counts.` : '' };
   }
+  const chart = m.rows.filter(row => row.kind === 'artist' && (row.rank || row.minutes > 0));
+  const depthByArtist = new Map([...m.artistGroups].map(([name, picks]) => [canonicalArtist(name), picks.size]));
+  const standout = [];
+  const chartOrder = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (b.minutes ?? 0) - (a.minutes ?? 0);
+  for (const row of chart.slice().sort(chartOrder)) {
+    const info = artistRecognition(row.title);
+    if (!specialized.has(info.tier)) continue;
+    const outranks = chart.filter(other => (other.recap ?? '') === (row.recap ?? '') &&
+      (row.rank && other.rank ? row.rank < other.rank : row.minutes > other.minutes) &&
+      mainstream.has(artistRecognition(other.title).tier)).sort(chartOrder).slice(0, 2).map(other => other.title);
+    const creditCount = depthByArtist.get(canonicalArtist(row.title)) ?? 0;
+    if (row.rank > 20 && !outranks.length && creditCount < 3 || standout.some(item => canonicalArtist(item.name) === canonicalArtist(row.title))) continue;
+    standout.push({ ...info, rank: row.rank, minutes: row.minutes, outranks, creditCount });
+    if (standout.length === 5) break;
+  }
+  for (const [name, creditCount] of depths) {
+    if (standout.length === 5 || creditCount < 2) break;
+    const info = artistRecognition(name);
+    if (specialized.has(info.tier) && !standout.some(item => canonicalArtist(item.name) === canonicalArtist(name))) {
+      standout.push({ ...info, outranks: [], creditCount });
+    }
+  }
+  const taggedGenres = distribution(m.genres);
+  const alternateGenre = taggedGenres[1]?.value >= 6 ? taggedGenres[1].name : null;
+  const specialist = standout[0];
+  const contrastingArtist = chart.slice().sort(chartOrder).find(row => {
+    const info = artistRecognition(row.title);
+    return row.rank <= 20 && info.genre && info.genre !== genre && info.tier === 'Established Genre Star';
+  });
+  const major = top.find(name => mainstream.has(artistRecognition(name).tier));
+  const verdict = [
+    major && specialist ? `${major} is a familiar anchor, and ${specialist.name}${specialist.rank ? ` sits at #${specialist.rank} on your own chart` : ' keeps showing up deeper in your picks'}.` :
+      specialist ? `${specialist.name} helps define this rotation through ${specialist.scene ?? 'a scene with its own following'}.` : genre ? `${genre} sets the baseline for this rotation.` : null,
+    specialist?.outranks.length ? `${specialist.name} sits ahead of ${specialist.outranks.join(' and ')} here${specialist.minutes != null ? ` with ${specialist.minutes.toLocaleString('en-US')} reported minutes` : ''}.` : null,
+    contrastingArtist ? `${contrastingArtist.title} brings ${artistRecognition(contrastingArtist.title).genre} into the artist chart at #${contrastingArtist.rank}.` :
+      alternateGenre && genre ? `${genre} leads, with ${alternateGenre} accounting for ${taggedGenres[1].value}% of the tagged mix.` : null,
+    depth >= 3 ? `${deepArtist} also turns up on ${depth} distinct tracks or albums, so the story goes deeper than the artist chart.` : null,
+  ].filter(Boolean).join(' ');
   const earned = require('./aux-dna-awards')({ metrics, rows: m.rows, lead, depth, deepArtist, leadShare, bestSong,
     songShare, genre, genreShare, genres: m.genres.size, styles: m.styles.size, regions: m.regions.size, moods: distribution(m.moods),
     repeated, pair, appearances });
@@ -471,7 +557,7 @@ function analyze(profile) {
   return { completeness: m.complete, confidence,
     counts: m.kindCounts, matched: m.resolved, picks: m.rows.length, submitted: profile.rows.length,
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
-    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, awards: earned, voices,
+    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, recognition: { version: 1, tiers: distribution(m.tiers), standout, verdict }, awards: earned, voices,
     spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));

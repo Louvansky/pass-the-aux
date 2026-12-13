@@ -150,8 +150,9 @@ async function run() {
       if (result.voices.analyst.length) assert.notDeepEqual(result.voices.analyst, result.voices.roast);
       assert.equal(result.fingerprint.version, 2, label);
       if (genre) assert.equal(result.genres[0]?.name, genre, label);
-      assert(result.metrics.every(item => item.evidence && item.confidence && item.value !== 100 ||
-        item.name === 'Mainstream familiarity' || item.name === 'Underground appreciation' || item.name === 'Nostalgia'), label);
+      const shares = new Set(['Mainstream familiarity', 'Underground appreciation', 'Dedicated fanbase appreciation',
+        'Scene and regional appreciation', 'Nostalgia', 'Artist loyalty']);
+      assert(result.metrics.every(item => item.evidence && item.confidence && (item.value !== 100 || shares.has(item.name))), label);
       if (label === 'melodic rap') {
         const narrative = result.metrics.find(item => item.name === 'Storytelling appreciation');
         assert(narrative.value >= 70 && narrative.evidence.direct === 0, label);
@@ -161,6 +162,18 @@ async function run() {
       }
     }
     assert(signatures.size >= 5);
+    const specialist = await post('analyze', make([], { rows:
+      ['Drake', 'Lil Poppa', 'Future', 'Lil Baby', 'NoCap', 'Rylo Rodriguez', 'P-Square', 'Carimi', 'Unknown Fixture'].map((title, i) =>
+        ({ kind: 'artist', title, rank: i + 1, minutes: 340 - i * 28 })) }));
+    assert.equal(specialist.recognition.standout[0].name, 'Lil Poppa');
+    assert.deepEqual(specialist.recognition.standout[0].outranks, ['Future', 'Lil Baby']);
+    assert.equal(specialist.recognition.standout.find(row => row.name === 'P-Square').tier, 'Established Genre Star');
+    assert(specialist.metrics.find(item => item.name === 'Mainstream familiarity').value > 0);
+    assert(specialist.metrics.find(item => item.name === 'Dedicated fanbase appreciation').value > 0);
+    assert.equal(specialist.metrics.find(item => item.name === 'Underground appreciation').value, null);
+    assert(!specialist.recognition.tiers.some(item => item.name === 'Unknown or Insufficient Metadata'));
+    const independent = await post('analyze', make(['billy woods', 'Armand Hammer', 'Nas', 'Ka', 'MF DOOM']));
+    assert(independent.recognition.tiers.some(item => item.name === 'Underground or Independent Discovery'));
     const relative = make(['SZA', 'Beyoncé', 'J. Cole', 'Drake', '2Pac', 'Nas', 'Wizkid']);
     const identical = await post('compare', { profiles: [rotation, rotation] });
     assert.equal(identical.score, 100);

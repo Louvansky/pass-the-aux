@@ -587,7 +587,7 @@
       },
       () => node('div', 'dna-stack', awardView({ awards }, new Set(awards.map(item => item.id)
         .filter(id => !saved.find(item => item.id === record.id)?.earnedAwards?.includes(id)))),
-        text('h2', story.twist?.lines[0] ?? story.reputation)),
+        text('h2', story.twist?.lines[0] ?? story.reputation), ...(data.recognition?.verdict ? [text('p', data.recognition.verdict)] : [])),
     ];
     const header = title(labels[index], record.profile.nickname, `TRACK ${String(index + 1).padStart(2, '0')} / ${labels.length}`);
     header.classList.add('dna-chapter');
@@ -661,12 +661,13 @@
     return node('div', 'dna-fingerprint', text('p', 'Select a trait to see its evidence.'), ...controls, selected);
   }
 
-  function personalityView(data, initial = 'analyst') {
+  function personalityView(data, story) {
     const options = select([{ value: 'analyst', label: 'The Analyst' }, { value: 'hype', label: 'The Hype Man' },
-      { value: 'roast', label: 'The Roast' }], initial);
+      { value: 'roast', label: 'The Roast' }], 'analyst');
     const stories = node('div', 'dna-stack');
     function render() {
-      const insights = data.voices?.[options.value] ?? data.commentary;
+      const insights = options.value === 'roast' && story.bits.length ? story.bits.map(item => item.lines[1]) :
+        data.voices?.[options.value] ?? data.commentary;
       stories.replaceChildren(insights.length ? list(insights) : text('p', 'Add more listening evidence to reveal specific patterns.'));
     }
     options.addEventListener('change', render);
@@ -1155,7 +1156,7 @@
   function identityCard(record, story) {
     const data = record.analysis;
     const identity = data.archetypes[0]?.name ?? 'Your Aux Identity';
-    const verdict = story.twist?.lines[0] ?? 'Your rotation is ready for another spin.';
+    const verdict = data.recognition?.verdict || story.twist?.lines[0] || 'Your rotation is ready for another spin.';
     const surprise = story.twist ? story.twist.evidence : null;
     const signature = story.track ?? record.analysis.favorites.song.find(row => row.rank === 1);
     const award = data.awards?.find(item => ['repeat', 'emotion', 'feature', 'depth', 'catalog'].includes(item.id)) ?? data.awards?.[0];
@@ -1253,7 +1254,14 @@
         privateRows: (data.fingerprint?.characteristics ?? []).filter(item => item.value != null)
           .sort((a, b) => b.value - a.value).slice(0, 6).map(item => `${item.name} · ${item.value}/100 · ${item.confidence}`),
       })),
-      panel('What stands out', personalityView(data)),
+      panel('What stands out', personalityView(data, story)),
+      ...(data.recognition?.standout.length ? [panel('Beyond the Charts',
+        ...data.recognition.standout.map(item => node('article', 'dna-flag', text('strong', item.name),
+          text('small', [item.tier, item.scene].filter(Boolean).join(' · ')),
+          text('p', [item.rank ? `#${item.rank} in your submitted artist chart` : '', item.minutes != null ? `${number(item.minutes)} minutes` : '',
+            item.creditCount ? `${item.creditCount} distinct track or album credits` : '',
+            item.outranks.length ? 'Ahead of ' + item.outranks.join(' and ') + ' in the same recap' : ''].filter(Boolean).join(' · ')))),
+        text('small', 'Recognition tiers are approximate and reflect genre context.'))] : []),
       panel('Music taste awards', awardView(data, unlocked)),
       panel('Your Aux DNA challenges', challengeLaunch(record)),
       actions(...(record.sample ? [] : [save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
@@ -1294,7 +1302,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (item.analysis.explanations) { profileView(item); return; }
+          if (item.analysis.recognition?.version === 1) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

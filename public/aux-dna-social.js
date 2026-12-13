@@ -30,7 +30,9 @@ const AuxDNASocial = (() => {
     const bits = [];
     const add = (category, evidence, friendly, chat, mercy) => bits.push({ category, evidence, lines: [friendly, chat, mercy] });
     if (lead && lead.minutes > 0 && (!runner || lead.minutes > runner.minutes)) add('Artist obsession', `${lead.title} led reported minutes with ${count(lead.minutes)}.`,
-      `${lead.title} definitely got the front seat.`, `${lead.title} got ${count(lead.minutes)} minutes. Put them on the family plan.`,
+      `${lead.title} has ${count(lead.minutes)} minutes on your chart${runner ? ` to ${runner.title}’s ${count(runner.minutes)}` : ''}. That’s your headliner.`,
+      runner && lead.minutes >= runner.minutes * 2 ? `${runner.title} finished second and still needed binoculars to see ${lead.title}.` :
+        `${lead.title} got ${count(lead.minutes)} minutes. You’re one extended edition away from picking up A&R duties.`,
       pickLine(lead.title, [`${count(lead.minutes)} minutes for ${lead.title}. At this point the aux has a residency contract.`,
         `${lead.title} got ${count(lead.minutes)} minutes. Whoever pays royalties owes you a thank-you note.`,
         `${lead.title}: ${count(lead.minutes)} minutes. The rest of the lineup was apparently there for soundcheck.`]));
@@ -43,8 +45,9 @@ const AuxDNASocial = (() => {
       `${lead.title} took the artist crown. ${track.artist} took the single.`, `${track.artist} walked off with the song trophy at ${lead.title}’s award show.`,
       `You booked ${lead.title} to headline and gave the whole encore to ${track.artist}. Tremendous scheduling.`);
     if (depth?.size >= 3) add('Catalog addiction', `${deep} appears as the exact credit on ${depth.size} distinct song titles.`,
-      `You went beyond the singles with ${deep}.`, `${depth.size} different ${deep} songs. That’s a syllabus.`,
-      `${deep} released a catalog and you took it as a personal assignment.`);
+      `${depth.size} different songs with ${deep} in the credits. The commitment is to the catalog.`,
+      `${depth.size} different ${deep} picks and somebody still thinks you only know the single.`,
+      `You don’t need a ${deep} recommendation. You need liner-note credits for the work you’ve put in.`);
     if (featureCount?.size >= 2) add('Feature obsession', `${feature} share ${featureCount.size} exact song credits.`,
       `${feature} work well together in your rotation.`, `${feature} are basically a package deal on your aux.`,
       `Book ${feature} separately challenge: failed ${featureCount.size} times.`);
@@ -54,9 +57,24 @@ const AuxDNASocial = (() => {
     if (side && side.value >= 8) add('Unexpected turn', `${side.name} makes up ${side.value}% of tagged listening behind ${genre.name}.`,
       `${side.name} is the surprise second act.`, `${genre.name} hosted the party. ${side.name} showed up and took over a room.`,
       `Your ${genre.name} aux was so sure of itself until ${side.name} showed up with a guest list.`);
+    const disruptor = analysis.recognition?.standout.find(item => item.outranks.length && item.rank <= 10);
+    if (disruptor) {
+      const rivals = disruptor.outranks.join(' and ');
+      add('Your chart, your rules', `${disruptor.name} ranked #${disruptor.rank}, ahead of ${rivals} in the same recap.`,
+        `${disruptor.name} beat ${rivals} on your own chart. That tells me more than the biggest name on it.`,
+        `${rivals} brought the headliner billing. Your Replay gave the better slot to ${disruptor.name}.`,
+        `${rivals} can bring up the charts if they want. In this house ${disruptor.name} already has their parking spot.`);
+    }
+    const moodShare = name => analysis.moods?.find(item => item.name === name)?.value ?? 0;
+    const heartbreak = moodShare('Heartbreak'), turnUp = moodShare('Turn-up');
+    if (heartbreak >= 10 && turnUp >= 10) add('Two sides of the aux',
+      `Heartbreak takes ${heartbreak}% of mood-tagged listening, alongside ${turnUp}% turn-up.`,
+      'Your tagged rotation makes room for heartbreak and the party.',
+      'This aux can clear the dance floor for a confession and fill it back up one track later.',
+      'The aux is asking the party to hold for a moment of silence. The bass comes back in eight bars.');
     const trait = [...metrics(analysis)].filter(([name]) => /storytelling|melodic|lyrical|energy|emotional/i.test(name))
       .sort((a, b) => b[1] - a[1])[0]?.[0];
-    const twist = bits.find(item => item.category === 'Plot twist') ?? bits.find(item => item.category === 'Unexpected turn') ?? bits[0];
+    const twist = bits.find(item => item.category === 'Your chart, your rules') ?? bits.find(item => item.category === 'Plot twist') ?? bits.find(item => item.category === 'Unexpected turn') ?? bits[0];
     return { bits, trait, twist, track, reputation: depth?.size >= 5 ? 'Catalog Regular' : side?.value >= 18 ? 'Wildcard on the Aux' :
       genre?.value >= 65 ? 'Scene Captain' : bits.length ? 'Rotation With Receipts' : 'Rookie on the Aux',
     theme: genre?.name === 'R&B' ? 'rose' : ['Afrobeats', 'Haitian Kompa'].includes(genre?.name) ? 'gold' :
