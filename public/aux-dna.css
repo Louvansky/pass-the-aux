@@ -169,3 +169,20 @@
 .dna-court-score { font-size: clamp(3rem, 12vw, 7rem); line-height: 1; color: #ffe5a6; }
 .dna-verdict { margin-block: .4rem; --medal: 42; }
 @media (prefers-reduced-motion: no-preference) { .dna-court-score, .dna-verdict { animation: dna-medal-in .6s ease-out both; } }
+
+.dna-chapter[data-scene="spotlight"] { background: radial-gradient(ellipse at right, #69431d, #170f1f 68%); border-color: #f0be74; }
+.dna-chapter[data-scene="twist"] { background: radial-gradient(ellipse at right, #8b2d59, #211022 72%); border-color: #ffa5c6; }
+.dna-chapter[data-scene="identity"] { background: radial-gradient(ellipse at right, #166e66, #101c2b 70%); border-color: #96ebd0; }
+.dna-chapter[data-scene="fingerprint"] { background: radial-gradient(ellipse at right, #4e3793, #171027 72%); }
+.dna-chapter[data-scene="rating"] { background: radial-gradient(ellipse at right, #773b24, #231126 68%); border-color: #ffc9a2; }
+.dna-chapter[data-scene="awards"] { background: radial-gradient(ellipse at right, #754f1f, #1b1425 70%); border-color: #ffdc99; }
+.dna-presentation { padding: clamp(1rem, 5vw, 3rem); border-radius: 1.35rem; }
+.dna-presentation[data-scene="twist"] { background: #301728; border-color: #8e4268; }
+.dna-presentation[data-scene="identity"] { background: #122c30; border-color: #559c8c; }
+.dna-presentation[data-scene="rating"] { background: #241729; }
+.dna-twist, .dna-identity-stage, .dna-rating-stage { display: grid; gap: 1rem; }
+.dna-twist h2, .dna-identity-stage h2 { font-size: clamp(1.55rem, 5.5vw, 4rem); line-height: 1.02; }
+.dna-identity-stage h2 { color: #b7ffe7; }
+.dna-rating-stage { justify-items: center; text-align: center; padding: 1rem 0; }
+.dna-fingerprint-receipts { grid-column: 1 / -1; display: grid; gap: .5rem; padding: .8rem; border-inline-start: .2rem solid #b180e5; background: #191125; }
+.dna-fingerprint-receipts:empty { display: none; }

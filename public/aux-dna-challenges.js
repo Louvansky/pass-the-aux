@@ -5,6 +5,8 @@ const AuxDNAChallenges = (() => {
     betrayal: { title: 'Replay Betrayal', kinds: ['artist', 'song', 'album'], size: 2 },
     blind: { title: 'Blind Rank Your Rotation', kinds: ['artist', 'song', 'album'], size: 5 },
     eliminate: { title: 'One Gotta Go', kinds: ['artist', 'song'], size: 4 },
+    impossible: { title: 'Impossible Cut', kinds: ['artist'], size: 5 },
+    defend: { title: 'Defend Your Favorite Artist', kinds: ['artist'], size: 2 },
     lineup: { title: 'Start, Bench, Cut', kinds: ['artist', 'song'], size: 3 },
   };
 

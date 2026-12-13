@@ -19,6 +19,11 @@ assert.deepEqual(rows, originals);
 const story = social.rotation({ rows }, analysis(85));
 assert(story.bits[0].evidence.includes('140'));
 assert.equal(new Set(story.bits[0].lines).size, 3);
+const countedSongs = [{ kind: 'song', title: 'Known count', plays: 107 }, { kind: 'song', title: 'Second count', plays: 28 }];
+const prediction = social.predictions({ rows: countedSongs }, analysis(85))[0];
+assert.equal(prediction.answer, '107');
+assert(prediction.choices.includes('107') && new Set(prediction.choices).size === 3);
+assert.equal(social.predictions({ rows: countedSongs.map(row => ({ ...row, plays: 107 })) }, analysis(85)).length, 0);
 assert.deepEqual(social.court(analysis(75), analysis(85)), [
   { name: 'Artist variety', left: 75, right: 85, winner: -1 },
 ]);

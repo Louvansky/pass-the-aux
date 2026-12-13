@@ -155,6 +155,9 @@ async function run() {
       if (label === 'melodic rap') {
         const narrative = result.metrics.find(item => item.name === 'Storytelling appreciation');
         assert(narrative.value >= 70 && narrative.evidence.direct === 0, label);
+        const detail = result.explanations['Storytelling appreciation'];
+        assert(detail.examples.length >= 3 && detail.examples.every(item => names.includes(item.title) && !item.direct), label);
+        assert(detail.balance.includes('assessed picks'), label);
       }
     }
     assert(signatures.size >= 5);

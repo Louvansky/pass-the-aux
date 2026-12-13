@@ -7,9 +7,8 @@
   const nav = document.querySelector('#dna-nav');
   const storage = 'pass-the-aux.dna.profiles.v1';
   const titles = { artist: 'Artists', song: 'Songs', album: 'Albums' };
-  const labels = ['Your Rotation', 'Your Musical Fingerprint', 'Your Musical Identity', 'What Makes You Different',
-    'Your Taste Rating', 'Your Musical Awards', 'Your Personalized Roast', 'Your Aux DNA Challenges',
-    'Your Alternate Universe', 'Compare With a Friend'];
+  const labels = ['Your Rotation', 'The Plot Twist', 'Your Musical Identity', 'Your Musical Fingerprint',
+    'The Taste Rating', 'Aux Night Awards'];
   const motionKey = 'pass-the-aux.dna.skip-reveal';
   function skipReveal() {
     try { return localStorage.getItem(motionKey) === 'true'; } catch { return false; }
@@ -549,40 +548,60 @@
     return node('div', 'dna-mix', ...options, detail);
   }
 
+  function predictionCard(question, label = 'Take a guess') {
+    if (!question) return null;
+    const result = text('p', '');
+    result.setAttribute('aria-live', 'polite');
+    const buttons = question.choices.map(option => action(option, () => {
+      result.textContent = (option === question.answer ? 'You know your aux. ' : 'Your Replay would like to enter a correction. ') + question.evidence;
+      buttons.forEach(button => { button.disabled = true; });
+    }));
+    return fold(label, text('strong', question.prompt), actions(...buttons), result);
+  }
+
   function reveal(record, index) {
     if (index >= labels.length || skipReveal()) { profileView(record); return; }
     const data = record.analysis;
+    const story = AuxDNASocial.rotation(record.profile, data);
+    const predictions = AuxDNASocial.predictions(record.profile, data);
+    const lead = story.bits.find(bit => bit.category === 'Artist obsession');
+    const plot = story.bits.find(bit => bit.category === 'Plot twist' || bit.category === 'Unexpected turn');
+    const awards = (data.awards ?? []).slice(0, 3);
     const pages = [
       () => node('div', 'dna-reveal-lineup', ...(data.spotlight ? [artTile(data.spotlight)] : []),
         node('div', 'dna-stack', text('strong', data.spotlight?.title ?? record.profile.nickname),
-          text('p', `${data.picks} distinct picks · ${record.profile.source}`))),
-      () => fingerprintView(data),
-      () => archetypes(data),
-      () => list(data.voices?.analyst ?? data.commentary),
-      () => node('div', 'dna-rating-layout', rating(data.overall), text('p', 'An entertainment score based on the listening evidence you shared.')),
-      () => awardView(data, new Set((data.awards ?? []).map(item => item.id)
+          text('p', lead?.lines[2] ?? data.commentary[0] ?? 'Your submitted rotation is ready.'),
+          ...(lead ? [text('small', lead.evidence)] : []))),
+      () => node('div', 'dna-twist', text('h2', plot?.lines[1] ?? story.twist?.lines[1] ?? data.commentary[0] ?? 'The aux is yours.'),
+        ...(plot ? [text('p', plot.evidence)] : []), ...predictions.slice(0, 1).map(item => predictionCard(item))),
+      () => node('div', 'dna-identity-stage', text('small', story.reputation),
+        text('h2', data.archetypes[0]?.name ?? 'Your rotation, on the record'),
+        text('p', data.archetypes[0]?.reason ?? data.commentary[0] ?? ''), ...(data.archetypes[1] ? [text('p', 'With a little ' + data.archetypes[1].name)] : [])),
+      () => node('div', 'dna-stack', ...predictions.slice(1).map(item => predictionCard(item)), fingerprintView(data)),
+      () => {
+        const output = node('div', 'dna-rating-stage', text('p', 'The number is in. Ready to see it?'));
+        const open = action('Drop the score', () => output.replaceChildren(rating(data.overall),
+          text('h2', story.reputation), text('p', 'An entertainment rating based on the listening evidence you shared.')), 'dna-primary');
+        output.append(open);
+        return output;
+      },
+      () => node('div', 'dna-stack', awardView({ awards }, new Set(awards.map(item => item.id)
         .filter(id => !saved.find(item => item.id === record.id)?.earnedAwards?.includes(id)))),
-      () => personalityView(data, 'roast'),
-      () => challengeLaunch(record),
-      () => alternateView(data),
-      () => node('div', 'dna-stack', text('p', 'Save profiles to compare your rotations on this device.'), action('Browse saved profiles', library)),
+        text('h2', story.twist?.lines[0] ?? story.reputation)),
     ];
-    const motion = checkbox(false);
-    motion.addEventListener('change', () => {
-      try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* A manual skip remains available. */ }
-      if (motion.checked) profileView(record);
-    });
     const header = title(labels[index], record.profile.nickname, `TRACK ${String(index + 1).padStart(2, '0')} / ${labels.length}`);
     header.classList.add('dna-chapter');
-    header.style.setProperty('--chapter-tone', String(265 + index * 21 % 95));
     const progress = document.createElement('progress');
     progress.className = 'dna-chapter-progress';
     progress.max = labels.length;
     progress.value = index + 1;
     progress.setAttribute('aria-label', 'Aux DNA reveal progress');
-    show(header, progress, node('section', 'dna-reveal dna-panel', pages[index]()),
+    const chapter = node('section', 'dna-reveal dna-panel dna-presentation', pages[index]());
+    chapter.dataset.scene = ['spotlight', 'twist', 'identity', 'fingerprint', 'rating', 'awards'][index];
+    header.dataset.scene = chapter.dataset.scene;
+    show(header, progress, chapter,
       actions(action(index === labels.length - 1 ? 'Open complete profile' : 'Next reveal', () => reveal(record, index + 1), 'dna-primary'),
-        action('Skip reveal', () => profileView(record)), field('Always skip reveal and animations', motion)));
+        action('Skip reveal', () => profileView(record))));
   }
 
   function play(item, container) {
@@ -614,13 +633,26 @@
     const traits = (data.fingerprint?.characteristics ?? []).filter(item => item.value !== null)
       .sort((a, b) => b.value - a.value);
     if (!traits.length) return text('p', 'Import more listening evidence to reveal your fingerprint.');
-    const selected = text('p', '');
+    const selected = node('div', 'dna-fingerprint-receipts');
     selected.setAttribute('aria-live', 'polite');
     const controls = traits.map(item => {
       const button = action(`${item.name} · ${item.value}`, () => {
         controls.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === button)));
         const metric = data.metrics.find(candidate => candidate.name === item.name);
-        selected.textContent = `${item.name} · ${item.confidence}. ${metric?.explanation ?? 'Calculated from your confirmed picks.'}`;
+        const evidence = data.explanations?.[item.name];
+        const entries = evidence?.examples ?? [];
+        const styleMix = [...new Set(entries.flatMap(row => row.styles))];
+        selected.replaceChildren(text('h3', item.name + ' · ' + item.value), text('small', item.confidence),
+          ...(entries.length ? [list(entries.map(row => {
+            const credit = row.credits?.filter(name => name !== row.title).join(' & ') || row.artist;
+            return [row.title + (credit ? ' · ' + credit : ''), row.rank ? `#${row.rank}` : '',
+              row.minutes != null ? `${number(row.minutes)} minutes` : '', row.plays != null ? `${number(row.plays)} plays` : '',
+              row.styles?.join(' / '), row.assessment != null ? `${row.assessment}/100 ${row.direct ? 'song assessment' : 'artist estimate'}` : '']
+              .filter(Boolean).join(' · ');
+          }))] : []),
+          ...(styleMix.length > 1 ? [text('p', `This part of your rotation connects ${styleMix.slice(0, 3).join(' with ')}.`)] : []),
+          ...(evidence?.connections ?? []).map(line => text('p', line)),
+          text('p', evidence?.balance || metric?.explanation || 'Calculated from your confirmed picks.'));
       });
       button.setAttribute('aria-pressed', 'false');
       button.style.setProperty('--strand', item.value + '%');
@@ -715,7 +747,7 @@
     const sourceLabel = item => [label(item), item.rank ? `Replay #${item.rank}` : '',
       item.plays !== undefined ? `${item.plays} plays` : '', item.minutes !== undefined ? `${item.minutes} min` : ''].filter(Boolean).join(' · ');
     function finish(preferred, removed = []) {
-      const result = game.evaluate(preferred, removed, mode !== 'eliminate');
+      const result = game.evaluate(preferred, removed, !['eliminate', 'impossible'].includes(mode));
       const entry = { profile: record.id, mode, savedAt: new Date().toISOString(), score: result.score,
         comparisons: result.comparisons, preferred: preferred.map(label), removed: removed.map(label), disagreements: result.decisions.filter(item => !item.aligned) };
       let saved = false;
@@ -726,7 +758,8 @@
       show(title('Your picks vs. your Replay', game.modes[mode].title),
         panel('Preference Alignment', result.score === null ? text('p', 'These picks don’t have comparable ranks or listening counts.') : rating(result.score),
           text('p', `${result.aligned} of ${result.comparisons} comparable decisions agreed with your listening history.`),
-          text('p', 'Alignment describes this challenge. Choose what you prefer today.')),
+          text('p', result.score === 100 ? 'Your Replay can put down the receipts. You stand by every choice.' :
+            result.score != null && result.score <= 50 ? 'Your Replay has requested a recount.' : 'The aux is yours. Your listening history gets one vote.')),
         panel('Your decisions', list([...preferred.map((item, i) => (mode === 'lineup' ? ['Start', 'Bench', 'Cut'][i] : 'Pick ' + (i + 1)) + ' · ' + sourceLabel(item)),
           ...removed.map(item => 'Eliminated · ' + sourceLabel(item))])),
         ...(entry.disagreements.length ? [panel('Where you disagreed', list(entry.disagreements.map(item =>
@@ -750,8 +783,13 @@
           return button;
         })),
       ] : [actions(...picks.filter(item => !selected.includes(item)).map(item => action(label(item), () => {
-        if (mode === 'betrayal') finish([item], picks.filter(pick => pick !== item));
+        if (mode === 'betrayal' || mode === 'defend') finish([item], picks.filter(pick => pick !== item));
         else if (mode === 'eliminate') finish(picks.filter(pick => pick !== item), [item]);
+        else if (mode === 'impossible') {
+          selected.push(item);
+          if (selected.length === 3) finish(selected, picks.filter(pick => !selected.includes(pick)));
+          else render();
+        }
         else {
           selected.push(item);
           if (selected.length === 2) finish([...selected, picks.find(pick => !selected.includes(pick))]);
@@ -759,6 +797,8 @@
         }
       })))];
       const instruction = mode === 'blind' ? `Lock pick ${selected.length + 1} of ${picks.length} into a rank.` :
+        mode === 'impossible' ? `Keep three of these five artists. ${selected.length} of 3 kept.` :
+        mode === 'defend' ? 'Only one can keep the aux. Who are you defending?' :
         mode === 'betrayal' ? 'Choose the one you prefer.' : mode === 'eliminate' ? 'Choose one to eliminate.' :
           selected.length ? 'Choose who to bench. The final pick is cut.' : 'Choose your starter.';
       show(title(game.modes[mode].title, instruction),
@@ -1072,24 +1112,69 @@
       actions(action('New ceremony', groupRoom), action('Back to Aux DNA', landing)));
   }
 
+  function confessions(record) {
+    const evidence = AuxDNASocial.rotation(record.profile, record.analysis).bits.slice(0, 5);
+    const answers = ['The music is just that good', 'The numbers don’t tell the whole story', 'I have no regrets', 'Mind your business'];
+    function round(index) {
+      const item = evidence[index];
+      if (!item) {
+        show(title('The aux is yours', evidence.length ? 'Your defense has been entered into the record.' : 'Add more Replay evidence to unlock a confession.'),
+          actions(action('Back to profile', () => profileView(record))));
+        return;
+      }
+      const outcome = text('p', '');
+      outcome.setAttribute('aria-live', 'polite');
+      const next = action(index + 1 === evidence.length ? 'Close the case' : 'Next confession', () => round(index + 1), 'dna-primary');
+      next.hidden = true;
+      const reactions = [item.lines[0] + ' Fair defense.', 'Fair. The numbers still asked to be called as a witness.',
+        item.lines[1] + ' You’re standing by it. Respect.', 'Motion granted. The aux remains yours. The receipts stay on the record.'];
+      const options = answers.map((label, i) => action(label, () => {
+        outcome.textContent = reactions[i];
+        options.forEach(button => { button.disabled = true; });
+        next.hidden = false;
+      }));
+      show(title(item.category, `Confession ${index + 1} of ${evidence.length}`, 'AUX CONFESSIONS'),
+        panel('Explain yourself', text('p', item.evidence), actions(...options), outcome, next),
+        action('Back to profile', () => profileView(record)));
+    }
+    round(0);
+  }
+
+  function quickPlay(record) {
+    const modes = [['Impossible Cut', 'artist', 'impossible'], ['Start, Bench, Cut', 'artist', 'lineup'],
+      ['Blind Rank Your Favorite Songs', 'song', 'blind'], ['Defend Your Favorite Artist', 'artist', 'defend']];
+    const games = modes.filter(([, kind, mode]) =>
+      AuxDNAChallenges.pool(record.profile.rows, kind).length >= AuxDNAChallenges.modes[mode].size)
+      .map(([name, kind, mode]) => action(name, () =>
+        challengeRound(record, mode, AuxDNAChallenges.lineup(record.profile.rows, kind, mode))));
+    const questions = AuxDNASocial.predictions(record.profile, record.analysis);
+    return panel('One more round?', actions(action('Aux Confessions', () => confessions(record), 'dna-primary'), ...games),
+      ...questions.map((item, index) => predictionCard(item, index ? 'Predict your strongest trait' : 'Guess your listening stats')));
+  }
+
   function identityCard(record, story) {
     const data = record.analysis;
     const identity = data.archetypes[0]?.name ?? 'Your Aux Identity';
     const verdict = story.twist?.lines[0] ?? 'Your rotation is ready for another spin.';
     const surprise = story.twist ? story.twist.evidence : null;
+    const signature = story.track ?? record.analysis.favorites.song.find(row => row.rank === 1);
+    const award = data.awards?.find(item => ['repeat', 'emotion', 'feature', 'depth', 'catalog'].includes(item.id)) ?? data.awards?.[0];
     const card = node('article', 'dna-id-card', text('small', 'OFFICIAL AUX IDENTITY CARD'), text('h2', identity),
       text('strong', record.profile.nickname), text('p', story.reputation),
       node('div', 'dna-id-stamp', text('strong', data.overall ?? '—'), text('small', 'TASTE RATING')),
       ...(data.spotlight ? [artTile(data.spotlight)] : []),
       text('p', data.topArtists.slice(0, 3).join(' · ')),
       ...(story.trait ? [text('p', 'Signature · ' + story.trait)] : []),
+      ...(signature ? [text('p', 'Signature song · ' + signature.title)] : []),
+      ...(award ? [text('p', award.glyph + ' ' + award.name)] : []),
       ...(surprise ? [text('p', surprise)] : []), text('p', 'Verdict · ' + verdict));
     card.dataset.palette = story.theme;
     return node('div', 'dna-stack', card, AuxDNAShare.control({
       label: 'Share identity card', title: identity, subtitle: story.reputation, nickname: record.profile.nickname,
       theme: story.theme, score: data.overall, privateScore: true, sample: record.sample,
       rows: [...(story.trait ? ['Signature · ' + story.trait] : []), 'Issued by Pass the Aux'],
-      privateRows: [data.topArtists.slice(0, 3).join(' · '), surprise, 'Verdict · ' + verdict].filter(Boolean),
+      privateRows: [data.topArtists.slice(0, 3).join(' · '), signature && 'Signature song · ' + signature.title,
+        award && 'Award · ' + award.name, surprise, 'Verdict · ' + verdict].filter(Boolean),
     }));
   }
 
@@ -1158,6 +1243,7 @@
       actions(action('Roast My Rotation', () => roastRoom(record), 'dna-primary'), action('Guess My Replay', () => guessReplay(record)),
         action('Aux Court', auxCourt), action('Group Aux Awards', groupRoom), action('Compare With a Friend', compareScreen)),
       panel('Official Aux Identity Card', identityCard(record, story)),
+      quickPlay(record),
       fold('Musical red and green flags', ...rotationFlags(story)),
       grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
         text('p', 'A just-for-fun score based on the listening patterns you shared.'))),
@@ -1208,7 +1294,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (Array.isArray(item.analysis.alternate)) { profileView(item); return; }
+          if (item.analysis.explanations) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));
@@ -1265,7 +1351,18 @@
       title: result.label ?? 'Aux DNA Compatibility', subtitle: 'Two rotations compared',
       score: result.score, sample: left.sample || right.sample, rows: [`Confidence: ${result.confidence}`, result.sharedGenres.join(' / ')].filter(Boolean),
     });
+    const shared = result.sharedArtists[0];
+    const [leftPick, rightPick] = result.unique.map(items => items[0]);
+    const strongest = result.similarities?.[0];
+    const toughest = result.differences?.[0];
+    const debate = [
+      shared ? `No argument on ${shared}. Both rotations brought receipts.` : leftPick && rightPick ?
+        `One aux, two opening acts: ${leftPick} versus ${rightPick}.` : null,
+      strongest && toughest && strongest !== toughest ? `You agree most on ${strongest.toLowerCase()}. Save ${toughest.toLowerCase()} for the ride home.` : null,
+      leftPick && rightPick ? `Who gets the first song: ${leftPick} or ${rightPick}?` : null,
+    ].filter(Boolean);
     show(title(result.label ?? 'More evidence needed', left.profile.nickname + ' × ' + right.profile.nickname, 'AUX DNA / MUSIC COMPATIBILITY'),
+      ...(debate.length ? [panel('Settle this in the group chat', list(debate))] : []),
       grid(panel('Musical compatibility', result.score === null ? text('p', 'There are too few comparable preferences for a numeric score.') : rating(result.score),
         text('p', `${result.confidence} confidence · ${result.coverage}% of comparison weights available.`),
         text('p', `Profile completeness · ${result.completeness[0]}% / ${result.completeness[1]}%`)),

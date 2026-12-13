@@ -294,7 +294,7 @@ Aux DNA's musical fingerprint exposes supported characteristics and their eviden
 
 Use **Your Aux DNA challenges** to rank or choose among imported favorites. Preference Alignment divides aligned choices by comparable choices in the same recap. Original ranks stay unchanged, and the last 60 challenges are saved separately on the device. Rotation Draft uses the existing draft room and needs at least six matched artists in the imported artist chart.
 
-The Aux DNA reveal has ten chapters. Skip to the complete profile at any point or disable future reveals and animations on the device. The public identity card offers square and portrait PNGs with identity, genre, entertainment rating, and earned awards.
+The Aux DNA reveal has six chapters, starting with a listening receipt. Optional guesses and the score reveal are skippable. The complete profile keeps fingerprint evidence, Aux Confessions, and quick games including Impossible Cut. The identity card exports as a square or portrait PNG with optional nickname and listening details.
 
 
 Explore **Your Alternate Universe** for catalog-backed discovery routes. Save a profile under successive comparable dates (YYYY or YYYY-MM) to compare listening periods. The app keeps up to eight compact fingerprint snapshots with that profile on the device. Sanitized friend exports include music picks and ranking evidence and omit the nickname, original recap labels, and play or minute counts.

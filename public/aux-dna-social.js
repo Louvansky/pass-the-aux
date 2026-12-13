@@ -3,6 +3,7 @@
 const AuxDNASocial = (() => {
   const count = value => value.toLocaleString('en-US');
   const title = row => [row.title, row.artist].filter(Boolean).join(' · ');
+  const pickLine = (key, options) => options[[...key].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 0) % options.length];
   const order = (rows, field) => rows.filter(row => Number.isFinite(row[field])).sort((a, b) =>
     field === 'rank' ? a.rank - b.rank : b[field] - a[field]);
   const metrics = analysis => new Map((analysis.fingerprint?.characteristics ?? []).filter(item =>
@@ -30,10 +31,14 @@ const AuxDNASocial = (() => {
     const add = (category, evidence, friendly, chat, mercy) => bits.push({ category, evidence, lines: [friendly, chat, mercy] });
     if (lead && lead.minutes > 0 && (!runner || lead.minutes > runner.minutes)) add('Artist obsession', `${lead.title} led reported minutes with ${count(lead.minutes)}.`,
       `${lead.title} definitely got the front seat.`, `${lead.title} got ${count(lead.minutes)} minutes. Put them on the family plan.`,
-      `${count(lead.minutes)} minutes for ${lead.title}. At this point the aux has a residency contract.`);
+      pickLine(lead.title, [`${count(lead.minutes)} minutes for ${lead.title}. At this point the aux has a residency contract.`,
+        `${lead.title} got ${count(lead.minutes)} minutes. Whoever pays royalties owes you a thank-you note.`,
+        `${lead.title}: ${count(lead.minutes)} minutes. The rest of the lineup was apparently there for soundcheck.`]));
     if (track && track.plays > 0 && (!next || track.plays > next.plays)) add('Most overplayed song', `${track.title} led counted songs with ${count(track.plays)} plays.`,
       `“${track.title}” deserved its encore.`, `You gave “${track.title}” ${count(track.plays)} encores. The opening act is still waiting.`,
-      `“${track.title}” clocked ${count(track.plays)} plays. That repeat button wants workers’ comp.`);
+      pickLine(track.title, [`“${track.title}” clocked ${count(track.plays)} plays. That repeat button wants workers’ comp.`,
+        `${count(track.plays)} plays of “${track.title}.” The rest of the album would like a word.`,
+        `“${track.title}” got ${count(track.plays)} plays. You turned a song into a standing appointment.`]));
     if (lead && track?.artist && !track.artist.toLowerCase().includes(lead.title.toLowerCase())) add('Plot twist', `${lead.title} led minutes. “${track.title}” by ${track.artist} led counted songs.`,
       `${lead.title} took the artist crown. ${track.artist} took the single.`, `${track.artist} walked off with the song trophy at ${lead.title}’s award show.`,
       `You booked ${lead.title} to headline and gave the whole encore to ${track.artist}. Tremendous scheduling.`);
@@ -52,7 +57,7 @@ const AuxDNASocial = (() => {
     const trait = [...metrics(analysis)].filter(([name]) => /storytelling|melodic|lyrical|energy|emotional/i.test(name))
       .sort((a, b) => b[1] - a[1])[0]?.[0];
     const twist = bits.find(item => item.category === 'Plot twist') ?? bits.find(item => item.category === 'Unexpected turn') ?? bits[0];
-    return { bits, trait, twist, reputation: depth?.size >= 5 ? 'Catalog Regular' : side?.value >= 18 ? 'Wildcard on the Aux' :
+    return { bits, trait, twist, track, reputation: depth?.size >= 5 ? 'Catalog Regular' : side?.value >= 18 ? 'Wildcard on the Aux' :
       genre?.value >= 65 ? 'Scene Captain' : bits.length ? 'Rotation With Receipts' : 'Rookie on the Aux',
     theme: genre?.name === 'R&B' ? 'rose' : ['Afrobeats', 'Haitian Kompa'].includes(genre?.name) ? 'gold' :
       trait === 'Storytelling appreciation' ? 'teal' : 'violet' };
@@ -103,6 +108,25 @@ const AuxDNASocial = (() => {
     }
     return result;
   }
+  function predictions(profile, analysis) {
+    const story = rotation(profile, analysis);
+    const result = [];
+    if (story.track?.plays > 0 && story.bits.some(bit => bit.category === 'Most overplayed song')) {
+      const { title, plays } = story.track;
+      const offset = Math.max(1, Math.round(plays * .22));
+      result.push({ prompt: `How many times did you play “${title}”?`,
+        choices: [...new Set([Math.max(0, plays - offset), plays, plays + offset])].map(String),
+        answer: String(plays), evidence: `${count(plays)} plays on your submitted chart.` });
+    }
+    const traits = [...metrics(analysis)].filter(([name]) => /storytelling|melodic|lyrical|energy|emotional/i.test(name))
+      .sort((a, b) => b[1] - a[1]);
+    if (traits.length >= 3 && traits[0][1] > traits[1][1]) result.push({
+      prompt: 'Which assessed musical trait came out on top?', choices: [traits[1][0], traits[2][0], traits[0][0]],
+      answer: traits[0][0], evidence: `${traits[0][0]} led the available assessments at ${traits[0][1]}/100.`,
+    });
+    return result;
+  }
+
   const courtCategories = ['Catalog depth', 'Artist variety', 'Genre diversity', 'International rotation',
     'Underground appreciation', 'Mainstream familiarity', 'Melodic preferences', 'Storytelling appreciation',
     'Artist loyalty', 'Musical versatility'];
@@ -125,6 +149,6 @@ const AuxDNASocial = (() => {
       return [{ award, metric, value: best, assessed: eligible.length, winners: eligible.filter(row => row.metrics.get(metric) === best).map(row => row.name) }];
     });
   }
-  return { rotation, questions, court, groupAwards };
+  return { rotation, predictions, questions, court, groupAwards };
 })();
 if (typeof module !== 'undefined') module.exports = AuxDNASocial;

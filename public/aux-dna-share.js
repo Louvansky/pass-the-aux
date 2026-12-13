@@ -78,7 +78,25 @@ const AuxDNAShare = (() => {
       line(card.title, 276, 88);
       line(card.subtitle, 355, 47, accent);
       line(score(), 492, 106);
-      rowContent().slice(0, 9).forEach((value, i) => line(value, 573 + i * (size.value === 'square' ? 45 : 111), 33));
+      let y = 573;
+      const portrait = size.value === 'vertical';
+      for (const value of rowContent().slice(0, 9)) {
+        const pieces = [];
+        let words = '';
+        context.font = '800 33px system-ui, sans-serif';
+        for (const word of value.split(/\s+/)) {
+          const candidate = words ? words + ' ' + word : word;
+          if (words && context.measureText(candidate).width > 935) { pieces.push(words); words = word; }
+          else words = candidate;
+        }
+        if (words) pieces.push(words);
+        for (const piece of pieces) {
+          if (y > preview.height - 120) break;
+          line(piece, y, 33);
+          y += 40;
+        }
+        y += portrait ? 39 : 5;
+      }
       line(site.replace('https://', ''), preview.height - 65, 30, accent);
       preview.hidden = false;
     }

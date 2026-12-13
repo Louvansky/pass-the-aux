@@ -78,6 +78,7 @@ function summarize(profile) {
   const maxima = Object.fromEntries(input.kinds.map(kind => [kind, Object.fromEntries(['minutes', 'plays'].map(unit =>
     [unit, Math.max(1, ...rows.filter(row => row.kind === kind).map(row => row[unit] ?? 0))]))]));
   const axisEvidence = Object.fromEntries(Object.keys(axes).map(key => [key, []]));
+  const annotated = [];
   const artistChart = new Map();
   const styles = new Map();
   const ranks = { artist: 0, song: 0, album: 0 };
@@ -110,12 +111,14 @@ function summarize(profile) {
     }
     if (row.kind === 'artist') add(artistChart, credits[0], row.minutes ?? row.plays ?? rankWeight);
     const exact = row.kind === 'song' && artist ? songEditorial.get(input.normalize(artist + ' | ' + title)) : undefined;
-    const estimates = credits.map(name => artistEditorial.get(canonicalArtist(name))).filter(Boolean);
+    const estimates = credits.map(name => [name, artistEditorial.get(canonicalArtist(name))]).filter(([, item]) => item);
     for (const key of Object.keys(axes)) {
-      const values = estimates.map(item => item[key]).filter(Number.isFinite);
+      const contributors = estimates.filter(([, item]) => Number.isFinite(item[key]));
+      const values = contributors.map(([, item]) => item[key]);
       const direct = exact?.[key];
       if (Number.isFinite(direct) || values.length) axisEvidence[key].push({
-        value: direct ?? total(values) / values.length, weight, direct: Number.isFinite(direct), kind: row.kind,
+        value: direct ?? total(values) / values.length, weight, direct: Number.isFinite(direct), kind: row.kind, row,
+        credits: direct != null ? credits : contributors.map(([name]) => name),
       });
     }
     const subgenres = (entry ? genreEntries(entry.item) : artistEntries.flatMap(info => genreEntries(info.item)))
@@ -140,6 +143,10 @@ function summarize(profile) {
     tags.forEach(tag => add(traits, tag, weight));
     const year = row.kind === 'artist' ? undefined : entry?.item.year;
     if (year) { dated++; add(eras, Math.floor(year / 10) * 10 + 's', weight); }
+    const creditedMetadata = artistEntries.length ? artistEntries : entry ? [entry] : [];
+    annotated.push({ row, weight, credits, genres: genreList, styles: [...distinctStyles], year,
+      regions: creditedMetadata.map(info => info.artist.region).filter(Boolean),
+      tiers: creditedMetadata.map(info => info.artist.popularity).filter(Boolean) });
     for (const info of artistEntries.length ? artistEntries : entry ? [entry] : []) {
       const influence = weight / (artistEntries.length || 1);
       if (info.artist.region) {
@@ -159,7 +166,7 @@ function summarize(profile) {
   Object.assign(metadataCounts, { mood: taggedMoods, traits: taggedTraits, releaseYear: dated, popularity: taggedTiers.size, regions: taggedRegions.size, styles: taggedStyles });
   return { profile, rows, artists, items, genres, moods, eras, regions, traits, tiers, artistGroups, frequency,
     frequencyKind, measure, titles, complete, resolved, taggedMoods, taggedTraits, dated, kindCounts,
-    artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles };
+    artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles, annotated };
 }
 
 function recommendations(model) {
@@ -386,6 +393,67 @@ function analyze(profile) {
       { name: 'Catalog depth', value: media >= 3 ? percent(depth / (depth + 4)) : null, confidence: media >= 3 ? 'Measured sample' : 'Unavailable' },
       { name: 'Replay habits', value: songShare, confidence: songShare === null ? 'Unavailable' : 'Reported play counts' }],
     communityComparison: null };
+  const describe = ({ row, credits, value, direct, styles }) => ({
+    title: row.title, artist: row.artist, kind: row.kind, rank: row.rank, minutes: row.minutes, plays: row.plays,
+    credits, styles: styles ?? m.annotated.find(item => item.row === row)?.styles ?? [],
+    assessment: value == null ? undefined : percent(value), direct,
+  });
+  const explanations = {};
+  for (const [key, name] of Object.entries(axes)) {
+    const category = m.kindCounts.song ? 'song' : m.kindCounts.album ? 'album' : 'artist';
+    const samples = m.axisEvidence[key].filter(item => item.kind === category).sort((a, b) => b.weight - a.weight);
+    const examples = [];
+    const leads = new Set();
+    for (const item of samples) {
+      const leadCredit = item.credits[0];
+      if (leads.has(leadCredit)) continue;
+      leads.add(leadCredit);
+      examples.push(item);
+      if (examples.length === 3) break;
+    }
+    const contrast = samples.filter(item => !examples.includes(item) && item.weight >= (samples[0]?.weight ?? 0) / 4)
+      .sort((a, b) => a.value - b.value)[0];
+    if (contrast && contrast.value < Math.max(0, ...examples.map(item => item.value)) - .08) examples.push(contrast);
+    const high = samples.reduce((best, item) => !best || item.value > best.value ? item : best, null);
+    const low = samples.reduce((best, item) => !best || item.value < best.value ? item : best, null);
+    const range = high && low && high.value !== low.value ?
+      ` The assessments span ${percent(low.value)} for “${low.row.title}” to ${percent(high.value)} for “${high.row.title}.” Both contribute to the result.` : '';
+    const styleNotes = examples.filter(item => !item.direct).slice(0, 3).map(item => {
+      const artist = item.credits[0];
+      const tags = artistEditorial.get(canonicalArtist(artist));
+      const [strongest] = Object.entries(tags ?? {}).sort((a, b) => b[1] - a[1])[0] ?? [];
+      return strongest && strongest !== key ? `${artist}’s strongest assessed trait is ${axes[strongest].toLowerCase()}.` : '';
+    }).filter(Boolean);
+    explanations[name] = {
+      examples: examples.map(describe),
+      balance: samples.length ? `The estimate uses ${samples.length} assessed picks. Higher-ranked or more-played picks can have more influence. Unassessed picks stay out of the average.${range}` :
+        'There is no supported editorial evidence for this trait in the active listening category.',
+      connections: [...new Set(styleNotes)],
+    };
+  }
+  const find = predicate => m.annotated.filter(predicate).sort((a, b) => b.weight - a.weight).slice(0, 3).map(describe);
+  const mostConcentrated = ordered(m.frequency)[0]?.[0];
+  const groups = [
+    ['Genre diversity', item => item.genres.length, distribution(m.genres)],
+    ['Musical versatility', item => item.styles.length, distribution(m.styles)],
+    ['International rotation', item => item.regions.length, distribution(m.regions)],
+    ['Mainstream familiarity', item => item.tiers.includes('Very mainstream'), distribution(m.tiers)],
+    ['Underground appreciation', item => item.tiers.some(tier => ['Underrated', 'Regional', 'Emerging'].includes(tier)), distribution(m.tiers)],
+    ['Era diversity', item => item.year, distribution(m.eras)],
+    ['Nostalgia', item => item.year && item.year < 2000, distribution(m.eras)],
+    ['Artist loyalty', item => item.row.kind !== 'artist' && item.credits.some(name => m.artistGroups.get(name)?.size > 1), []],
+    ['Artist variety', item => item.credits.length && item.row.kind === (m.artistEstimates.size ? m.estimateBasis : 'artist'), distribution(creditWeights)],
+    ['Catalog depth', item => item.row.kind !== 'artist' && item.credits.includes(deepArtist), []],
+    ['Replay habits', item => item.row === bestSong, []],
+    ['Listening concentration', item => item.row.kind === m.frequencyKind && item.credits.some(name =>
+      canonicalArtist(name) === mostConcentrated), []],
+  ];
+  for (const [name, predicate, breakdown] of groups) {
+    const details = breakdown.slice(0, 3).map(item => `${item.name} ${item.value}%`).join(' · ');
+    explanations[name] = { examples: find(predicate), balance: details ? `Weighted breakdown · ${details}.` :
+      name === 'Catalog depth' && deepArtist ? `${deepArtist} appears on ${depth} distinct submitted tracks or albums.` :
+        name === 'Replay habits' && songShare != null ? `The leading song accounts for ${songShare}% of submitted song plays with known counts.` : '' };
+  }
   const earned = require('./aux-dna-awards')({ metrics, rows: m.rows, lead, depth, deepArtist, leadShare, bestSong,
     songShare, genre, genreShare, genres: m.genres.size, styles: m.styles.size, regions: m.regions.size, moods: distribution(m.moods),
     repeated, pair, appearances });
@@ -403,7 +471,7 @@ function analyze(profile) {
   return { completeness: m.complete, confidence,
     counts: m.kindCounts, matched: m.resolved, picks: m.rows.length, submitted: profile.rows.length,
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
-    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, awards: earned, voices,
+    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, awards: earned, voices,
     spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));

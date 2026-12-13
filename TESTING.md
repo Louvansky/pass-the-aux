@@ -609,3 +609,7 @@ Local Chrome at 390 px with reduced motion and external requests blocked opened 
 The Node social fixture verified quiz evidence and recap boundaries, roast counts, exclusion of limited-evidence Court metrics, and shared group trophies for tied scores. The existing Aux DNA API suite also passed.
 
 Production follow-up: The same 390 px Chrome smoke test passed on Vercel with the three fictional demo profiles. It covered the 15-question quiz and stored score, a split Aux Court jury, the group award ceremony, and friend compatibility. Native sharing and a physical phone remain unverified.
+
+### Aux DNA presentation rehearsal
+
+Local Chrome at 390 px and reduced motion processed all six original Replay images on-device, retaining 20 artists and 99 songs. Two recognition entries remained flagged, with no missing song ranks. The browser completed all six reveal chapters, answered an optional guess, opened song-level storytelling receipts, revealed the score, submitted a confession, completed Impossible Cut, and saved and reopened the profile. It previewed both share formats with the nickname omitted. A separate fixture downloaded and checked a 1080 × 1920 PNG, and repeated friend compatibility and the social demo. API, challenge, and social fixtures passed locally. Physical-phone, native sharing, production presentation, and human pacing remain unverified.
