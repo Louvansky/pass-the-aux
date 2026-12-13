@@ -564,3 +564,7 @@ Both runs displayed all 100 songs after expanding and paging through the list. S
 The local Aux DNA automated suite passed, including the 100-artist, 200-song, 100-album mixed payload and rejection above the song limit.
 
 A standalone continuation screenshot initially failed without chart context. Changing the fallback to Songs and the layout to Apple Music Replay, then retrying only that file, recovered all 21 entries.
+
+#### Original Apple Music Replay batch
+
+Five private screenshots spanning ranks 1–99 produced 99 retained songs in both local Chrome and the production Vercel page. The pages returned 21, 22, 22, 22, and 12 rows, with no failed screenshots, merges, rejections, or missing ranks. Two entries were flagged for review. Local analysis, viewing all results, saving, and reopening kept all 99 songs. The production check stopped at import review with all non-GET requests blocked. The screenshots stayed on the device.
