@@ -586,16 +586,63 @@
           ...((item.kind === 'song' && item.youtubeId) ? [action('Listen', () => play(item, player))] : [listeningLinkFor(item)]), player));
     })) : text('p', 'Add catalog matches or favorite genres for relevant recommendations.');
   }
+  function fingerprintView(data) {
+    const traits = (data.fingerprint?.characteristics ?? []).filter(item => item.value !== null)
+      .sort((a, b) => b.value - a.value);
+    if (!traits.length) return text('p', 'Import more listening evidence to reveal your fingerprint.');
+    const selected = text('p', '');
+    selected.setAttribute('aria-live', 'polite');
+    const controls = traits.map(item => {
+      const button = action(`${item.name} · ${item.value}`, () => {
+        controls.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === button)));
+        const metric = data.metrics.find(candidate => candidate.name === item.name);
+        selected.textContent = `${item.name} · ${item.confidence}. ${metric?.explanation ?? 'Calculated from your confirmed picks.'}`;
+      });
+      button.setAttribute('aria-pressed', 'false');
+      button.style.setProperty('--strand', item.value + '%');
+      return button;
+    });
+    return node('div', 'dna-fingerprint', text('p', 'Select a trait to see its evidence.'), ...controls, selected);
+  }
+
+  function personalityView(data, initial = 'analyst') {
+    const options = select([{ value: 'analyst', label: 'The Analyst' }, { value: 'hype', label: 'The Hype Man' },
+      { value: 'roast', label: 'The Roast' }], initial);
+    const stories = node('div', 'dna-stack');
+    function render() {
+      const insights = data.voices?.[options.value] ?? data.commentary;
+      stories.replaceChildren(insights.length ? list(insights) : text('p', 'Add more listening evidence to reveal specific patterns.'));
+    }
+    options.addEventListener('change', render);
+    render();
+    return node('div', 'dna-stack', field('Analysis personality', options), stories);
+  }
+
+  function awardView(data, unlocked = new Set()) {
+    return data.awards?.length ? node('div', 'dna-award-grid', ...data.awards.map((award, index) => {
+      const card = node('article', 'dna-trophy', node('span', 'dna-trophy-icon', award.glyph),
+        ...(unlocked.has(award.id) ? [text('small', 'New unlock')] : []),
+        text('h3', award.name), text('strong', award.headline),
+        text('p', award.evidence), fold('How it was earned', text('p', award.rule)));
+      card.style.setProperty('--medal', String(30 + index * 47 % 320));
+      return card;
+    })) : text('p', 'Awards unlock when your profile has enough evidence for a specific listening milestone.');
+  }
+
   function profileView(record) {
     const data = record.analysis;
     const message = alertBox();
-    const isSaved = saved.some(item => item.id === record.id);
+    const previous = saved.find(item => item.id === record.id);
+    const isSaved = Boolean(previous);
+    const priorAwards = new Set(previous?.earnedAwards ?? []);
+    const earned = (data.awards ?? []).map(award => award.id);
+    const unlocked = new Set(earned.filter(id => !priorAwards.has(id)));
     const save = action(isSaved ? 'Save profile changes' : 'Save profile on this device', () => {
       if (!isSaved && saved.length >= 24 && !saved.some(item => item.id === record.id)) {
         message.textContent = 'The local library is full. Delete a profile before saving another.';
         return;
       }
-      const next = [record, ...saved.filter(item => item.id !== record.id)];
+      const next = [{ ...record, earnedAwards: [...new Set([...priorAwards, ...earned])] }, ...saved.filter(item => item.id !== record.id)];
       if (store(next)) { message.textContent = 'Saved on this device.'; save.disabled = true; }
       else message.textContent = 'Local storage could not save this profile.';
     }, 'dna-primary');
@@ -615,7 +662,9 @@
     hero.dataset.palette = data.genres[0]?.name === 'R&B' ? 'rose' : data.genres[0]?.name === 'Afrobeats' ? 'gold' : 'violet';
     show(hero, grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
         text('p', 'A just-for-fun score based on the listening patterns you shared.'))),
-      panel('What stands out', list(data.commentary.slice(1))),
+      panel('Musical fingerprint', fingerprintView(data)),
+      panel('What stands out', personalityView(data)),
+      panel('Music taste awards', awardView(data, unlocked)),
       actions(save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
         action('Add screenshots', () => editor(structuredClone(record.profile), record.id, 'screenshots')),
         action('Export sanitized profile', () => { AuxDNAImports.download({ type: 'aux-dna-profile-v1', profile: record.profile }); }),
@@ -646,7 +695,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (item.analysis.fingerprint) { profileView(item); return; }
+          if (item.analysis.fingerprint?.version === 2) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

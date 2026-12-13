@@ -581,3 +581,7 @@ The scoring audit found that the previous storytelling and melody numbers divide
 | Contrasting API profiles | Passed mainstream rap, melodic rap, underground hip-hop, R&B, Afrobeats/Kompa, rock, pop, and mixed-genre fixtures. Uncatalogued picks stayed visible and an unsupported storytelling metric was unavailable. |
 
 Production and physical-phone presentation remain pending manual verification. The private screenshots and profile data were kept outside the repository.
+
+### Aux DNA flagship stage 1
+
+The local Aux DNA API suite passed the existing capacity and unknown-metadata checks, alongside profiles for mainstream rap, melodic rap, underground hip-hop, R&B, pop, rock, Haitian Kompa, Afrobeats, and mixed listening. The expanded assertions checked multiple award and identity signatures, complete award evidence, distinct analysis voices, and fingerprint versioning. Production and physical-device checks remain pending.

@@ -138,10 +138,17 @@ async function run() {
       ['pop', ['Taylor Swift', 'Adele', 'Madonna', 'Lady Gaga', 'Britney Spears'], 'Pop'],
       ['mixed genres', ['Drake', 'Burna Boy', 'Carimi', 'Aaliyah', 'Queen'], null],
     ];
+    styles.push(['Kompa', ['Carimi', 'Klass', 'T-Vice', 'Nu-Look', 'Tabou Combo', 'Harmonik', 'Zenglen', 'Disip'], 'Haitian Kompa'],
+      ['Afrobeats', ['Burna Boy', 'Wizkid', 'Davido', 'Rema', 'Tems', 'P-Square', 'Tekno', 'Olamide'], 'Afrobeats']);
+    const signatures = new Set();
     for (const [label, names, genre] of styles) {
       const result = await post('analyze', make(names));
-      assert.equal(result.picks, 5, label);
-      assert.equal(result.fingerprint.version, 1, label);
+      assert.equal(result.picks, names.length, label);
+      assert.equal(new Set(result.awards.map(award => award.id)).size, result.awards.length, label);
+      assert(result.awards.every(award => award.rule && award.evidence && award.glyph), label);
+      signatures.add(JSON.stringify([result.archetypes.map(item => item.name), result.awards.map(item => item.id)]));
+      if (result.voices.analyst.length) assert.notDeepEqual(result.voices.analyst, result.voices.roast);
+      assert.equal(result.fingerprint.version, 2, label);
       if (genre) assert.equal(result.genres[0]?.name, genre, label);
       assert(result.metrics.every(item => item.evidence && item.confidence && item.value !== 100 ||
         item.name === 'Mainstream familiarity' || item.name === 'Underground appreciation' || item.name === 'Nostalgia'), label);
@@ -150,6 +157,7 @@ async function run() {
         assert(narrative.value >= 70 && narrative.evidence.direct === 0, label);
       }
     }
+    assert(signatures.size >= 5);
     const relative = make(['SZA', 'Beyoncé', 'J. Cole', 'Drake', '2Pac', 'Nas', 'Wizkid']);
     const identical = await post('compare', { profiles: [rotation, rotation] });
     assert.equal(identical.score, 100);

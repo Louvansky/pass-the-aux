@@ -286,8 +286,66 @@ function analyze(profile) {
     profile.roast && lead && `${lead} might have a reserved parking spot in your queue.`,
   ].filter(Boolean);
   const unavailable = hits.filter(item => item.value === null).map(item => `${item.name} has insufficient evidence.`);
-  const fingerprint = { version: 1, artists: distribution(creditWeights), songs: distribution(m.items.song),
-    genres: distribution(m.genres), characteristics: hits.map(({ name, value, confidence }) => ({ name, value, confidence })) };
+  const artistMinutes = m.rows.filter(row => row.kind === 'artist' && row.minutes !== undefined);
+  const leadMinutes = artistMinutes.find(row => canonicalArtist(row.title) === canonicalArtist(lead ?? ''))?.minutes;
+  const songCounts = m.rows.filter(row => row.kind === 'song' && row.plays !== undefined);
+  const leadShare = artistMinutes.length >= 5 && total(artistMinutes.map(row => row.minutes)) ?
+    percent((leadMinutes ?? 0) / total(artistMinutes.map(row => row.minutes))) : null;
+  const songShare = songCounts.length >= 5 && total(songCounts.map(row => row.plays)) ?
+    percent(bestSong.plays / total(songCounts.map(row => row.plays))) : null;
+  const narratives = [
+    lead && leadMinutes !== undefined && {
+      analyst: `${lead} led the artist chart with ${leadMinutes.toLocaleString('en-US')} reported minutes.`,
+      hype: `${lead} headlined your rotation for ${leadMinutes.toLocaleString('en-US')} minutes.`,
+      roast: `${lead} got ${leadMinutes.toLocaleString('en-US')} minutes. Send the invoice for your feature.`,
+    },
+    bestSong && {
+      analyst: `“${bestSong.title}” led the submitted songs at ${bestSong.plays} plays${songShare !== null ? `, or ${songShare}% of counted plays` : ''}.`,
+      hype: `“${bestSong.title}” went number one on your chart with ${bestSong.plays} plays.`,
+      roast: `${bestSong.plays} plays of “${bestSong.title}.” The skip button was on leave.`,
+    },
+    depth >= 2 && {
+      analyst: `${deepArtist} appears across ${depth} distinct tracks or albums, the widest catalog footprint in this profile.`,
+      hype: `${depth} different picks with ${deepArtist}. You went past the obvious singles.`,
+      roast: `You picked ${depth} different ${deepArtist} credits and called it browsing.`,
+    },
+    lead && m.artistChart.size && bestSong?.artist && canonicalArtist(bestSong.artist) !== canonicalArtist(lead) && {
+      analyst: `${lead} led artist listening, while ${bestSong.artist} recorded your highest-played submitted song.`,
+      hype: `${lead} owned the artist chart, but ${bestSong.artist} still walked away with the song crown.`,
+      roast: `${lead} got the big stage. ${bestSong.artist} grabbed the trophy on the way out.`,
+    },
+    appearances >= 2 && {
+      analyst: `${pair} share credits on ${appearances} submitted songs.`,
+      hype: `${pair} were a winning combination on ${appearances} picks.`,
+      roast: `${pair} linked up ${appearances} times in your list. Just name the duo already.`,
+    },
+    m.regions.size >= 2 && {
+      analyst: `${ordered(m.regions)[1][0]} is the second-largest regional influence at ${percent(share(m.regions).get(ordered(m.regions)[1][0]))}% of tagged weight.`,
+      hype: `Your rotation takes in ${m.regions.size} catalog regions, including ${ordered(m.regions)[1][0]}.`,
+      roast: `${m.regions.size} catalog regions got the aux. The queue needed a travel agent.`,
+    },
+    genre && style && {
+      analyst: `${genre} represents ${genreShare}% of the weighted genre evidence, with ${style} leading the subgenre mix.`,
+      hype: `${style} is your signature lane, with ${genre} at ${genreShare}% of tagged listening.`,
+      roast: `${style} took the front seat. ${genre} got ${genreShare}% of the tagged rotation and still asked for the aux.`,
+    },
+    metrics['Melodic preferences'] >= 70 && metrics['Storytelling appreciation'] >= 70 && {
+      analyst: `Melody scored ${metrics['Melodic preferences']} and storytelling scored ${metrics['Storytelling appreciation']} on the assessed picks.`,
+      hype: 'The hook and the story both carried weight in your rotation.',
+      roast: 'You came for the hook and stayed for the plot.',
+    },
+  ].filter(Boolean);
+  const voices = Object.fromEntries(['analyst', 'hype', 'roast'].map(voice => [voice, narratives.map(item => item[voice])]));
+  const fingerprint = { version: 2, artists: distribution(creditWeights), songs: distribution(m.items.song),
+    albums: distribution(m.items.album), genres: distribution(m.genres), subgenres: distribution(m.styles),
+    moods: distribution(m.moods), regions: distribution(m.regions), eras: distribution(m.eras),
+    characteristics: [...hits.map(({ name, value, confidence }) => ({ name, value, confidence })),
+      { name: 'Catalog depth', value: media >= 3 ? percent(depth / (depth + 4)) : null, confidence: media >= 3 ? 'Measured sample' : 'Unavailable' },
+      { name: 'Replay habits', value: songShare, confidence: songShare === null ? 'Unavailable' : 'Reported play counts' }],
+    communityComparison: null };
+  const earned = require('./aux-dna-awards')({ metrics, rows: m.rows, lead, depth, deepArtist, leadShare, bestSong,
+    songShare, genre, genreShare, genres: m.genres.size, styles: m.styles.size, regions: m.regions.size, moods: distribution(m.moods),
+    repeated, pair, appearances });
   const favorites = Object.fromEntries(input.kinds.map(kind => [kind, m.rows.filter(row => row.kind === kind)
     .map(row => ({ ...(row.match ? record(row.match) : {}), kind, title: row.title, artist: row.artist ?? row.match?.artist.name,
       rank: row.rank, plays: row.plays, minutes: row.minutes }))]));
@@ -302,7 +360,7 @@ function analyze(profile) {
   return { completeness: m.complete, confidence,
     counts: m.kindCounts, matched: m.resolved, picks: m.rows.length, submitted: profile.rows.length,
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
-    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint,
+    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, awards: earned, voices,
     spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));

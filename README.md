@@ -289,3 +289,5 @@ Playlist links currently identify the provider and offer screenshot, paste, and 
 Profiles support up to 100 artists, 200 songs, and 100 albums. Use View All to search, sort, and page through the full profile, or Add screenshots to extend it. Recap ranks and individual counts travel with each row.
 
 The Express routes are `POST /api/aux-dna/recognize`, `/analyze`, `/compare`, and `/match` under the same prefix. Run `npm run check:aux-dna` for local API and parser fixtures.
+
+Aux DNA's musical fingerprint exposes supported characteristics and their evidence. Switch between Analyst, Hype Man, and Roast without running the analysis again. Earned trophies are remembered when the profile is saved on the device.
