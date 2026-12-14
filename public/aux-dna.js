@@ -559,6 +559,34 @@
     return fold(label, text('strong', question.prompt), actions(...buttons), result);
   }
 
+  function discoveryCard(item, interactive = false) {
+    const content = node('div', 'dna-stack', text('h3', item.headline), node('strong', 'dna-discovery-stat', item.stat),
+      text('p', item.evidence), text('p', item.quip));
+    const card = node('article', 'dna-discovery', text('small', item.type));
+    if (interactive && item.question) {
+      const question = item.question;
+      const feedback = text('p', '');
+      feedback.setAttribute('aria-live', 'polite');
+      const choices = question.choices.slice();
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      function uncover(choice) {
+        if (choice !== undefined) feedback.textContent = (choice === question.answer ? 'You know your own lineup. ' : 'Your recap has a correction. ') + question.evidence;
+        card.replaceChildren(text('small', item.type), ...(choice !== undefined ? [feedback] : []), content);
+        const heading = content.querySelector('h3');
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+      const play = node('div', 'dna-stack', text('h3', question.prompt),
+        actions(...choices.map(choice => action(choice, () => uncover(choice)))),
+        action('Reveal without guessing', () => uncover()));
+      card.append(play);
+    } else card.append(content);
+    return card;
+  }
+
   function reveal(record, index) {
     if (index >= labels.length || skipReveal()) { profileView(record); return; }
     const data = record.analysis;
@@ -567,12 +595,16 @@
     const lead = story.bits.find(bit => bit.category === 'Artist obsession');
     const plot = story.bits.find(bit => bit.category === 'Plot twist' || bit.category === 'Unexpected turn');
     const awards = (data.awards ?? []).slice(0, 3);
+    const discoveries = data.discoveries ?? [];
+    const interactive = discoveries.find(item => item.question);
     const pages = [
       () => node('div', 'dna-reveal-lineup', ...(data.spotlight ? [artTile(data.spotlight)] : []),
         node('div', 'dna-stack', text('strong', data.spotlight?.title ?? record.profile.nickname),
           text('p', lead?.lines[2] ?? data.commentary[0] ?? 'Your submitted rotation is ready.'),
           ...(lead ? [text('small', lead.evidence)] : []))),
-      () => node('div', 'dna-twist', text('h2', plot?.lines[1] ?? story.twist?.lines[1] ?? data.commentary[0] ?? 'The aux is yours.'),
+      () => discoveries.length ? node('div', 'dna-stack', discoveryCard(discoveries[0], discoveries[0] === interactive),
+        ...discoveries.slice(1, 2).map(item => discoveryCard(item, item === interactive))) :
+        node('div', 'dna-twist', text('h2', plot?.lines[1] ?? story.twist?.lines[1] ?? data.commentary[0] ?? 'The aux is yours.'),
         ...(plot ? [text('p', plot.evidence)] : []), ...predictions.slice(0, 1).map(item => predictionCard(item))),
       () => node('div', 'dna-identity-stage', text('small', story.reputation),
         text('h2', data.archetypes[0]?.name ?? 'Your rotation, on the record'),
@@ -1254,6 +1286,8 @@
         privateRows: (data.fingerprint?.characteristics ?? []).filter(item => item.value != null)
           .sort((a, b) => b.value - a.value).slice(0, 6).map(item => `${item.name} · ${item.value}/100 · ${item.confidence}`),
       })),
+      ...(data.discoveries?.length ? [panel('What your recap didn’t tell you', discoveryCard(data.discoveries[0]),
+        ...(data.discoveries.length > 1 ? [fold('Explore more discoveries', ...data.discoveries.slice(1).map(item => discoveryCard(item)))] : []))] : []),
       panel('What stands out', personalityView(data, story)),
       ...(data.recognition?.standout.length ? [panel('Beyond the Charts',
         ...data.recognition.standout.map(item => node('article', 'dna-flag', text('strong', item.name),
@@ -1302,7 +1336,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (item.analysis.recognition?.version === 1) { profileView(item); return; }
+          if (Array.isArray(item.analysis.discoveries)) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

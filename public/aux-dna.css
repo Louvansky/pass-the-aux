@@ -186,3 +186,9 @@
 .dna-rating-stage { justify-items: center; text-align: center; padding: 1rem 0; }
 .dna-fingerprint-receipts { grid-column: 1 / -1; display: grid; gap: .5rem; padding: .8rem; border-inline-start: .2rem solid #b180e5; background: #191125; }
 .dna-fingerprint-receipts:empty { display: none; }
+
+#aux-dna .dna-discovery { display: grid; gap: .7rem; padding: clamp(.9rem, 3vw, 1.5rem); border: 1px solid #8655a4; border-radius: .85rem; background: #21152f; }
+#aux-dna .dna-discovery + .dna-discovery { margin-top: .65rem; }
+#aux-dna .dna-discovery small { color: #dfb3ff; }
+.dna-discovery-stat { font-size: clamp(1.55rem, 6vw, 3rem); line-height: 1.05; color: #f5bdff; }
+@media (prefers-reduced-motion: no-preference) { .dna-discovery > .dna-stack { animation: dna-enter .4s ease-out both; } }

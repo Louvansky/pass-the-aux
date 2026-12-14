@@ -557,7 +557,7 @@ function analyze(profile) {
   return { completeness: m.complete, confidence,
     counts: m.kindCounts, matched: m.resolved, picks: m.rows.length, submitted: profile.rows.length,
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
-    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, recognition: { version: 1, tiers: distribution(m.tiers), standout, verdict }, awards: earned, voices,
+    overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, discoveries: require('./aux-dna-discoveries')(m.annotated, artistRecognition, canonicalArtist), recognition: { version: 1, tiers: distribution(m.tiers), standout, verdict }, awards: earned, voices,
     spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));
