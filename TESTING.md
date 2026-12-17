@@ -623,3 +623,7 @@ Local Chrome at 390 px reimported the six private Replay screenshots and retaine
 ### Aux DNA discoveries
 
 The local discovery fixtures passed same-period arithmetic, play-count ratios, genre contrasts, sparse profiles, and unknown-artist safeguards. The existing Aux DNA API suite passed. In phone-width Chrome, six original Replay screenshots retained 20 artists and 99 songs through import and reopen. The browser answered an interactive discovery and opened the additional discoveries from the full profile. The replay generated six discoveries, including a genre estimate for the #3 song at 44 plays, a verified 97-to-46 play-count comparison, and a combined-minute comparison of 2,775 versus 2,764. Track hit/deep-cut comparisons are skipped without verified hit status. Physical-phone and deployment checks remain pending.
+
+### Aux DNA artist surprise spotlights
+
+Local API and artist spotlight fixtures passed. They covered a meaningful artist at rank 50, genre contrast, unknown recognition, separate recap periods, and the evidence requirement for deep-cut labels. Phone-width Chrome processed the six original Replay screenshots with external traffic blocked and revealed five different artists, including Lil Poppa, Lil Kee, and Yani Martelly. The original 20 artists and 99 tracks survived saving and reopening. Physical-phone and deployment checks remain pending.

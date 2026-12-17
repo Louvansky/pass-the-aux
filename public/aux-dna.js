@@ -587,6 +587,30 @@
     return card;
   }
 
+  function artistSurpriseCard(item) {
+    const card = node('article', 'dna-discovery dna-artist-surprise',
+      artTile({ title: item.name, artwork: item.artwork }),
+      node('div', 'dna-stack', text('small', item.heading), text('h3', item.name), text('p', item.reaction), text('small', item.evidence)));
+    card.dataset.kind = item.kind;
+    return card;
+  }
+
+  function artistSurprisePanel(items) {
+    if (!items?.length) return [];
+    const output = node('div', 'dna-stack', artistSurpriseCard(items[0]));
+    let index = 1;
+    const next = action('Reveal another artist', () => {
+      const card = artistSurpriseCard(items[index++]);
+      output.append(card);
+      next.hidden = index === items.length;
+      const heading = card.querySelector('h3');
+      heading.tabIndex = -1;
+      heading.focus();
+    });
+    next.hidden = items.length === 1;
+    return [panel('Artist surprise spotlights', output, next)];
+  }
+
   function reveal(record, index) {
     if (index >= labels.length || skipReveal()) { profileView(record); return; }
     const data = record.analysis;
@@ -597,15 +621,18 @@
     const awards = (data.awards ?? []).slice(0, 3);
     const discoveries = data.discoveries ?? [];
     const interactive = discoveries.find(item => item.question);
+    const artistSurprise = data.artistSurprises?.[0];
     const pages = [
       () => node('div', 'dna-reveal-lineup', ...(data.spotlight ? [artTile(data.spotlight)] : []),
         node('div', 'dna-stack', text('strong', data.spotlight?.title ?? record.profile.nickname),
           text('p', lead?.lines[2] ?? data.commentary[0] ?? 'Your submitted rotation is ready.'),
           ...(lead ? [text('small', lead.evidence)] : []))),
       () => discoveries.length ? node('div', 'dna-stack', discoveryCard(discoveries[0], discoveries[0] === interactive),
-        ...discoveries.slice(1, 2).map(item => discoveryCard(item, item === interactive))) :
+        ...discoveries.slice(1, 2).map(item => discoveryCard(item, item === interactive)),
+        ...(artistSurprise ? [fold('Reveal an unexpected artist', artistSurpriseCard(artistSurprise))] : [])) :
         node('div', 'dna-twist', text('h2', plot?.lines[1] ?? story.twist?.lines[1] ?? data.commentary[0] ?? 'The aux is yours.'),
-        ...(plot ? [text('p', plot.evidence)] : []), ...predictions.slice(0, 1).map(item => predictionCard(item))),
+        ...(plot ? [text('p', plot.evidence)] : []), ...predictions.slice(0, 1).map(item => predictionCard(item)),
+        ...(artistSurprise ? [fold('Reveal an unexpected artist', artistSurpriseCard(artistSurprise))] : [])),
       () => node('div', 'dna-identity-stage', text('small', story.reputation),
         text('h2', data.archetypes[0]?.name ?? 'Your rotation, on the record'),
         text('p', data.archetypes[0]?.reason ?? data.commentary[0] ?? ''), ...(data.archetypes[1] ? [text('p', 'With a little ' + data.archetypes[1].name)] : [])),
@@ -1288,6 +1315,7 @@
       })),
       ...(data.discoveries?.length ? [panel('What your recap didn’t tell you', discoveryCard(data.discoveries[0]),
         ...(data.discoveries.length > 1 ? [fold('Explore more discoveries', ...data.discoveries.slice(1).map(item => discoveryCard(item)))] : []))] : []),
+      ...artistSurprisePanel(data.artistSurprises),
       panel('What stands out', personalityView(data, story)),
       ...(data.recognition?.standout.length ? [panel('Beyond the Charts',
         ...data.recognition.standout.map(item => node('article', 'dna-flag', text('strong', item.name),
@@ -1336,7 +1364,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (Array.isArray(item.analysis.discoveries)) { profileView(item); return; }
+          if (Array.isArray(item.analysis.artistSurprises)) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

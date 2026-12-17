@@ -192,3 +192,10 @@
 #aux-dna .dna-discovery small { color: #dfb3ff; }
 .dna-discovery-stat { font-size: clamp(1.55rem, 6vw, 3rem); line-height: 1.05; color: #f5bdff; }
 @media (prefers-reduced-motion: no-preference) { .dna-discovery > .dna-stack { animation: dna-enter .4s ease-out both; } }
+
+#aux-dna .dna-artist-surprise { grid-template-columns: clamp(3.5rem, 15vw, 7rem) minmax(0, 1fr); align-items: start; }
+#aux-dna .dna-artist-surprise :is(.result-artwork, .dna-art-fallback) { width: 100%; height: auto; aspect-ratio: 1; border-radius: .7rem; object-fit: cover; }
+#aux-dna .dna-artist-surprise h3 { font-size: clamp(1.25rem, 4vw, 2.25rem); }
+#aux-dna .dna-artist-surprise[data-kind="genre"] { border-color: #66baa9; background: #12282b; }
+#aux-dna .dna-artist-surprise[data-kind="ranking"] { border-color: #d39e55; background: #2a2019; }
+#aux-dna .dna-artist-surprise[data-kind="loyalty"] { border-color: #bd789e; background: #2a1929; }
