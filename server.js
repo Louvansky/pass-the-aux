@@ -71,6 +71,9 @@ app.post('/api/generate', requireJson, parseJson, (request, response) => {
 
   const result = generate(request.body);
   if (!result) {
+    if (request.body.blindExperience || request.body.blindRotationIds) {
+      return response.status(422).json({ error: 'No picks in this session pool match your filters. Try broader filters or choose a different session.' });
+    }
     if (request.body.rotationTags?.length || (request.body.rotationPopularity && request.body.rotationPopularity !== 'Everybody')) {
       return response.status(422).json({ error: 'No picks with playback match this rotation. Try more styles, Everybody, or broader game filters.' });
     }

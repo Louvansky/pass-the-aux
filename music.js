@@ -1,3 +1,4 @@
+const { experiences, byId: blindExperiences, validateSession, matchesExperience, paceLineup } = require('./blind-sessions');
 const { championshipDraw, championshipQuestion, crossGenreDraw, validateHeadSettings, variants: headVariants, questions: headQuestions } = require('./head-to-head');
 const { blindGenre, genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
 const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
@@ -34,6 +35,7 @@ const genreTags = [...artists, ...songs, ...albums].flatMap(genreEntries);
 const categories = {
   challengeCategories,
   blindVariants: variants,
+  blindExperiences: experiences.map(({ id, label, genres }) => ({ id, label, genres })),
   rotationTags,
   rotationPreferences: Object.keys(rotationPreferences),
   headVariants,
@@ -87,7 +89,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'rotationTags', 'rotationPopularity', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'rotationTags', 'rotationPopularity', 'blindExperience', 'blindRotationIds', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -113,6 +115,8 @@ function validateSettings(settings) {
   if (genreError) return genreError;
   const rotationError = validateRotation(settings);
   if (rotationError) return rotationError;
+  const sessionError = validateSession(settings);
+  if (sessionError) return sessionError;
   if (Object.hasOwn(settings, 'subgenre') && settings.subgenre !== 'Any subgenre' &&
       !selectedGenres(settings).some(genre => categories.subgenres[genre].includes(settings.subgenre))) {
     return 'Choose a subgenre available for the selected genres.';
@@ -302,11 +306,14 @@ function generate(settings) {
   const playback = blind ? blindListening : listening;
   const artistIndex = blind ? blindArtistsById : artistsById;
   const narrow = blind && (settings.rotationTags?.length || rotationTier);
-  const playbackRequired = blind && (narrow || settings.previewOnly);
+  const experience = blind ? blindExperiences.get(settings.blindExperience) : undefined;
+  const personalIds = settings.blindRotationIds && new Set(settings.blindRotationIds);
+  const playbackRequired = blind && (narrow || experience || settings.previewOnly);
   const matches = (blind ? blindPools : pools)[settings.content].filter(entry => {
-    const eligibleGenres = entryGenres(entry, selected, subgenre);
+    const eligibleGenres = entryGenres(entry, selected, subgenre).filter(genre => !experience || experience.genres.includes(genre));
     if (!eligibleGenres.length) return false;
     const artist = artistIndex.get(entry.artistId);
+    if ((personalIds && !personalIds.has(entry.id)) || !matchesExperience(experience, entry, artist)) return false;
     if (narrow && (!eligibleGenres.includes('Hip-Hop/Rap') ||
         !matchesRotation(entry, artist, settings.rotationTags, settings.rotationPopularity))) return false;
     if (playbackRequired && !(artistRound ? hasArtistPreview(entry) : settings.content === 'Songs'
@@ -340,6 +347,8 @@ function generate(settings) {
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
   const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
+  const sessionQuestion = experience && (!settings.blindChallenge || settings.blindChallenge === 'random')
+    ? { ...blindChallenge, text: experience.question } : blindChallenge;
   const headChallenge = settings.mode === 'Head-to-Head' ? championshipQuestion(settings) : null;
   const context = headChallenge ?? (blindChallenge && { ...blindChallenge, criterion: blindChallenge.criterion ??
     (['Best overall', 'Overall quality'].includes(settings.category) ? undefined : settings.category) });
@@ -385,7 +394,7 @@ function generate(settings) {
   });
 
   const reserve = settings.blindVariant === 'Chaos Mode' && draw.length > settings.rounds ? draw.pop() : null;
-  const selections = draw;
+  const selections = blind && (experience || personalIds) ? paceLineup(draw) : draw;
   const challenges = settings.mode === 'Aux Battle'
     ? selections.map(entry => {
         const tag = situation !== 'Any situation' ? situation :
@@ -397,7 +406,7 @@ function generate(settings) {
         };
       })
     : [];
-  return { settings, selections, challenges, ...(blind ? { blindChallenge, reserve } : {}), ...(headChallenge ? { headChallenge, matchupCount: cross?.rounds ?? draw.length - 1 } : {}) };
+  return { settings, selections, challenges, ...(blind ? { blindChallenge: sessionQuestion, reserve } : {}), ...(headChallenge ? { headChallenge, matchupCount: cross?.rounds ?? draw.length - 1 } : {}) };
 }
 
 function searchSongs(query) {

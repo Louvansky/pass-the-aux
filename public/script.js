@@ -15,6 +15,8 @@ const auxMode = 'Aux Battle';
 const playableModes = [blindMode, headToHeadMode, albumMode, auxMode];
 const albumScope = document.querySelector('#album-scope');
 const artistSelect = setup.elements.namedItem('artist');
+const blindSessionPool = document.querySelector('#blind-session-pool');
+let blindSessionProfiles = [];
 const rotation = document.querySelector('#blind-rotation');
 const rotationChips = document.querySelector('#rotation-chips');
 const rotationPopularity = document.querySelector('#rotation-popularity');
@@ -67,6 +69,7 @@ function updateGenrePicker() {
     : selected.length ? `${selected.length} selected · ${selected.join(', ')}` : 'Choose at least one genre.';
   updateSubgenres();
   updateRotation();
+  refreshBlindSessions();
 }
 
 function populateGenres(genres) {
@@ -238,7 +241,25 @@ function updateSetup(mode) {
   setupNote.textContent = notes[mode] ?? 'Sample catalog preview · Gameplay in development';
 }
 
+function refreshBlindSessions() {
+  const content = setup.elements.content.value;
+  const eligible = setup.elements.mode.value === blindMode &&
+    ['Artists', 'Songs'].includes(content) && setup.elements.blindVariant.value !== 'Discography Mode';
+  blindSessionProfiles = eligible ? savedBlindRotations(content) : [];
+  const selected = blindSessionPool.value;
+  const experienceOptions = content === 'Artists' ? (catalogOptions?.blindExperiences ?? [])
+    .filter(pool => pool.genres.some(genre => chosenGenres().includes(genre))) : [];
+  const options = eligible ? [
+    ...experienceOptions.map(pool => new Option(pool.label, pool.id)),
+    ...blindSessionProfiles.map((profile, index) => new Option(`My rotation · ${profile.name}`, `profile:${index}`)),
+  ] : [];
+  document.querySelector('#blind-session-label').hidden = !options.length;
+  blindSessionPool.replaceChildren(new Option('Standard draw', ''), ...options);
+  if (options.some(option => option.value === selected)) blindSessionPool.value = selected;
+}
+
 function refreshBlindOptions(discography) {
+  refreshBlindSessions();
   const content = setup.elements.content.value;
   const discographies = setup.elements.mode.value === headToHeadMode ? catalogOptions?.headDiscography : catalogOptions?.blindDiscography;
   const source = discography ? (discographies?.[content] ?? []) :
@@ -340,6 +361,11 @@ setup.addEventListener('submit', async (event) => {
   pendingPreview = controller;
 
   const settings = { ...Object.fromEntries(new FormData(setup)), genres };
+  const sessionValue = blindSessionPool.value;
+  const personal = sessionValue.startsWith('profile:') ? blindSessionProfiles[Number(sessionValue.slice(8))] : null;
+  if (personal) settings.blindRotationIds = [...personal.picks.keys()].sort();
+  else if (sessionValue) settings.blindExperience = sessionValue;
+  const session = sessionValue ? { label: blindSessionPool.selectedOptions[0].textContent, ranks: personal?.picks } : null;
   if (!rotation.hidden) {
     const tags = [...rotationChips.querySelectorAll('input:checked')].map(input => input.value);
     if (tags.length) settings.rotationTags = tags;
@@ -349,7 +375,7 @@ setup.addEventListener('submit', async (event) => {
     }
   }
   if (settings.headChallenge === '') delete settings.headChallenge;
-  if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge) {
+  if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge && !settings.blindExperience) {
     settings.blindChallenge = blindReplayChallenge;
   } else if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindPreviousChallenge) {
     settings.blindExclude = blindPreviousChallenge;
@@ -400,7 +426,9 @@ setup.addEventListener('submit', async (event) => {
     }
     if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
-        preview.textContent = settings.rotationTags?.length || settings.rotationPopularity
+        preview.textContent = settings.blindExperience || settings.blindRotationIds
+          ? 'Only one pick from this session matches. Broaden your filters or choose another session.'
+          : settings.rotationTags?.length || settings.rotationPopularity
           ? 'Only one pick with playback matches this rotation. Try more styles or a broader popularity preference.'
           : settings.previewOnly
           ? 'Only one pick with a linked clip matches. Broaden your filters to find more picks with playback.'
@@ -409,7 +437,7 @@ setup.addEventListener('submit', async (event) => {
       }
       preview.textContent = '';
       recentDraws.set(settings.content, [...result.selections, ...(result.reserve ? [result.reserve] : [])].map(entry => entry.id));
-      startGame(result.selections, settings, names, result.reserve, result.blindChallenge ?? result.headChallenge, result.matchupCount);
+      startGame(result.selections, settings, names, result.reserve, result.blindChallenge ?? result.headChallenge, result.matchupCount, session);
       return;
     }
 
@@ -434,7 +462,7 @@ setup.addEventListener('submit', async (event) => {
   }
 });
 
-function startGame(selections, settings, names, reserve, challenge, matchupCount) {
+function startGame(selections, settings, names, reserve, challenge, matchupCount, session) {
   game = {
     selections,
     mode: settings.mode,
@@ -454,6 +482,7 @@ function startGame(selections, settings, names, reserve, challenge, matchupCount
     rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
     histories: names.map(() => []),
     matchupCount,
+    session,
     headRivalries: settings.mode === headToHeadMode ? names.map((_, i) =>
       championshipRivalries(readChampionships().games, championshipPlayerKey(names, i))) : [],
     headListening: settings.mode === headToHeadMode ? names.map(() => ({ listening: new Map() })) : [],
@@ -621,7 +650,12 @@ function renderTurn() {
   const controls = document.createElement('div');
   controls.className = 'blind-actions blind-round-controls';
   controls.append(sound, gameButton('Return Home', returnHome));
-  showGameContent(`${game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock,
+  const commentary = turn.comment && turn.comment.count === pick ? textElement('p', turn.comment.text) : null;
+  if (commentary) {
+    commentary.className = 'blind-next';
+    commentary.setAttribute('role', 'status');
+  }
+  showGameContent(`${game.session?.label ?? game.variant} · ${prefix}Pick ${pick + 1} of ${selections.length}`, question, progress, clock, ...(commentary ? [commentary] : []),
     layout, ...powers, controls);
   stopBlindSoundtrack = soundtrack?.stop;
   soundtrack?.start();
@@ -737,6 +771,8 @@ function placeItem(player, itemId, position) {
     position = open[Math.floor(Math.random() * open.length)];
   }
   if (!placeBlindPick(turn, position, itemId)) return;
+  const comment = expired ? '' : blindPlacementComment(turn, turn.placements[position], position, itemLabel);
+  turn.comment = comment ? { text: comment, count: turn.history.length } : null;
   if (expired) turn.autoPlaced++;
   turn.deadline = undefined;
   playBlindTone('place');

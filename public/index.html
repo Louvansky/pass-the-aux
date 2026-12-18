@@ -13,6 +13,7 @@
   <script src="/aux-game.js" defer></script>
   <script src="/profile.js" defer></script>
   <script src="/blind-turn.js" defer></script>
+  <script src="/blind-session.js" defer></script>
   <script src="/blind-listening-player.js" defer></script>
   <script src="/blind-results.js" defer></script>
   <script src="/ranking-regret.js" defer></script>
@@ -124,6 +125,7 @@
           <label hidden><span>Championship challenge</span><select name="headChallenge" disabled><option value="">Use ranking criterion</option><option value="custom">Custom question</option></select></label>
           <label hidden><span>Your championship question</span><input name="headQuestion" maxlength="160" disabled required></label>
           <label id="blind-variant-label"><span>Blind variation</span><select name="blindVariant"><option>Classic Mode</option><option>Chaos Mode</option><option>Against the Clock</option><option>Controversial Rankings</option><option>Hidden Gems</option><option>Discography Mode</option></select></label>
+          <label id="blind-session-label" hidden><span>Session pool</span><select id="blind-session-pool"><option value="">Standard draw</option></select></label>
           <label id="blind-challenge-label"><span>Ranking challenge</span><select name="blindChallenge"><option value="random">Random challenge</option><option value="custom">Custom question</option></select></label>
           <label id="blind-question-label" hidden><span>Your question</span><input name="blindQuestion" maxlength="160" disabled required></label>
           <fieldset class="genre-picker" aria-describedby="genre-summary">

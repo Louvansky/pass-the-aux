@@ -48,6 +48,7 @@ function useBlindPower(turn, power, slots = []) {
     turn.peeked.add(turn.queue[1].id);
     if (power === 'double') turn.pair = true;
   }
+  turn.comment = null;
   turn.powers.push(power);
   return true;
 }

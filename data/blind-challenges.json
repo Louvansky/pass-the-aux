@@ -1,5 +1,9 @@
 {
   "Artists": [
+    { "id": "headline", "text": "Who gets the headline slot if you're buying the tickets?" },
+    { "id": "vault", "text": "Whose unreleased vault would you open first?", "genres": ["Hip-Hop/Rap", "R&B"] },
+    { "id": "consistency", "text": "Whose three-project run are you defending in the group chat?", "criterion": "Replay value" },
+    { "id": "hitmaker", "text": "Who could drop a surprise single and take over your aux tomorrow?", "genres": ["Hip-Hop/Rap", "R&B", "Pop", "Afrobeats"] },
     {
       "id": "after-hours",
       "text": "Who would you book for an after-hours set?",

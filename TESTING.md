@@ -663,3 +663,7 @@ Local HTTP returned 200 for a matching rotation, 400 for an invalid chip, and 42
 ### Embedded preview recovery
 
 Local Chrome with simulated YouTube events verified that a playback error retries the same clip from the beginning, an embed restriction advances to a linked alternative, stale errors from an earlier clip do not disqualify the current clip, and blocked autoplay leaves the player visible. When all clips failed, the player showed a fallback and Retry Preview restarted the list. The test verified one iframe at a time. Live YouTube playback and Vercel were not tested.
+
+### Blind Rankings curated sessions and debrief
+
+Local simulation completed 110 two-player games across all curated session and genre combinations. It verified identical reveal order, linked clips, valid locked placements, sparse commentary, disagreement detection, Ranking Regret, and saved-pool request validation. Local Chrome completed a two-player Jersey Stand Up session at phone width and a solo saved Aux DNA artist rotation at desktop width. The test exercised reveals, placements, editing an ideal order, private handoff, comparison, saving a defense, imported chart comparisons, and starting a new challenge. Chrome blocked external YouTube requests for the fixture. Live playback, production, and enjoyment ratings from human players were not tested.

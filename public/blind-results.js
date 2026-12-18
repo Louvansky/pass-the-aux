@@ -179,7 +179,10 @@ function blindShareButtons(challenge, players, status) {
       for (const player of players) {
         if (format === 'ideal' && !player.regret) continue;
         lines.push('', player.name);
-        if (format !== 'ideal') lines.push('Original ranking', ...numbered(player.ranking), ...player.awards);
+        if (format !== 'ideal') {
+          lines.push('Original ranking', ...numbered(player.ranking), ...player.awards);
+          if (player.defense?.reason) lines.push(`My defense for ${player.defense.label}: ${player.defense.reason}`);
+        }
         if (format !== 'original' && player.regret) {
           lines.push(`Ideal ranking · ${player.regret.score}% regret`, ...numbered(player.regret.idealRanking));
         }
@@ -188,6 +191,58 @@ function blindShareButtons(challenge, players, status) {
     }));
   }
   return actions;
+}
+
+function blindVerdict(game, index) {
+  const turn = game.blindTurns[index];
+  const ranking = game.rankings[index];
+  const reconsidered = turn.regret?.result.biggest[0];
+  if (reconsidered) {
+    return `${itemLabel(reconsidered.item)} went from #${reconsidered.from} to #${reconsidered.to} after the full reveal. Seeing the full lineup changed your mind.`;
+  }
+  if (turn.reveals[0]?.id === ranking[0].id) return `${itemLabel(ranking[0])} was your first placement and kept your #1. No auditions necessary.`;
+  if (turn.reveals.at(-1)?.id === ranking[0].id) return `${itemLabel(ranking[0])} arrived on your final placement and got #1. You kept the headliner slot open.`;
+  return `${itemLabel(ranking[0])} took your #1. Who would you put in the opening act instead?`;
+}
+
+function blindDebrief(game, index, save) {
+  const card = document.createElement('section');
+  card.className = 'regret-metrics';
+  const turn = game.blindTurns[index];
+  const ranking = game.rankings[index];
+  card.append(textElement('h3', 'The aux verdict'), textElement('p', blindVerdict(game, index)));
+  const imported = ranking.flatMap((item, slot) => {
+    const rank = game.session?.ranks?.get(item.id);
+    return rank ? [{ rank, slot: slot + 1, label: itemLabel(item) }] : [];
+  }).sort((a, b) => Math.abs(b.rank - b.slot) - Math.abs(a.rank - a.slot)).slice(0, 3);
+  if (imported.length) {
+    card.append(textElement('h4', 'Blind ranking vs. imported chart'),
+      ...imported.map(item => textElement('p', `${item.label} · Blind #${item.slot} · Imported #${item.rank}`)));
+  }
+  const defense = document.createElement('details');
+  defense.append(textElement('summary', 'Defend one placement'));
+  const options = ranking.map((item, slot) => [item.id, `#${slot + 1} · ${itemLabel(item)}`]);
+  let choice = turn.defense?.id ?? options[0][0];
+  const field = profileSelect('Placement to defend', options, choice, id => { choice = id; });
+  const reason = document.createElement('textarea');
+  reason.maxLength = 160;
+  reason.value = turn.defense?.reason ?? '';
+  const label = textElement('label', 'Your case');
+  label.append(reason);
+  const status = textElement('p', '');
+  status.setAttribute('role', 'status');
+  defense.append(field, label, gameButton('Save my defense', () => {
+    const value = reason.value.trim();
+    if (!value) {
+      status.textContent = 'Add a reason for this placement.';
+      return;
+    }
+    turn.defense = { id: choice, label: options.find(([id]) => id === choice)[1], reason: value };
+    status.textContent = save(turn.defense) ? 'Defense saved. It is included when you copy your ranking.'
+      : 'Defense added to this session. The browser could not save it.';
+  }), status);
+  card.append(defense);
+  return card;
 }
 
 function finalizeBlindResults(game, actions, selectedPlayer = 0) {
@@ -207,7 +262,7 @@ function finalizeBlindResults(game, actions, selectedPlayer = 0) {
         movements: ideal.map(item => regretMovement(moves.get(item.id))), highlights: regretHighlights(result),
       };
     }
-    return { index, name, powers, awards, regret, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
+    return { index, name, powers, awards, regret, defense: turn.defense, ranking: ranking.map(item => ({ id: item.id, label: itemLabel(item) })) };
   });
 
   if (!game.awardUnlocks) {
@@ -216,26 +271,36 @@ function finalizeBlindResults(game, actions, selectedPlayer = 0) {
   }
   players.forEach(player => { player.newAwards = game.awardUnlocks[player.index]; });
   const shareable = players.map(({ index, ...player }) => ({ ...player, ranking: player.ranking.map(item => item.label) }));
-  const saved = saveBlindRanking({
+  const save = () => saveBlindRanking({
     id: game.resultId, variant: game.variant, challenge: game.challenge, players: shareable,
   });
+  const saved = save();
   const status = textElement('p', saved ? 'Saved on this device.' : 'This browser could not save the ranking.');
   status.setAttribute('role', 'status');
 
   const presentation = document.createElement('div');
   let viewed = selectedPlayer;
-  presentBlindResults(presentation, players[viewed], game);
+  const debrief = document.createElement('div');
+  function present() {
+    presentBlindResults(presentation, players[viewed], game);
+    const index = viewed;
+    debrief.replaceChildren(blindDebrief(game, index, defense => {
+      shareable[index].defense = defense;
+      return save();
+    }));
+  }
+  present();
   const content = [heading];
   if (players.length > 1) {
     content.push(profileSelect('Player results', players.map(player => [String(player.index), player.name]),
       String(viewed), index => {
         viewed = Number(index);
-        presentBlindResults(presentation, players[viewed], game);
+        present();
         if (share.open) updateSharePreview();
         else imagePanel.replaceChildren();
       }));
   }
-  content.push(presentation);
+  content.push(presentation, debrief);
 
   const share = document.createElement('details');
   share.className = 'result-share-menu';
@@ -254,10 +319,11 @@ function finalizeBlindResults(game, actions, selectedPlayer = 0) {
   }));
   const returnButton = actions.children[1];
   actions.insertBefore(gameButton('New Challenge', () => {
+    const previous = game.challengeId;
     returnHome();
     const select = setup.elements.namedItem('blindChallenge');
     select.value = 'random';
-    if (game.challengeId && game.challengeId !== 'custom') blindPreviousChallenge = game.challengeId;
+    if (previous && previous !== 'custom') blindPreviousChallenge = previous;
     updateSetup(blindMode);
     setup.requestSubmit();
   }), returnButton);
@@ -284,7 +350,25 @@ function finalizeBlindResults(game, actions, selectedPlayer = 0) {
       .map((other, offset) => [`${a}:${a + offset + 1}`, `${player.name} and ${other.name}`]));
     const update = value => {
       const [a, b] = value.split(':').map(Number);
-      details.replaceChildren(...comparisonDetails(compareOrders(players[a].ranking, players[b].ranking)));
+      const first = players[a];
+      const second = players[b];
+      const debate = blindDebate(first.ranking, second.ranking);
+      const recap = document.createElement('div');
+      for (const [heading, picks] of [['Biggest split', debate.splits], ['Same spot, same pick', debate.agreements]]) {
+        if (!picks.length) continue;
+        recap.append(textElement('h4', heading), ...picks.map(item => textElement('p',
+          `${item.label} · ${first.name} #${item.first} · ${second.name} #${item.second}`)));
+      }
+      const orders = document.createElement('div');
+      orders.className = 'blind-results compatibility-rankings';
+      for (const player of [first, second]) {
+        const column = document.createElement('div');
+        const list = document.createElement('ol');
+        player.ranking.forEach(item => list.append(textElement('li', item.label)));
+        column.append(textElement('h4', player.name), list);
+        orders.append(column);
+      }
+      details.replaceChildren(recap, ...comparisonDetails(compareOrders(first.ranking, second.ranking)), orders);
     };
     comparison.append(profileSelect('Compare players', pairs, '0:1', update), details);
     update('0:1');
