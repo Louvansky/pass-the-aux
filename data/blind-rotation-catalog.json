@@ -1,0 +1,917 @@
+{
+  "Artists": [
+    {
+      "id": "artist-albee-al",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Albee Al",
+      "region": "Jersey City, NJ",
+      "popularity": "Regional",
+      "sourceUrl": "https://www.okayplayer.com/10-new-jersey-artists-that-need-to-be-on-your-radar/482499",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-tsu-surf",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Tsu Surf",
+      "region": "Newark, NJ",
+      "popularity": "Regional",
+      "sourceUrl": "https://sloppyvinyl.com/2021/06/28/7-new-jersey-artists-you-should-be-listening-to/",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Lyrical / Conscious Rap"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-retch",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2016,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "RetcH",
+      "region": "Hackensack, NJ",
+      "popularity": "Underrated",
+      "sourceUrl": "https://djbooth.net/features/2017-06-09-rap-map-new-jersey/",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap",
+        "Trap"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-dash",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2017,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Da$H",
+      "region": "Hackensack, NJ",
+      "popularity": "Underrated",
+      "sourceUrl": "https://dailychiefers.com/dah-loose-skrew-album/",
+      "musicalStyles": [
+        "Underground Street Rap"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-bandmanrill",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2021,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Bandmanrill",
+      "region": "Newark, NJ",
+      "popularity": "Regional",
+      "sourceUrl": "https://pitchfork.com/features/article/welcome-to-the-next-generation-of-club-rap/",
+      "musicalStyles": [
+        "Jersey Club"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-fetty-wap",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2014,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Fetty Wap",
+      "region": "Paterson, NJ",
+      "popularity": "Very mainstream",
+      "sourceUrl": "https://apnews.com/article/7c3a105e919ea0687d0accd608805c87",
+      "musicalStyles": [
+        "Melodic / Pain Rap",
+        "Trap"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-070-shake",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2020,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "070 Shake",
+      "region": "North Bergen, NJ",
+      "popularity": "Low-key mainstream",
+      "sourceUrl": "https://music.apple.com/us/artist/070-shake/1097177293",
+      "musicalStyles": [
+        "Alternative Hip-Hop"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-king-von",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2018,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "King Von",
+      "region": "Chicago, IL",
+      "popularity": "Low-key mainstream",
+      "sourceUrl": "https://audibletreats.com/king-von_pr9/",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ],
+      "scenes": [
+        "Chicago Rap"
+      ]
+    },
+    {
+      "id": "artist-sha-gz",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Sha Gz",
+      "region": "Bronx, NY",
+      "popularity": "Regional",
+      "sourceUrl": "https://www.nts.live/artists/136207-sha-gz",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ],
+      "scenes": [
+        "New York Rap"
+      ]
+    },
+    {
+      "id": "artist-pooh-shiesty",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2020,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Pooh Shiesty",
+      "region": "Memphis, TN",
+      "popularity": "Low-key mainstream",
+      "sourceUrl": "https://www.allmusic.com/artist/pooh-shiesty-mn0003910323",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Trap"
+      ],
+      "scenes": [
+        "Southern Rap"
+      ]
+    },
+    {
+      "id": "artist-lil-kee",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Lil Kee",
+      "region": "Alabama; Atlanta scene",
+      "popularity": "Regional",
+      "sourceUrl": "https://www.allmusic.com/artist/lil-kee-mn0002802082",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Melodic / Pain Rap",
+        "Underground Street Rap"
+      ],
+      "scenes": [
+        "Southern Rap"
+      ]
+    },
+    {
+      "id": "artist-quando-rondo",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2018,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Quando Rondo",
+      "region": "Savannah, GA",
+      "popularity": "Low-key mainstream",
+      "sourceUrl": "https://www.youtube.com/watch?v=NOPZjQ6rmRc",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Melodic / Pain Rap"
+      ],
+      "scenes": [
+        "Southern Rap"
+      ]
+    },
+    {
+      "id": "artist-omb-peezy",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2017,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "OMB Peezy",
+      "region": "Mobile, AL; Sacramento scene",
+      "popularity": "Regional",
+      "sourceUrl": "https://pitchfork.com/thepitch/1363-alabama-rapper-omb-peezy-took-a-good-beat-and-made-it-a-hit-with-lay-down/",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap"
+      ],
+      "scenes": [
+        "Southern Rap"
+      ]
+    },
+    {
+      "id": "artist-redman",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1992,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Redman",
+      "region": "Newark, NJ",
+      "popularity": "Low-key mainstream",
+      "sourceUrl": "https://djbooth.net/features/2017-06-09-rap-map-new-jersey/",
+      "musicalStyles": [
+        "Classic Hip-Hop"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-fugees",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1996,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Fugees",
+      "region": "South Orange, NJ",
+      "popularity": "Very mainstream",
+      "sourceUrl": "https://djbooth.net/features/2017-06-09-rap-map-new-jersey/",
+      "musicalStyles": [
+        "Classic Hip-Hop",
+        "Alternative Hip-Hop"
+      ],
+      "scenes": [
+        "Jersey Rap"
+      ]
+    },
+    {
+      "id": "artist-sha-ek",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2023,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "name": "Sha EK",
+      "region": "Bronx, NY",
+      "popularity": "Regional",
+      "sourceUrl": "https://www.allmusic.com/artist/sha-ek-mn0004214347",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ],
+      "scenes": [
+        "New York Rap"
+      ]
+    }
+  ],
+  "Songs": [
+    {
+      "id": "song-albee-al-feeding-the-streets",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-albee-al",
+      "albumId": "album-albee-al-king-opp",
+      "title": "Feeding the Streets",
+      "youtubeId": "4x-4ulrdC-4",
+      "sourceUrl": "https://www.youtube.com/watch?v=4x-4ulrdC-4",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap"
+      ]
+    },
+    {
+      "id": "song-tsu-surf-what-changed-feat-cascio",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-tsu-surf",
+      "albumId": "album-tsu-surf-seven-25",
+      "title": "What Changed (feat. Cascio)",
+      "youtubeId": "HYunae0N3Io",
+      "sourceUrl": "https://www.youtube.com/watch?v=HYunae0N3Io",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Lyrical / Conscious Rap"
+      ]
+    },
+    {
+      "id": "song-retch-not-to-mention",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2016,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-retch",
+      "albumId": "album-retch-lean-neck",
+      "title": "Not to Mention",
+      "youtubeId": "nu06AvpP0vo",
+      "sourceUrl": "https://www.youtube.com/watch?v=nu06AvpP0vo",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap",
+        "Trap"
+      ]
+    },
+    {
+      "id": "song-dash-as-if-you-ain-t-know",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2017,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-dash",
+      "albumId": "album-dash-loose-skrew",
+      "title": "As If You Ain’t Know",
+      "youtubeId": "3dxNXS4u-T0",
+      "sourceUrl": "https://www.youtube.com/watch?v=3dxNXS4u-T0",
+      "musicalStyles": [
+        "Underground Street Rap"
+      ]
+    },
+    {
+      "id": "song-bandmanrill-heartbroken",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2021,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-bandmanrill",
+      "albumId": null,
+      "title": "Heartbroken",
+      "youtubeId": "LhMtp2D5foY",
+      "sourceUrl": "https://www.youtube.com/watch?v=LhMtp2D5foY",
+      "musicalStyles": [
+        "Jersey Club"
+      ]
+    },
+    {
+      "id": "song-fetty-wap-trap-queen",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2014,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-fetty-wap",
+      "albumId": "album-fetty-wap-fetty-wap",
+      "title": "Trap Queen",
+      "youtubeId": "i_kF4zLNKio",
+      "sourceUrl": "https://www.youtube.com/watch?v=i_kF4zLNKio",
+      "musicalStyles": [
+        "Melodic / Pain Rap",
+        "Trap"
+      ]
+    },
+    {
+      "id": "song-070-shake-guilty-conscience",
+      "genre": "Pop",
+      "subgenre": "Alternative Pop",
+      "rap": false,
+      "year": 2020,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-070-shake",
+      "albumId": "album-070-shake-modus-vivendi",
+      "title": "Guilty Conscience",
+      "youtubeId": "X0t8zeEiqEY",
+      "sourceUrl": "https://www.youtube.com/watch?v=X0t8zeEiqEY"
+    },
+    {
+      "id": "song-king-von-crazy-story",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2018,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-king-von",
+      "albumId": "album-king-von-grandson-vol-1",
+      "title": "Crazy Story",
+      "youtubeId": "g0v7Ow6Epog",
+      "sourceUrl": "https://www.youtube.com/watch?v=g0v7Ow6Epog",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ]
+    },
+    {
+      "id": "song-sha-gz-new-opp",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-sha-gz",
+      "albumId": null,
+      "title": "New Opp",
+      "youtubeId": "mnYttEgWNfA",
+      "sourceUrl": "https://www.youtube.com/watch?v=mnYttEgWNfA",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ]
+    },
+    {
+      "id": "song-pooh-shiesty-back-in-blood-feat-lil-durk",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2020,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-pooh-shiesty",
+      "albumId": "album-pooh-shiesty-shiesty-season",
+      "title": "Back in Blood (feat. Lil Durk)",
+      "youtubeId": "0-Tm65i96TY",
+      "sourceUrl": "https://www.youtube.com/watch?v=0-Tm65i96TY",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Trap"
+      ]
+    },
+    {
+      "id": "song-lil-kee-letter-2-my-brother",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-lil-kee",
+      "albumId": null,
+      "title": "Letter 2 My Brother",
+      "youtubeId": "ZQuWSyeFvzQ",
+      "sourceUrl": "https://www.youtube.com/watch?v=ZQuWSyeFvzQ",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Melodic / Pain Rap",
+        "Underground Street Rap"
+      ]
+    },
+    {
+      "id": "song-quando-rondo-i-remember-feat-lil-baby",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2018,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-quando-rondo",
+      "albumId": "album-quando-rondo-life-b4-fame",
+      "title": "I Remember (feat. Lil Baby)",
+      "youtubeId": "NOPZjQ6rmRc",
+      "sourceUrl": "https://www.youtube.com/watch?v=NOPZjQ6rmRc",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Melodic / Pain Rap"
+      ]
+    },
+    {
+      "id": "song-omb-peezy-lay-down",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2017,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-omb-peezy",
+      "albumId": null,
+      "title": "Lay Down",
+      "youtubeId": "FjkhYkhoB_0",
+      "sourceUrl": "https://www.youtube.com/watch?v=FjkhYkhoB_0",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap"
+      ]
+    },
+    {
+      "id": "song-redman-time-4-sum-aksion",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1992,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-redman",
+      "albumId": "album-redman-whut-thee-album",
+      "title": "Time 4 Sum Aksion",
+      "youtubeId": "y7O5NJH8JI8",
+      "sourceUrl": "https://www.youtube.com/watch?v=y7O5NJH8JI8",
+      "musicalStyles": [
+        "Classic Hip-Hop"
+      ]
+    },
+    {
+      "id": "song-fugees-ready-or-not",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1996,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-fugees",
+      "albumId": "album-fugees-the-score",
+      "title": "Ready or Not",
+      "youtubeId": "NJHKraasQ_I",
+      "sourceUrl": "https://www.youtube.com/watch?v=NJHKraasQ_I",
+      "musicalStyles": [
+        "Classic Hip-Hop",
+        "Alternative Hip-Hop"
+      ]
+    },
+    {
+      "id": "song-sha-ek-luv-4-my-block",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2023,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-sha-ek",
+      "albumId": null,
+      "title": "Luv 4 My Block",
+      "youtubeId": "2Q0vl9fgLrk",
+      "sourceUrl": "https://www.youtube.com/watch?v=2Q0vl9fgLrk",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ]
+    },
+    {
+      "id": "song-bandmanrill-copy-and-paste",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-bandmanrill",
+      "albumId": "album-bandmanrill-club-godfather",
+      "title": "Copy and Paste",
+      "youtubeId": "6YfHv-BarS0",
+      "sourceUrl": "https://www.youtube.com/watch?v=6YfHv-BarS0",
+      "musicalStyles": [
+        "Jersey Club"
+      ]
+    }
+  ],
+  "Albums": [
+    {
+      "id": "album-albee-al-king-opp",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-albee-al",
+      "title": "King Opp",
+      "format": "Album",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=4x-4ulrdC-4"
+    },
+    {
+      "id": "album-tsu-surf-seven-25",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-tsu-surf",
+      "title": "Seven 25",
+      "format": "Mixtape",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Lyrical / Conscious Rap"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=HYunae0N3Io"
+    },
+    {
+      "id": "album-retch-lean-neck",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2016,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-retch",
+      "title": "Lean & Neck",
+      "format": "Mixtape",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Underground Street Rap",
+        "Trap"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=nu06AvpP0vo"
+    },
+    {
+      "id": "album-dash-loose-skrew",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2017,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-dash",
+      "title": "Loose Skrew",
+      "format": "Album",
+      "musicalStyles": [
+        "Underground Street Rap"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=3dxNXS4u-T0"
+    },
+    {
+      "id": "album-fetty-wap-fetty-wap",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2015,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-fetty-wap",
+      "title": "Fetty Wap",
+      "format": "Album",
+      "musicalStyles": [
+        "Melodic / Pain Rap",
+        "Trap"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=i_kF4zLNKio"
+    },
+    {
+      "id": "album-070-shake-modus-vivendi",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2020,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-070-shake",
+      "title": "Modus Vivendi",
+      "format": "Album",
+      "musicalStyles": [
+        "Alternative Hip-Hop"
+      ],
+      "sourceUrl": "https://audiomack.com/070-shake/album/modus-vivendi"
+    },
+    {
+      "id": "album-king-von-grandson-vol-1",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2019,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-king-von",
+      "title": "Grandson, Vol. 1",
+      "format": "Album",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Drill"
+      ],
+      "sourceUrl": "https://audibletreats.com/king-von_pr9/"
+    },
+    {
+      "id": "album-pooh-shiesty-shiesty-season",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2021,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-pooh-shiesty",
+      "title": "Shiesty Season",
+      "format": "Album",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Trap"
+      ],
+      "sourceUrl": "https://music.apple.com/us/album/shiesty-season/1548999027"
+    },
+    {
+      "id": "album-quando-rondo-life-b4-fame",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2018,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-quando-rondo",
+      "title": "Life B4 Fame",
+      "format": "Album",
+      "musicalStyles": [
+        "Urban / Street Rap",
+        "Melodic / Pain Rap"
+      ],
+      "sourceUrl": "https://music.apple.com/us/album/life-b4-fame/1390127420"
+    },
+    {
+      "id": "album-redman-whut-thee-album",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1992,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-redman",
+      "title": "Whut? Thee Album",
+      "format": "Album",
+      "musicalStyles": [
+        "Classic Hip-Hop"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=y7O5NJH8JI8"
+    },
+    {
+      "id": "album-fugees-the-score",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 1996,
+      "era": "80s & 90s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-fugees",
+      "title": "The Score",
+      "format": "Album",
+      "musicalStyles": [
+        "Classic Hip-Hop",
+        "Alternative Hip-Hop"
+      ],
+      "sourceUrl": "https://www.youtube.com/watch?v=NJHKraasQ_I"
+    },
+    {
+      "id": "album-bandmanrill-club-godfather",
+      "genre": "Hip-Hop/Rap",
+      "subgenre": "Rap",
+      "rap": true,
+      "year": 2022,
+      "era": "2010s & 2020s",
+      "moods": [],
+      "situations": [],
+      "characteristics": [],
+      "artistId": "artist-bandmanrill",
+      "title": "Club Godfather",
+      "sourceUrl": "https://press.warnerrecords.com/sites/g/files/g2000014901/files/2022-10/NEW%20JERSEY%20CLUB%20EMISSARY%20BANDMANRILL%20DROPS%20DEBUT%20MIXTAPE%20CLUB%20GODFATHER.pdf",
+      "musicalStyles": [
+        "Jersey Club"
+      ],
+      "format": "Mixtape"
+    }
+  ]
+}

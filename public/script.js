@@ -15,6 +15,9 @@ const auxMode = 'Aux Battle';
 const playableModes = [blindMode, headToHeadMode, albumMode, auxMode];
 const albumScope = document.querySelector('#album-scope');
 const artistSelect = setup.elements.namedItem('artist');
+const rotation = document.querySelector('#blind-rotation');
+const rotationChips = document.querySelector('#rotation-chips');
+const rotationPopularity = document.querySelector('#rotation-popularity');
 const artistPreviewPool = document.querySelector('#artist-preview-pool');
 const nicknameFields = document.querySelector('#nickname-fields');
 let catalogOptions;
@@ -63,6 +66,7 @@ function updateGenrePicker() {
   genreSummary.textContent = selected.length === total && total ? `All Genres · ${total} selected`
     : selected.length ? `${selected.length} selected · ${selected.join(', ')}` : 'Choose at least one genre.';
   updateSubgenres();
+  updateRotation();
 }
 
 function populateGenres(genres) {
@@ -163,7 +167,12 @@ function updateNicknameFields() {
   }
 }
 
+function updateRotation() {
+  rotation.hidden = setup.elements.mode.value !== blindMode || !chosenGenres().includes('Hip-Hop/Rap');
+}
+
 function updateSetup(mode) {
+  updateRotation();
   const blind = mode === blindMode;
   const head = mode === headToHeadMode;
   const headVariant = setup.elements.headVariant.value;
@@ -198,16 +207,18 @@ function updateSetup(mode) {
   const album = mode === albumMode;
   const aux = mode === auxMode;
   setup.elements.namedItem('content').disabled = album || aux;
-  const artistBlind = mode === blindMode && setup.elements.namedItem('content').value === 'Artists';
-  document.querySelector('#artist-preview-label').hidden = !artistBlind;
-  artistPreviewPool.disabled = !artistBlind;
+  const hasRotation = !rotation.hidden && (rotationChips.querySelector('input:checked') ||
+    rotationPopularity.value !== 'Everybody');
+  document.querySelector('#artist-preview-label').hidden = !blind || Boolean(hasRotation);
+  artistPreviewPool.disabled = !blind || Boolean(hasRotation);
   const players = setup.elements.namedItem('players');
   players.options[0].disabled = aux;
   if (aux && players.value === '1') players.value = '2';
   updateNicknameFields();
   for (const name of ['category', 'mood', 'situation', 'popularity', 'challengeCategory']) {
     const field = setup.elements.namedItem(name);
-    const visible = name === 'challengeCategory' ? aux : !aux;
+    const customPopularity = name === 'popularity' && !rotation.hidden && rotationPopularity.value !== 'Everybody';
+    const visible = name === 'challengeCategory' ? aux : !aux && !customPopularity;
     field.disabled = !visible;
     field.closest('label').hidden = !visible;
   }
@@ -229,7 +240,8 @@ function updateSetup(mode) {
 
 function refreshBlindOptions(discography) {
   const content = setup.elements.content.value;
-  const source = discography ? (catalogOptions?.blindDiscography?.[content] ?? []) :
+  const discographies = setup.elements.mode.value === headToHeadMode ? catalogOptions?.headDiscography : catalogOptions?.blindDiscography;
+  const source = discography ? (discographies?.[content] ?? []) :
     (catalogOptions?.discographyArtists ?? []);
   const artist = artistSelect.value;
   artistSelect.replaceChildren(new Option('Choose an artist', ''), ...source.map(name => new Option(name)));
@@ -266,6 +278,15 @@ function loadCatalogOptions() {
         .filter(category => category !== challenge.options[0].value).map(category => new Option(category)));
       updateSetup(setup.elements.namedItem('mode').value);
       populateGenres(catalogOptions.genres);
+      for (const tag of catalogOptions.rotationTags) {
+        const chip = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = tag;
+        chip.append(input, textElement('span', tag));
+        rotationChips.append(chip);
+      }
+      rotationPopularity.replaceChildren(...catalogOptions.rotationPreferences.map(name => new Option(name)));
       setup.elements.headChallenge.append(...catalogOptions.headQuestions.map(({id, text}) => new Option(text, id)));
     } catch {
       if (!artistSelect.disabled) {
@@ -319,6 +340,14 @@ setup.addEventListener('submit', async (event) => {
   pendingPreview = controller;
 
   const settings = { ...Object.fromEntries(new FormData(setup)), genres };
+  if (!rotation.hidden) {
+    const tags = [...rotationChips.querySelectorAll('input:checked')].map(input => input.value);
+    if (tags.length) settings.rotationTags = tags;
+    if (rotationPopularity.value !== 'Everybody') {
+      settings.rotationPopularity = rotationPopularity.value;
+      settings.popularity = 'Balanced mix';
+    }
+  }
   if (settings.headChallenge === '') delete settings.headChallenge;
   if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge) {
     settings.blindChallenge = blindReplayChallenge;
@@ -371,8 +400,10 @@ setup.addEventListener('submit', async (event) => {
     }
     if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
-        preview.textContent = settings.previewOnly
-          ? 'Only one artist with a linked clip matches. Broaden your filters to find more artists with playback.'
+        preview.textContent = settings.rotationTags?.length || settings.rotationPopularity
+          ? 'Only one pick with playback matches this rotation. Try more styles or a broader popularity preference.'
+          : settings.previewOnly
+          ? 'Only one pick with a linked clip matches. Broaden your filters to find more picks with playback.'
           : `${settings.mode} needs at least two matches. Try broader filters.`;
         return;
       }

@@ -653,3 +653,9 @@ Run `node scripts/check-blind-genres.js Artists`, then repeat with `Songs` and `
 ### Default Blind Rankings artist playback
 
 Locally verified that the setup defaults to its playback-only artist pool. Generated 100 Chaos Mode games each for all 11 single genres, Hip-Hop/Rap plus R&B, and all genres. All 10,400 selections and reserves returned a linked first clip. This checks catalog eligibility and response data. Live YouTube playback and production were not tested.
+
+### Blind Rankings rotation and playback
+
+`node scripts/check-blind-rotation.js` tested every rotation chip and two multi-chip combinations across artists, songs, and albums with all four popularity choices. The run produced 1,790 nonempty draws and checked 9,990 selections and reserves for linked clips, genre eligibility, and in-game uniqueness. It also exercised 100 Urban / Street Rap games, saw 35 unique artists, and verified that an immediately previous draw did not repeat while alternatives existed. Jersey results included the curated New Jersey artists and excluded Bronx artists Sha EK and Sha Gz. The shared catalog and Head-to-Head checks passed.
+
+Local HTTP returned 200 for a matching rotation, 400 for an invalid chip, and 422 for an empty playback pool. Local Chrome at 390 and 1440 pixels checked that the picker appeared only with Hip-Hop/Rap, accepted a Jersey selection, and fit without horizontal overflow. YouTube oEmbed returned embed metadata for 17 curated additions. Live playback and Vercel were not tested.

@@ -71,8 +71,11 @@ app.post('/api/generate', requireJson, parseJson, (request, response) => {
 
   const result = generate(request.body);
   if (!result) {
+    if (request.body.rotationTags?.length || (request.body.rotationPopularity && request.body.rotationPopularity !== 'Everybody')) {
+      return response.status(422).json({ error: 'No picks with playback match this rotation. Try more styles, Everybody, or broader game filters.' });
+    }
     if (request.body.previewOnly) {
-      return response.status(422).json({ error: 'No artists with linked clips match these filters. Broaden your filters to find artists with playback.' });
+      return response.status(422).json({ error: 'No picks with linked clips match these filters. Broaden your filters to find picks with playback.' });
     }
     return response.status(422).json({ error: 'No catalog items match all selected filters. Try any subgenre, a broader era, or clear the mood, situation, or popularity filter.' });
   }

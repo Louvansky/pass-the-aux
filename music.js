@@ -8,10 +8,16 @@ const { challengeCategories, drawAuxChallenges } = require('./aux-battle');
 const { normalizeSongText } = require('./public/aux-ballot');
 const { makeListeningCatalog, orderListeningTracks, verified } = require('./blind-listening');
 
+const { catalog: rotationCatalog, rotationTags, preferences: rotationPreferences, validateRotation, matchesRotation } = require('./blind-rotation');
+const blindListening = makeListeningCatalog([...songs, ...rotationCatalog.Songs]);
+const blindArtists = [...artists, ...rotationCatalog.Artists];
+
 const artistsById = new Map(artists.map(artist => [artist.id, artist]));
+const blindArtistsById = new Map(blindArtists.map(artist => [artist.id, artist]));
 const albumsById = new Map(albums.map(album => [album.id, album]));
 const listening = makeListeningCatalog(songs);
-const artistsWithVideos = new Set(artists.filter(artist => listening.artistTracks(artist.id).some(verified))
+const blindAlbumsById = new Map([...albums, ...rotationCatalog.Albums].map(album => [album.id, album]));
+const artistsWithVideos = new Set(blindArtists.filter(artist => blindListening.artistTracks(artist.id).some(verified))
   .map(artist => artist.id));
 const mainTier = 'Very mainstream';
 const tiers = [mainTier, 'Low-key mainstream', 'Regional', 'Emerging', 'Underrated'];
@@ -28,10 +34,13 @@ const genreTags = [...artists, ...songs, ...albums].flatMap(genreEntries);
 const categories = {
   challengeCategories,
   blindVariants: variants,
+  rotationTags,
+  rotationPreferences: Object.keys(rotationPreferences),
   headVariants,
   headQuestions: headQuestions.map(([id, text]) => ({ id, text })),
   blindChallenges,
   blindDiscography: { Songs: [], Albums: [] },
+  headDiscography: { Songs: [], Albums: [] },
   genres,
   subgenres: Object.fromEntries(genres.map(genre => [
     genre, [...new Set(genreTags.filter(tag => genre === allGenres || tag.genre === genre)
@@ -50,11 +59,15 @@ const categories = {
   rounds: [3, 5, 7, 10],
 };
 
-for (const [content, entries] of [['Songs', songs], ['Albums', albums]]) {
+function eligibleDiscography(artistPool, releases) {
   const counts = new Map();
-  for (const entry of entries) counts.set(entry.artistId, (counts.get(entry.artistId) ?? 0) + 1);
-  categories.blindDiscography[content] = artists.filter(artist => counts.get(artist.id) >= 2)
-    .map(artist => artist.name).sort();
+  for (const entry of releases) counts.set(entry.artistId, (counts.get(entry.artistId) ?? 0) + 1);
+  return artistPool.filter(artist => counts.get(artist.id) >= 2).map(artist => artist.name).sort();
+}
+
+for (const [content, releases] of [['Songs', songs], ['Albums', albums]]) {
+  categories.headDiscography[content] = eligibleDiscography(artists, releases);
+  categories.blindDiscography[content] = eligibleDiscography(blindArtists, [...releases, ...rotationCatalog[content]]);
 }
 
 const allowedSettings = {
@@ -74,7 +87,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'rotationTags', 'rotationPopularity', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -98,6 +111,8 @@ function validateSettings(settings) {
   }
   const genreError = validateGenres(settings);
   if (genreError) return genreError;
+  const rotationError = validateRotation(settings);
+  if (rotationError) return rotationError;
   if (Object.hasOwn(settings, 'subgenre') && settings.subgenre !== 'Any subgenre' &&
       !selectedGenres(settings).some(genre => categories.subgenres[genre].includes(settings.subgenre))) {
     return 'Choose a subgenre available for the selected genres.';
@@ -130,8 +145,8 @@ function validateSettings(settings) {
     return 'Choose a supported Aux Battle challenge and 2–6 players.';
   }
   if (Object.hasOwn(settings, 'previewOnly') &&
-      (typeof settings.previewOnly !== 'boolean' || settings.mode !== 'Blind Rankings' || settings.content !== 'Artists')) {
-    return 'The video preview pool is available for Blind Rankings artists.';
+      (typeof settings.previewOnly !== 'boolean' || settings.mode !== 'Blind Rankings')) {
+    return 'The video preview pool is available for Blind Rankings.';
   }
   if (settings.mode === 'Album Rankings' && settings.content !== 'Albums') {
     return 'Album Rankings requires Albums as the content type.';
@@ -142,8 +157,8 @@ function validateSettings(settings) {
   if (blindError) return blindError;
   if (Object.hasOwn(settings, 'artist')) {
     const artists = settings.mode === 'Album Rankings' ? categories.discographyArtists :
-      settings.blindVariant === 'Discography Mode' || settings.headVariant === 'Civil War'
-        ? categories.blindDiscography[settings.content] : [];
+      settings.blindVariant === 'Discography Mode' ? categories.blindDiscography[settings.content] :
+        settings.headVariant === 'Civil War' ? categories.headDiscography[settings.content] : [];
     if (!artists?.includes(settings.artist)) return 'Choose a supported artist for this discography.';
   }
 }
@@ -265,7 +280,8 @@ function balanceGenres(candidates, membership, selected, limit, recent) {
   return draw;
 }
 
-const blindPools = Object.fromEntries(Object.entries(pools).map(([kind, entries]) => [kind, entries.map(blindEntry)]));
+const blindPools = Object.fromEntries(Object.entries(pools).map(([kind, entries]) => [kind, [...entries, ...rotationCatalog[kind].map(entry => kind === 'Artists'
+  ? { ...entry, title: entry.name, artistId: entry.id } : entry)].map(blindEntry)]));
 
 function generate(settings) {
   if (settings.challengeCategory) {
@@ -275,20 +291,28 @@ function generate(settings) {
   const situation = settings.situation ?? 'Any situation';
   const legacyTiers = { Mainstream: mainTier, 'Lesser-known': 'Low-key mainstream' };
   const popularity = legacyTiers[settings.popularity] ?? settings.popularity;
-  const balanced = popularity === 'Balanced mix';
+  const rotationTier = rotationPreferences[settings.rotationPopularity];
+  const balanced = popularity === 'Balanced mix' || Boolean(rotationTier);
   const artistRound = settings.content === 'Artists';
   const selected = selectedGenres(settings);
   const subgenre = settings.genre === 'Rap Kreyol' && (!settings.subgenre || settings.subgenre === 'Any subgenre')
     ? 'Haitian Hip-Hop' : settings.subgenre;
   const matchedGenres = new Map();
   const blind = settings.mode === 'Blind Rankings';
+  const playback = blind ? blindListening : listening;
+  const artistIndex = blind ? blindArtistsById : artistsById;
+  const narrow = blind && (settings.rotationTags?.length || rotationTier);
+  const playbackRequired = blind && (narrow || settings.previewOnly);
   const matches = (blind ? blindPools : pools)[settings.content].filter(entry => {
     const eligibleGenres = entryGenres(entry, selected, subgenre);
     if (!eligibleGenres.length) return false;
-    matchedGenres.set(entry.id, eligibleGenres);
-    const artist = artistsById.get(entry.artistId);
+    const artist = artistIndex.get(entry.artistId);
+    if (narrow && (!eligibleGenres.includes('Hip-Hop/Rap') ||
+        !matchesRotation(entry, artist, settings.rotationTags, settings.rotationPopularity))) return false;
+    if (playbackRequired && !(artistRound ? hasArtistPreview(entry) : settings.content === 'Songs'
+      ? verified(playback.withVideo(entry)) : playback.albumTracks(entry.id).some(verified))) return false;
+    matchedGenres.set(entry.id, narrow ? ['Hip-Hop/Rap'] : eligibleGenres);
     return (settings.blindVariant !== 'Hidden Gems' || hiddenTiers.includes(artist.popularity)) &&
-      (!settings.previewOnly || hasArtistPreview(entry)) &&
       (!settings.artist || artist.name === settings.artist) &&
       (blind || settings.genre !== 'Rap' || entry.rap) &&
       matchesEntryEra(entry, settings.era) &&
@@ -296,7 +320,7 @@ function generate(settings) {
       (mood === 'Any mood' || entry.moods.includes(mood)) &&
       (situation === 'Any situation' || entry.situations.includes(situation));
   }).map(entry => {
-    const artist = artistsById.get(entry.artistId);
+    const artist = artistIndex.get(entry.artistId);
     return { ...entry, artist: artist.name, popularity: artist.popularity };
   });
 
@@ -352,10 +376,10 @@ function generate(settings) {
   const draw = orderedDraw.map(entry => {
     if (!blind && !headChallenge) return entry;
     if (settings.content === 'Songs') {
-      const artwork = albumsById.get(entry.albumId)?.artwork;
-      return { ...listening.withVideo(entry), ...(artwork ? { artwork } : {}) };
+      const artwork = (blind ? blindAlbumsById : albumsById).get(entry.albumId)?.artwork;
+      return { ...playback.withVideo(entry), ...(artwork ? { artwork } : {}) };
     }
-    const tracks = artistRound ? listening.artistTracks(entry.artistId) : listening.albumTracks(entry.id);
+    const tracks = artistRound ? playback.artistTracks(entry.artistId) : playback.albumTracks(entry.id);
     const listeningTracks = orderListeningTracks(tracks, entry, settings, headChallenge ?? blindChallenge, matchesEra, shuffle);
     return { ...entry, listeningTracks, previewTrack: listeningTracks[0] };
   });

@@ -3,10 +3,12 @@
 const assert = require('node:assert/strict');
 const { categories, generate, validateSettings } = require('../music');
 const { genreNames, entryGenres } = require('../music-genres');
+const { catalog: rotationCatalog } = require('../blind-rotation');
 const overrides = require('../data/blind-genre-overrides.json');
 const catalog = {
   Artists: require('../data/artists.json'), Songs: require('../data/songs.json'), Albums: require('../data/albums.json'),
 };
+for (const content of Object.keys(catalog)) catalog[content] = [...catalog[content], ...rotationCatalog[content]];
 const base = {
   mode: 'Blind Rankings', blindVariant: 'Classic Mode', blindChallenge: 'custom', blindQuestion: 'Rank these picks',
   era: 'All Time', mood: 'Any mood', situation: 'Any situation', popularity: 'Balanced mix',

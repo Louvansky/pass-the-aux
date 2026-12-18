@@ -118,7 +118,7 @@
         <h2 id="setup-title">Game Setup</h2>
         <form id="setup">
           <label><span><i aria-hidden="true">♫</i>Content type</span><select name="content"><option>Artists</option><option>Songs</option><option>Albums</option></select></label>
-          <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Artist pool</span><select id="artist-preview-pool"><option value="videos" selected>Artists with in-game playback</option><option value="all">All matching artists (some without playback)</option></select></label>
+          <label id="artist-preview-label"><span><i aria-hidden="true">▶</i>Listening pool</span><select id="artist-preview-pool"><option value="videos" selected>Picks with in-game playback</option><option value="all">All matching picks (some without playback)</option></select></label>
           <label id="blind-sound-label"><span>Game sound effects</span><input id="blind-sound" type="checkbox"></label>
           <label hidden><span>Head-to-Head variation</span><select name="headVariant" disabled><option>King of the Hill</option><option>Civil War</option><option>Quick Fire</option><option>Cross-Genre Clash</option><option>Heavyweight Battles</option></select></label>
           <label hidden><span>Championship challenge</span><select name="headChallenge" disabled><option value="">Use ranking criterion</option><option value="custom">Custom question</option></select></label>
@@ -135,6 +135,12 @@
             <div id="genre-chips" class="genre-chips"></div>
             <p id="genre-summary" aria-live="polite">Loading genres…</p>
           </fieldset>
+          <details id="blind-rotation" class="genre-picker" hidden>
+            <summary>Narrow Your Rotation</summary>
+            <p>Choose one or more styles or scenes to play a Hip-Hop/Rap rotation with linked clips. Leave everything unselected for your regular genre mix.</p>
+            <div id="rotation-chips" class="genre-chips" role="group" aria-label="Hip-hop styles and scenes"></div>
+            <label>Popularity preference <select id="rotation-popularity"><option>Everybody</option></select></label>
+          </details>
           <label><span><i aria-hidden="true">≋</i>Subgenre</span><select name="subgenre"><option>Any subgenre</option></select></label>
           <label><span><i aria-hidden="true">▦</i>Era</span><select name="era"><option>All Time</option><option>Before 1980</option><option>80s &amp; 90s</option><option>2000s</option><option>2010s &amp; 2020s</option></select></label>
           <label hidden><span><i aria-hidden="true">♫</i>Challenge category</span><select name="challengeCategory" disabled><option>Freestyle situations</option></select></label>

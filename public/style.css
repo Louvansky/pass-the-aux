@@ -718,3 +718,7 @@ details.blind-soundtrack > summary { padding: 5px 0; }
   border-radius: 8px;
 }
 .blind-preview-unavailable p { margin: 0; color: var(--muted); }
+
+#blind-rotation summary { cursor: pointer; font-weight: 750; }
+#blind-rotation p { margin: .6rem 0; }
+#blind-rotation > label { margin-top: .75rem; }

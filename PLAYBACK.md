@@ -1,6 +1,6 @@
 # Playback coverage
 
-**1212 of 1510 artists** have at least one linked video. 298 use song-specific YouTube search fallbacks.
+**1212 of 1510 artists** have at least one linked video. 298 use song-specific YouTube search fallbacks. Blind Rankings also has a separate rotation catalog with 16 additional artists, all with linked clips. The 17 clips in that catalog returned successful YouTube embed metadata when added. The counts below cover the shared catalog.
 
 The order below is the curation priority. Hip-Hop/Rap through Haitian Kompa aim for 8–15 distinct clips for major artists and 3–6 for other artists. The other genres use 1–2 clips for less prominent artists and aim for at least three for major artists. Major means the catalog’s Very mainstream tier. The table counts artists at the lower end of their target or above.
 
