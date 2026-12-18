@@ -639,3 +639,7 @@ Local fixtures passed for melodic rap, R&B, Kompa, Afrobeats, underground rap, r
 ### Aux DNA identity poster and editorial results
 
 Local Chrome at 390 and 1440 px downloaded square 1080 × 1080 and portrait 1080 × 1920 PNGs. Each download matched the preview bytes. The phone-width fixture checked missing artwork and a long artist name. The desktop fixture checked a long signature song and verified cross-origin artwork pixels using a synthetic image. Nickname and detailed listening evidence required opt-in. Physical-phone, native sharing, and production verification remain pending.
+
+### Aux DNA final results polish
+
+Local Chrome at 390 and 1440 px checked that the taste rating circle stayed square and both text boxes cleared its inner edge. A fixture put a genre surprise in the spotlight, checked a rank-20 artist flag, and verified that technical evidence stayed collapsed. The square and portrait PNGs matched their previews byte for byte, including long names, missing artwork, and a synthetic cross-origin portrait. Physical phones and production remain unverified.

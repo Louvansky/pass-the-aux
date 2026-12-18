@@ -559,9 +559,25 @@
     return fold(label, text('strong', question.prompt), actions(...buttons), result);
   }
 
+  function plainListeningCopy(value) {
+    return value.replace(/Estimate from credited artist metadata:\s*/gi, 'Sounds like ')
+      .replace(/Catalog classification:\s*/gi, 'Sound: ')
+      .replace(/\s*\((?:credited-artist estimate|catalog track genre)\)/gi, '')
+      .replace(/genre-tagged songs|tagged picks/gi, 'songs we could place')
+      .replace(/genre-tagged weight|the weighted genre evidence|the tagged mix|tagged listening/gi, 'your genre mix')
+      .replace(/tagged mood evidence/gi, 'your mood mix')
+      .replace(/the exact credit on/gi, 'the credits for').replace(/exact song credits/gi, 'songs together')
+      .replace(/reported artist minutes/gi, 'minutes').replace(/same submitted artist chart/gi, 'same artist chart');
+  }
+
+  function listeningEvidence(value) {
+    const natural = plainListeningCopy(value);
+    return [text('p', natural), ...(natural !== value ? [fold('How we know', text('p', value))] : [])];
+  }
+
   function discoveryCard(item, interactive = false) {
     const content = node('div', 'dna-stack', text('h3', item.headline), node('strong', 'dna-discovery-stat', item.stat),
-      text('p', item.evidence), text('p', item.quip));
+      ...listeningEvidence(item.evidence), text('p', item.quip));
     const card = node('article', 'dna-discovery', text('small', item.type));
     if (interactive && item.question) {
       const question = item.question;
@@ -590,12 +606,13 @@
   function artistSurpriseCard(item) {
     const card = node('article', 'dna-discovery dna-artist-surprise',
       artTile({ title: item.name, artwork: item.artwork }),
-      node('div', 'dna-stack', text('small', item.heading), text('h3', item.name), text('p', item.reaction), text('small', item.evidence)));
+      node('div', 'dna-stack', text('small', item.heading), text('h3', item.name), text('p', item.reaction), ...listeningEvidence(item.evidence)));
     card.dataset.kind = item.kind;
     return card;
   }
 
-  function artistSurprisePanel(items) {
+  function artistSurprisePanel(items, featured) {
+    items = (items ?? []).filter(item => item.name !== featured?.name);
     if (!items?.length) return [];
     const output = node('div', 'dna-stack', artistSurpriseCard(items[0]));
     let index = 1;
@@ -731,7 +748,7 @@
     function render() {
       const insights = options.value === 'roast' && story.bits.length ? story.bits.map(item => item.lines[1]) :
         data.voices?.[options.value] ?? data.commentary;
-      stories.replaceChildren(insights.length ? list(insights) : text('p', 'Add more listening evidence to reveal specific patterns.'));
+      stories.replaceChildren(insights.length ? list(insights.map(plainListeningCopy)) : text('p', 'Add more listening evidence to reveal specific patterns.'));
     }
     options.addEventListener('change', render);
     render();
@@ -1271,7 +1288,8 @@
 
   function verdictPanel(data, editorial) {
     return node('section', 'dna-taste-verdict dna-panel', rating(data.overall), node('div', 'dna-stack',
-      text('small', 'TASTE RATING'), text('h2', editorial.ratingTitle), text('p', editorial.reaction)));
+      text('small', 'TASTE RATING'), text('h2', editorial.ratingTitle), text('p', data.overall >= 84 ? 'The aux stays with you for the next round.' :
+        data.overall == null ? 'A few more picks will give the jury something to work with.' : 'The group chat has room for an appeal.')));
   }
 
   function identityCard(record, story, editorial) {
@@ -1320,26 +1338,26 @@
       field('Roast intensity', intensity), output), actions(action('Back to profile', () => profileView(record))));
   }
 
-  function rotationFlags(story, data) {
+  function rotationFlags(story, data, featured) {
     const bits = new Map(story.bits.map(item => [item.category, item]));
     const discoveries = data.discoveries ?? [];
+    const others = (data.artistSurprises ?? []).filter(item => item.name !== featured?.name);
+    const ranked = others.find(item => item.kind === 'ranking');
+    const regional = others.find(item => item.kind === 'genre' || item.kind === 'discovery');
+    const catalog = others.find(item => item.kind === 'catalog');
     const played = discoveries.find(item => item.type === 'The Stat Nobody Expected');
-    const upset = discoveries.find(item => item.type === 'The Biggest Upset') ?? bits.get('Your chart, your rules');
-    const crossing = discoveries.find(item => item.type === 'The Artist That Snuck In') ?? bits.get('Unexpected turn');
-    const catalog = bits.get('Catalog addiction');
-    const minutes = bits.get('Artist obsession');
     const narrow = bits.get('Comfort zone');
     const flags = [
       played && ['red', 'The repeat button is filing a grievance.', played.evidence],
-      upset && ['green', 'The charts can have their opinion. You have yours.', upset.evidence],
-      crossing && ['green', 'This aux has a passport.', crossing.evidence],
+      ranked && ['green', 'The charts can have their opinion. You have yours.', ranked.evidence],
+      regional && ['green', 'You read past the headliners.', regional.evidence],
       catalog && ['green', 'You went looking for the liner notes.', catalog.evidence],
-      !played && minutes && ['red', 'Your headliner is about to ask for a residency.', minutes.evidence],
-      !crossing && narrow && data.genres[0].value >= 80 && ['red', 'The second genre is still on the waitlist.', narrow.evidence],
+      !played && narrow && data.genres[0]?.value >= 80 && ['red', 'The second genre is still on the waitlist.', narrow.evidence],
+      !catalog && !regional && bits.get('Catalog addiction') && ['green', 'One single was never going to cover it.', bits.get('Catalog addiction').evidence],
     ].filter(Boolean);
     return flags.length ? [node('div', 'dna-flag-grid', ...flags.map(([kind, headline, evidence]) => {
       const card = node('article', 'dna-rotation-flag', text('small', kind === 'red' ? '⚑ Red flag' : '✦ Green flag'),
-        text('h3', headline), text('p', evidence));
+        text('h3', headline), ...listeningEvidence(evidence));
       card.dataset.tone = kind;
       return card;
     }))] : [text('p', 'Add counted songs or ranked picks to surface more rotation habits.')];
@@ -1370,20 +1388,23 @@
       try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* Keep the active view usable. */ }
       root.classList.toggle('dna-quiet', motion.checked);
     });
-    const spotlight = data.spotlight;
+    const surprises = data.artistSurprises ?? [];
+    const spotlight = surprises.find(item => item.kind === 'genre') ?? surprises.find(item => item.kind === 'discovery') ?? surprises[0];
+    const discoveries = data.discoveries ?? [];
+    const leadDiscovery = discoveries.find(item => ['The Unexpected Carry', 'The Silent MVP', 'The Hidden Obsession'].includes(item.type)) ?? discoveries[0];
     const hero = node('header', 'dna-results-hero',
       node('div', 'dna-stack', text('small', 'AUX DNA · ' + record.profile.source), text('h1', editorial.identity),
         text('p', record.profile.nickname + (record.profile.period ? ' · ' + record.profile.period : '')),
-        text('p', editorial.reason), ...(editorial.receipts.length ? [text('strong', editorial.receipts[0])] : [])),
+        text('p', plainListeningCopy(editorial.reason))),
       ...(spotlight ? [node('div', 'dna-results-spotlight',
-        artTile(spotlight),
-        text('small', 'Rotation spotlight'), text('strong', spotlight.title))] : []));
+        artTile({ title: spotlight.name, artwork: spotlight.artwork }),
+        text('small', 'Rotation spotlight'), text('strong', spotlight.name), text('p', spotlight.reaction))] : []));
     hero.dataset.palette = editorial.theme;
     show(hero, ...(record.sample ? [text('p', 'Fictional demo profile · Listening numbers were made for this demonstration.')] : []),
       actions(action('Roast My Rotation', () => roastRoom(record), 'dna-primary'), action('Guess My Replay', () => guessReplay(record)),
         action('Aux Court', auxCourt), action('Group Aux Awards', groupRoom), action('Compare With a Friend', compareScreen)),
       node('div', 'dna-editorial-grid', verdictPanel(data, editorial), identityCard(record, story, editorial)),
-      panel('Musical red and green flags', ...rotationFlags(story, data)),
+      panel('Musical red and green flags', ...rotationFlags(story, data, spotlight)),
       quickPlay(record),
       fold('More about your listening identities', archetypes(data)),
       panel('Musical fingerprint', fingerprintView(data), AuxDNAShare.control({
@@ -1392,9 +1413,9 @@
         privateRows: (data.fingerprint?.characteristics ?? []).filter(item => item.value != null)
           .sort((a, b) => b.value - a.value).slice(0, 6).map(item => `${item.name} · ${item.value}/100 · ${item.confidence}`),
       })),
-      ...(data.discoveries?.length ? [panel('What your recap didn’t tell you', discoveryCard(data.discoveries[0]),
-        ...(data.discoveries.length > 1 ? [fold('Explore more discoveries', ...data.discoveries.slice(1).map(item => discoveryCard(item)))] : []))] : []),
-      ...artistSurprisePanel(data.artistSurprises),
+      ...(data.discoveries?.length ? [panel('What your recap didn’t tell you', discoveryCard(leadDiscovery),
+        ...(data.discoveries.length > 1 ? [fold('Explore more discoveries', ...discoveries.filter(item => item !== leadDiscovery).map(item => discoveryCard(item)))] : []))] : []),
+      ...artistSurprisePanel(data.artistSurprises, spotlight),
       panel('What stands out', personalityView(data, story)),
       ...(data.recognition?.standout.length ? [panel('Beyond the Charts',
         ...data.recognition.standout.map(item => node('article', 'dna-flag', text('strong', item.name),
@@ -1402,7 +1423,7 @@
           text('p', [item.rank ? `#${item.rank} in your submitted artist chart` : '', item.minutes != null ? `${number(item.minutes)} minutes` : '',
             item.creditCount ? `${item.creditCount} distinct track or album credits` : '',
             item.outranks.length ? 'Ahead of ' + item.outranks.join(' and ') + ' in the same recap' : ''].filter(Boolean).join(' · ')))),
-        text('small', `Recognition tiers are approximate. ${data.recognition.classifiedWeight ?? 0}% of weighted artist credits could be classified.`))] : []),
+        fold('How we know', text('p', `Recognition tiers are approximate. ${data.recognition.classifiedWeight ?? 0}% of weighted artist credits could be classified.`)))] : []),
       panel('Music taste awards', awardView(data, unlocked)),
       panel('Your Aux DNA challenges', challengeLaunch(record)),
       actions(...(record.sample ? [] : [save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),

@@ -219,3 +219,28 @@
 #aux-dna .dna-cover-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: .5rem; }
 #aux-dna .dna-cover-credits > div { min-width: 0; gap: .3rem; }
 #aux-dna .dna-cover-credits :is(.result-artwork, .dna-art-fallback) { width: 100%; height: auto; aspect-ratio: 1.4; border-radius: .6rem; object-fit: cover; }
+
+#aux-dna .dna-score {
+  width: clamp(5.75rem, 12vw, 9rem);
+  flex: 0 0 auto;
+  align-self: center;
+  justify-self: start;
+  grid-template-rows: auto auto;
+  gap: .2rem;
+  background: radial-gradient(closest-side, #181023 88%, transparent 89%), conic-gradient(#f5b5f4 var(--value), #4f3769 0);
+}
+#aux-dna .dna-score strong { font-size: clamp(1.9rem, 4.6vw, 3.25rem); line-height: 1; }
+#aux-dna .dna-score small { font-size: .58rem; line-height: 1; white-space: nowrap; }
+#aux-dna .dna-rating-stage .dna-score { justify-self: center; }
+#aux-dna .dna-results-hero { position: relative; isolation: isolate; overflow: hidden; }
+#aux-dna .dna-results-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: repeating-radial-gradient(circle at 88% 44%, transparent 0 15px, #fff5 16px 17px, transparent 18px 22px);
+  mask-image: linear-gradient(to right, transparent 38%, #000 82%);
+  opacity: .22;
+  pointer-events: none;
+}
+#aux-dna .dna-results-spotlight { padding: .65rem; border: 1px solid #ffffff26; background: #140e1a97; border-radius: 1rem; }
