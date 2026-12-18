@@ -649,3 +649,7 @@ Local Chrome at 390 and 1440 px checked that the taste rating circle stayed squa
 Local generation tested every nonempty selection of the 11 supported genres for artists, songs, and albums, across all five Blind Rankings variants. Each of the 6,141 genre and content combinations produced at least 100 eligible selections. The matrix generated 214,935 artist, 214,932 song, and 214,914 album selections with zero genre leaks or in-game duplicates. Two album variant draws had no eligible entries and returned no results. Short draws stayed within their filters. Additional checks covered aliases, Roody Roodboy's artist and release classifications, discography restrictions, popularity balancing and recent-item avoidance. No deployed test result is recorded for this change.
 
 Run `node scripts/check-blind-genres.js Artists`, then repeat with `Songs` and `Albums` for the full local matrix.
+
+### Default Blind Rankings artist playback
+
+Locally verified that the setup defaults to its playback-only artist pool. Generated 100 Chaos Mode games each for all 11 single genres, Hip-Hop/Rap plus R&B, and all genres. All 10,400 selections and reserves returned a linked first clip. This checks catalog eligibility and response data. Live YouTube playback and production were not tested.

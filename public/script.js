@@ -372,7 +372,7 @@ setup.addEventListener('submit', async (event) => {
     if (playableModes.includes(settings.mode)) {
       if (result.selections.length < 2) {
         preview.textContent = settings.previewOnly
-          ? 'Only one artist with a verified video matches. Broaden the filters or choose All matching artists.'
+          ? 'Only one artist with a linked clip matches. Broaden your filters to find more artists with playback.'
           : `${settings.mode} needs at least two matches. Try broader filters.`;
         return;
       }
