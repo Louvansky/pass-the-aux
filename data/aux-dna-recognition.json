@@ -1,24 +1,359 @@
 {
-  "Drake": ["Global Superstar"],
-  "Taylor Swift": ["Global Superstar"],
-  "Beyoncé": ["Global Superstar"],
-  "Bad Bunny": ["Global Superstar"],
-  "The Weeknd": ["Global Superstar"],
-  "Rihanna": ["Global Superstar"],
-  "Adele": ["Global Superstar"],
-  "Future": ["Major Mainstream"],
-  "Lil Baby": ["Major Mainstream"],
-  "Lil Durk": ["Major Mainstream"],
-  "YoungBoy Never Broke Again": ["Major Mainstream"],
-  "P-Square": ["Established Genre Star", "https://www.lemonde.fr/afrique/article/2024/07/19/entre-hip-hop-et-rythmes-yoruba-l-irresistible-succes-de-l-afrobeats_6252775_3212.html"],
-  "Carimi": ["Established Genre Star", "https://apnews.com/article/b2c4b29eff99984598c96c35461c1edb"],
-  "Klass": ["Established Genre Star", "https://hmimusic.com/klass-14-years-in-the-hmi-1-07-million-digital-followers-and-57-dated-concert-bookings-in-2026/"],
-  "T-Vice": ["Established Genre Star", "https://hmimusic.com/t-vice-34-years-in-the-hmi-five-years-after-majestic-and-58-dated-concert-bookings-in-2026/"],
-  "Lil Poppa": ["Dedicated Fanbase", "https://www.allmusic.com/artist/mn0003822809"],
-  "NoCap": ["Dedicated Fanbase", "https://music.apple.com/us/artist/nocap/1237732480"],
-  "Rylo Rodriguez": ["Dedicated Fanbase", "https://www.musicchartsarchive.com/albums/rylo-rodriguez/been-one"],
-  "Lil Zay Osama": ["Regional or Niche Recognition", "https://www.allmusic.com/artist/lil-zay-osama-mn0003822073/biography"],
-  "Lil Kee": ["Regional or Niche Recognition", "https://www.allmusic.com/artist/lil-kee-mn0002802082"],
-  "billy woods": ["Underground or Independent Discovery", "https://rhymesayers.com/blogs/news/backwoodz-studioz-is-now-available-through-rhymesayers"],
-  "Armand Hammer": ["Underground or Independent Discovery", "https://rhymesayers.com/blogs/news/backwoodz-studioz-is-now-available-through-rhymesayers"]
+  "Drake": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Taylor Swift": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Beyoncé": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Bad Bunny": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "The Weeknd": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Rihanna": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Adele": {
+    "tier": "Global Superstar",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Future": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial"
+  },
+  "Lil Baby": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial"
+  },
+  "Lil Durk": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial"
+  },
+  "YoungBoy Never Broke Again": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "editorial"
+  },
+  "P-Square": {
+    "tier": "Established Genre Star",
+    "source": "https://www.lemonde.fr/afrique/article/2024/07/19/entre-hip-hop-et-rythmes-yoruba-l-irresistible-succes-de-l-afrobeats_6252775_3212.html",
+    "reason": "Long-running Afropop act with standing across the Afrobeats scene",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "Carimi": {
+    "tier": "Established Genre Star",
+    "source": "https://apnews.com/article/b2c4b29eff99984598c96c35461c1edb",
+    "reason": "Established Haitian compas band with scene and diaspora recognition",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "Klass": {
+    "tier": "Established Genre Star",
+    "source": "https://hmimusic.com/klass-14-years-in-the-hmi-1-07-million-digital-followers-and-57-dated-concert-bookings-in-2026/",
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "T-Vice": {
+    "tier": "Established Genre Star",
+    "source": "https://hmimusic.com/t-vice-34-years-in-the-hmi-five-years-after-majestic-and-58-dated-concert-bookings-in-2026/",
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "Lil Poppa": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.allmusic.com/artist/mn0003822809",
+    "reason": "Jacksonville melodic rap catalog with repeat solo releases",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": "dedicated"
+  },
+  "NoCap": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://music.apple.com/us/artist/nocap/1237732480",
+    "reason": "Recurring solo albums and a dedicated Southern melodic rap audience",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": "dedicated"
+  },
+  "Rylo Rodriguez": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.musicchartsarchive.com/albums/rylo-rodriguez/been-one",
+    "reason": "Established following around his own Southern rap releases",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": "dedicated"
+  },
+  "Lil Zay Osama": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://www.allmusic.com/artist/lil-zay-osama-mn0003822073/biography",
+    "reason": "Chicago pain-music and drill recognition",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": null
+  },
+  "Lil Kee": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://www.allmusic.com/artist/lil-kee-mn0002802082",
+    "reason": "Specialized rap recognition through his own releases and label catalog",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": null
+  },
+  "billy woods": {
+    "tier": "Underground or Independent Discovery",
+    "source": "https://rhymesayers.com/blogs/news/backwoodz-studioz-is-now-available-through-rhymesayers",
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "sourced"
+  },
+  "Armand Hammer": {
+    "tier": "Underground or Independent Discovery",
+    "source": "https://rhymesayers.com/blogs/news/backwoodz-studioz-is-now-available-through-rhymesayers",
+    "reason": "Existing Aux DNA editorial classification",
+    "metadataConfidence": "sourced"
+  },
+  "Michael Jackson": {
+    "tier": "Global Superstar",
+    "source": "https://www.grammy.com/artists/michael-jackson/13202/",
+    "reason": "Global pop career across multiple decades",
+    "origin": "Gary, Indiana",
+    "scene": "Pop",
+    "metadataConfidence": "sourced",
+    "globalRecognition": "sustained worldwide mainstream"
+  },
+  "Travis Scott": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Sustained lead-artist album and singles chart presence",
+    "origin": null,
+    "scene": "Houston hip-hop",
+    "metadataConfidence": "editorial"
+  },
+  "21 Savage": {
+    "tier": "Major Mainstream",
+    "source": null,
+    "reason": "Recurring national lead-artist releases and crossover singles",
+    "origin": null,
+    "scene": "Atlanta trap",
+    "metadataConfidence": "editorial"
+  },
+  "Gunna": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/mn0002117807",
+    "reason": "Established melodic trap catalog and chart-leading projects",
+    "origin": "College Park, Georgia",
+    "scene": "Atlanta trap",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "G Herbo": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/g-herbo-mn0003507406",
+    "reason": "Prominent Chicago drill catalog with multiple top-ten albums",
+    "origin": "Chicago, Illinois",
+    "scene": "Chicago drill",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "A Boogie wit da Hoodie": {
+    "tier": "Established Genre Star",
+    "source": null,
+    "reason": "Established melodic New York rap catalog and multiple charting projects",
+    "origin": null,
+    "scene": "New York melodic rap",
+    "metadataConfidence": "editorial",
+    "genreRecognition": "established"
+  },
+  "Polo G": {
+    "tier": "Established Genre Star",
+    "source": "https://pitchfork.com/features/article/2010s-drill-rap-songs/",
+    "reason": "Established Chicago melodic drill artist with a crossover catalog",
+    "origin": null,
+    "scene": "Chicago drill",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "Chief Keef": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/chief-keef-mn0002937107",
+    "reason": "Foundational influence in Chicago drill and an enduring solo catalog",
+    "origin": "Chicago, Illinois",
+    "scene": "Chicago drill",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established",
+    "culturalInfluence": "foundational in Chicago drill"
+  },
+  "Hotboii": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.allmusic.com/artist/mn0003934738",
+    "reason": "Multiple projects established a following around his melodic Florida rap catalog",
+    "origin": "Orlando, Florida",
+    "scene": "Florida melodic rap",
+    "metadataConfidence": "sourced",
+    "fanbaseStrength": "dedicated"
+  },
+  "OMB Peezy": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://www.allmusic.com/artist/omb-peezy-mn0003625975",
+    "reason": "A catalog rooted in Southern and West Coast rap scenes",
+    "origin": "Mobile, Alabama",
+    "scene": "Southern and West Coast rap",
+    "metadataConfidence": "sourced"
+  },
+  "Babyface Ray": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/babyface-ray-mn0003404572/biography",
+    "reason": "Established Detroit rap catalog and sustained scene standing",
+    "origin": "Detroit, Michigan",
+    "scene": "Detroit rap",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "42 Dugg": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.allmusic.com/artist/42-dugg-mn0003829631",
+    "reason": "Detroit mixtape and solo catalog supports recognition beyond guest credits",
+    "origin": "Detroit, Michigan",
+    "scene": "Detroit rap",
+    "metadataConfidence": "sourced"
+  },
+  "Burna Boy": {
+    "tier": "Major Mainstream",
+    "source": "https://www.grammy.com/artists/burna-boy/251682/",
+    "reason": "Sustained Afrobeats crossover and stadium headlining in multiple markets",
+    "origin": null,
+    "scene": "Afrobeats",
+    "metadataConfidence": "sourced",
+    "globalRecognition": "documented multi-market crossover"
+  },
+  "Wizkid": {
+    "tier": "Established Genre Star",
+    "source": "https://www.grammy.com/artists/wizkid/20080/",
+    "reason": "Established Afrobeats catalog and international reach beyond one collaboration",
+    "origin": null,
+    "scene": "Afrobeats",
+    "metadataConfidence": "sourced",
+    "genreRecognition": "established"
+  },
+  "Sean Paul": {
+    "tier": "Major Mainstream",
+    "source": "https://www.fifa.com/en/articles/sean-paul",
+    "reason": "Dancehall crossover supported by multiple lead singles and albums",
+    "origin": "Jamaica",
+    "scene": "Dancehall",
+    "metadataConfidence": "sourced",
+    "commercialProminence": "documented crossover hit catalog"
+  },
+  "Pooh Shiesty": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.allmusic.com/artist/pooh-shiesty-mn0003910323",
+    "scene": "Memphis rap",
+    "reason": "Lead releases built a Memphis rap following",
+    "metadataConfidence": "sourced"
+  },
+  "Moneybagg Yo": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/moneybagg-yo-mn0003604916/biography",
+    "scene": "Memphis rap",
+    "reason": "Sustained Memphis rap catalog and crossover album success",
+    "metadataConfidence": "sourced"
+  },
+  "Kevin Gates": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/kevin-gates-mn0001036630",
+    "scene": "Baton Rouge rap",
+    "reason": "Long-running Baton Rouge mixtape catalog and multiple high-charting albums",
+    "metadataConfidence": "sourced"
+  },
+  "Lil Reese": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://pitchfork.com/features/article/2010s-drill-rap-songs/",
+    "scene": "Chicago drill",
+    "reason": "Documented role within the original Chicago drill scene",
+    "metadataConfidence": "sourced"
+  },
+  "Fredo Santana": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://pitchfork.com/features/article/2010s-drill-rap-songs/",
+    "scene": "Chicago drill",
+    "reason": "Documented standing within Chicago drill",
+    "metadataConfidence": "sourced"
+  },
+  "Foolio": {
+    "tier": "Regional or Niche Recognition",
+    "source": "https://www.complex.com/music/a/erictheyounggawd/jacksonville-rap-explosive-rise",
+    "scene": "Jacksonville rap",
+    "reason": "Documented standing within Jacksonville rap",
+    "metadataConfidence": "sourced"
+  },
+  "Yungeen Ace": {
+    "tier": "Dedicated Fanbase",
+    "source": "https://www.complex.com/music/a/erictheyounggawd/jacksonville-rap-explosive-rise",
+    "scene": "Jacksonville rap",
+    "reason": "Lead releases built an audience beyond the local Jacksonville scene",
+    "metadataConfidence": "sourced"
+  },
+  "Sheff G": {
+    "tier": "Established Genre Star",
+    "source": "https://www.allmusic.com/artist/mn0003873916",
+    "scene": "Brooklyn drill",
+    "reason": "Established Brooklyn drill catalog and role in the scene",
+    "metadataConfidence": "sourced"
+  },
+  "SZA": {
+    "tier": "Major Mainstream",
+    "source": "https://www.grammy.com/news/female-rnb-singers-essential-women-sza-aretha-franklin-mary-j-blige/",
+    "scene": "Contemporary R&B",
+    "reason": "Sustained all-genre chart and lead-album success",
+    "metadataConfidence": "sourced"
+  },
+  "Mary J. Blige": {
+    "tier": "Major Mainstream",
+    "source": "https://www.grammy.com/news/female-rnb-singers-essential-women-sza-aretha-franklin-mary-j-blige/",
+    "scene": "Hip-hop soul",
+    "reason": "Career-spanning R&B influence and crossover reach",
+    "metadataConfidence": "sourced"
+  },
+  "Usher": {
+    "tier": "Major Mainstream",
+    "source": "https://www.grammy.com/artists/usher/16167/",
+    "scene": "Contemporary R&B",
+    "reason": "Sustained lead-artist crossover catalog across multiple album cycles",
+    "metadataConfidence": "sourced"
+  }
 }

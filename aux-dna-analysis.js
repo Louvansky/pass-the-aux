@@ -31,19 +31,26 @@ const specialized = new Set(['Established Genre Star', 'Dedicated Fanbase', 'Reg
   'Emerging Artist', 'Underground or Independent Discovery']);
 const independent = 'Underground or Independent Discovery';
 
+const unknownRecognition = 'Unknown or Insufficient Metadata';
+const recognitionCache = new Map();
 function artistRecognition(name) {
   const key = canonicalArtist(name);
-  const artist = knownArtists.get(key)?.item;
-  const [curated, source] = recognition.get(key) ?? [];
-  const genre = artist?.genre;
-  const scene = genre === 'Haitian Kompa' || genre === 'Afrobeats' || genre === 'Dancehall' || genre === 'Reggae';
-  const fallback = {
-    'Very mainstream': scene ? 'Established Genre Star' : 'Major Mainstream',
-    'Low-key mainstream': scene ? 'Regional or Niche Recognition' : 'Dedicated Fanbase',
-    Underrated: 'Regional or Niche Recognition', Regional: 'Regional or Niche Recognition', Emerging: 'Emerging Artist',
-  };
-  return { name, tier: curated ?? fallback[artist?.popularity] ?? 'Unknown or Insufficient Metadata',
-    scene: artist?.subgenre ?? genre, genre, source: source ?? artist?.sourceUrl, curated: Boolean(curated) };
+  if (!recognitionCache.has(key)) {
+    const artist = knownArtists.get(key)?.item;
+    const curated = recognition.get(key);
+    const genre = artist?.genre;
+    const info = { tier: curated?.tier ?? unknownRecognition, genre,
+      origin: curated?.origin ?? null, scene: curated?.scene ?? artist?.subgenre ?? genre,
+      primaryGenres: artist ? [...new Set(genreEntries(artist).map(tag => tag.genre).filter(Boolean))] : [],
+      globalRecognition: curated?.globalRecognition ?? null, genreRecognition: curated?.genreRecognition ?? null,
+      regionalRecognition: curated?.regionalRecognition ?? null, fanbaseStrength: curated?.fanbaseStrength ?? null,
+      culturalInfluence: curated?.culturalInfluence ?? null, commercialProminence: curated?.commercialProminence ?? null,
+      metadataConfidence: curated?.metadataConfidence ?? 'unclassified', source: curated?.source, reason: curated?.reason };
+    // Keep the cache bounded to catalog and curated identities.
+    if (artist || curated) recognitionCache.set(key, info);
+    return { name, ...info };
+  }
+  return { name, ...recognitionCache.get(key) };
 }
 
 function creditsFor(row) {
@@ -80,6 +87,7 @@ function summarize(profile) {
   const regions = new Map();
   const traits = new Map();
   const tiers = new Map();
+  let unknownRecognitionWeight = 0;
   const artistGroups = new Map();
   const artistEstimates = new Map();
   const estimateBasis = rows.some(row => row.kind === 'song') ? 'song' : 'album';
@@ -166,7 +174,7 @@ function summarize(profile) {
     if (year) { dated++; add(eras, Math.floor(year / 10) * 10 + 's', weight); }
     for (const name of credits) {
       const { tier } = artistRecognition(name);
-      if (tier === 'Unknown or Insufficient Metadata') continue;
+      if (tier === unknownRecognition) { unknownRecognitionWeight += weight / credits.length; continue; }
       taggedTiers.add(row);
       add(tiers, tier, weight / credits.length);
     }
@@ -190,7 +198,7 @@ function summarize(profile) {
   Object.assign(metadataCounts, { mood: taggedMoods, traits: taggedTraits, releaseYear: dated, popularity: taggedTiers.size, regions: taggedRegions.size, styles: taggedStyles });
   return { profile, rows, artists, items, genres, moods, eras, regions, traits, tiers, artistGroups, frequency,
     frequencyKind, measure, titles, complete, resolved, taggedMoods, taggedTraits, dated, kindCounts,
-    artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles, annotated };
+    artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles, annotated, unknownRecognitionWeight };
 }
 
 function recommendations(model) {
@@ -209,9 +217,9 @@ function recommendations(model) {
   };
   return [
     best('artist', 'Similar artist', entry => !liked.has(input.normalize(entry.title)), score),
-    best('artist', 'Underrated pick', entry => entry.item.popularity === 'Underrated' && !liked.has(input.normalize(entry.title)), score),
+    best('artist', 'Independent discovery', entry => artistRecognition(entry.title).tier === independent && !liked.has(input.normalize(entry.title)), score),
     best('artist', 'Outside your usual genres', entry => !liked.has(input.normalize(entry.title)) &&
-      !genreEntries(entry.item).some(genre => topGenres.includes(genre.genre)), entry => score(entry) + Number(entry.item.popularity === 'Low-key mainstream')),
+      !genreEntries(entry.item).some(genre => topGenres.includes(genre.genre)), score),
     best('album', 'Album to explore', () => true, score),
     best('song', topMoods.length ? 'Mood match' : 'Song to explore', () => true, score),
   ].filter(Boolean).filter((item, i, entries) => entries.findIndex(entry => entry.id === item.id) === i);
@@ -237,7 +245,7 @@ function alternateUniverse(model) {
     ['The 1990s timeline', item => item.activeDecades?.includes(1990), () => 'Active in the 1990s'],
     ['The R&B timeline', item => genre !== 'R&B' && genreEntries(item).some(tag => tag.genre === 'R&B'), () => 'Catalog genre: R&B'],
     ['Across the map', item => mainRegion && item.region && normalizeRegion(item.region) !== mainRegion, item => 'Catalog region: ' + item.region],
-    ['Below the radar', item => ['Underrated', 'Regional', 'Emerging'].includes(item.popularity), item => 'Catalog tier: ' + item.popularity],
+    ['Below the radar', item => [independent, 'Regional or Niche Recognition', 'Emerging Artist'].includes(artistRecognition(item.name).tier), item => 'Aux DNA recognition: ' + artistRecognition(item.name).tier],
     ['Same sensibility, different genre', item => genre && item.genre !== genre, item => 'Outside your leading genre: ' + item.genre],
     ['The contrast pick', item => genre && item.genre !== genre && !item.moods?.includes(topMood), item => 'A change from your usual ' + genre + ' lane'],
   ];
@@ -288,15 +296,19 @@ function analyze(profile) {
   const repeated = m.rows.filter(row => row.kind !== 'artist' && creditsFor(row).some(name => m.artistGroups.get(name)?.size >= 2)).length;
   addMetric('Artist loyalty', media ? repeated / media : null,
     'Share of submitted tracks and albums featuring an artist credited on at least two distinct picks. Measures catalog return within this sample.', media, media, media);
+  const knownRecognitionWeight = total(m.tiers.values());
+  const recognitionCoverage = knownRecognitionWeight > 0 ?
+    percent(knownRecognitionWeight / (knownRecognitionWeight + m.unknownRecognitionWeight)) : 0;
+  const recognitionRows = recognitionCoverage >= 30 ? m.metadataCounts.popularity : 0;
   addMetric('Mainstream familiarity', fraction(m.tiers, key => mainstream.has(key)),
-    'Weighted share of assessed artist credits with major or global mainstream recognition.', m.metadataCounts.popularity);
+    'Weighted share of assessed artist credits with major or global mainstream recognition.', recognitionRows);
   addMetric('Dedicated fanbase appreciation', fraction(m.tiers, key => key === 'Dedicated Fanbase'),
-    'Weighted share of assessed credits with a dedicated following. This can coexist with mainstream listening.', m.metadataCounts.popularity);
+    'Weighted share of assessed credits with a dedicated following. This can coexist with mainstream listening.', recognitionRows);
   addMetric('Scene and regional appreciation', fraction(m.tiers, key => key === 'Established Genre Star' || key === 'Regional or Niche Recognition'),
-    'Weighted share of assessed credits with established genre or regional recognition.', m.metadataCounts.popularity);
+    'Weighted share of assessed credits with established genre or regional recognition.', recognitionRows);
   const verifiedIndependent = m.tiers.has(independent);
   addMetric('Underground appreciation', verifiedIndependent ? fraction(m.tiers, key => key === independent) : null,
-    'Supported underground or independent credits only. Unclassified names and scene stars do not count as underground.', m.metadataCounts.popularity);
+    'Supported underground or independent credits only. Unclassified names and scene stars do not count as underground.', recognitionRows);
   addMetric('Era diversity', evenness(m.eras), 'Evenness across decades among dated songs and albums.', m.dated);
   addMetric('Nostalgia', fraction(m.eras, decade => Number(decade.slice(0, 4)) < 2000), 'Share of dated picks released before 2000.', m.dated);
   addMetric('International rotation', evenness(m.regions), 'How evenly weighted picks span catalog regions. No home region is assumed.',
@@ -559,7 +571,9 @@ function analyze(profile) {
     metadataCounts: m.metadataCounts, frequencyTotals, artistEstimateSource: m.estimateBasis,
     overall, components: detail, metrics: hits, archetypes: options, commentary, favorites, topArtists: top, fingerprint, explanations, artistSurprises: require('./aux-dna-artist-surprises')(m.annotated, artistRecognition, canonicalArtist,
       key => knownArtists.has(key) ? record(knownArtists.get(key)).artwork : undefined),
-    discoveries: require('./aux-dna-discoveries')(m.annotated, artistRecognition, canonicalArtist), recognition: { version: 1, tiers: distribution(m.tiers), standout, verdict }, awards: earned, voices,
+    discoveries: require('./aux-dna-discoveries')(m.annotated, artistRecognition, canonicalArtist), recognition: { version: 2, tiers: distribution(m.tiers),
+      classifiedWeight: recognitionCoverage,
+      standout, verdict }, awards: earned, voices,
     spotlight: lead ? (knownArtists.has(canonicalArtist(lead)) ? record(knownArtists.get(canonicalArtist(lead))) : { title: lead }) : null,
     topArtistCards: inferred.map(([title]) => {
       const found = knownArtists.get(canonicalArtist(title));
@@ -579,6 +593,12 @@ const artistWeights = model => {
   model.artists.forEach((weight, name) => add(weights, input.normalize(name), weight));
   return share(weights);
 };
+function recognitionDistribution(model) {
+  const classified = total(model.tiers.values());
+  return model.metadataCounts.popularity >= 3 && classified >= .3 * (classified + model.unknownRecognitionWeight)
+    ? share(model.tiers) : new Map();
+}
+
 function comparison(a, b) {
   const l = artistWeights(a);
   const r = artistWeights(b);
@@ -589,8 +609,7 @@ function comparison(a, b) {
     ['Subgenres', 8, share(a.styles), share(b.styles)],
     ['Moods', 7, a.taggedMoods >= 3 ? share(a.moods) : new Map(), b.taggedMoods >= 3 ? share(b.moods) : new Map()],
     ['Eras', 5, a.dated >= 3 ? share(a.eras) : new Map(), b.dated >= 3 ? share(b.eras) : new Map()],
-    ['Popularity tiers', 5, a.metadataCounts.popularity >= 3 ? share(a.tiers) : new Map(),
-      b.metadataCounts.popularity >= 3 ? share(b.tiers) : new Map()],
+    ['Popularity tiers', 5, recognitionDistribution(a), recognitionDistribution(b)],
   ];
   const components = fields.filter(([, , left, right]) => left.size && right.size)
     .map(([name, weight, left, right]) => ({ name, weight, similarity: overlap(left, right) }));
@@ -659,4 +678,4 @@ function match(body) {
   return { matches: body.candidates.map((candidate, index) => ({ index, ...comparison(source, summarize(candidate)) }))
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.coverage - a.coverage || a.index - b.index) };
 }
-module.exports = { analyze, compare, match };
+module.exports = { artistRecognition, analyze, compare, match };

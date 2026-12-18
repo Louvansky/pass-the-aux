@@ -627,3 +627,7 @@ The local discovery fixtures passed same-period arithmetic, play-count ratios, g
 ### Aux DNA artist surprise spotlights
 
 Local API and artist spotlight fixtures passed. They covered a meaningful artist at rank 50, genre contrast, unknown recognition, separate recap periods, and the evidence requirement for deep-cut labels. Phone-width Chrome processed the six original Replay screenshots with external traffic blocked and revealed five different artists, including Lil Poppa, Lil Kee, and Yani Martelly. The original 20 artists and 99 tracks survived saving and reopening. Physical-phone and deployment checks remain pending.
+
+### Aux DNA recognition audit
+
+Local API fixtures verified all 1,510 catalog records against the Aux DNA recognition allowlist, the named tier calibrations, low-coverage suppression, and a Replay-style fixture featuring Lil Poppa at #2 and Lil Kee at #20. Artist spotlight and discovery regressions passed. Production verification is pending.

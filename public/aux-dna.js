@@ -1323,7 +1323,7 @@
           text('p', [item.rank ? `#${item.rank} in your submitted artist chart` : '', item.minutes != null ? `${number(item.minutes)} minutes` : '',
             item.creditCount ? `${item.creditCount} distinct track or album credits` : '',
             item.outranks.length ? 'Ahead of ' + item.outranks.join(' and ') + ' in the same recap' : ''].filter(Boolean).join(' · ')))),
-        text('small', 'Recognition tiers are approximate and reflect genre context.'))] : []),
+        text('small', `Recognition tiers are approximate. ${data.recognition.classifiedWeight ?? 0}% of weighted artist credits could be classified.`))] : []),
       panel('Music taste awards', awardView(data, unlocked)),
       panel('Your Aux DNA challenges', challengeLaunch(record)),
       actions(...(record.sample ? [] : [save, action('Edit profile', () => editor(structuredClone(record.profile), record.id)),
@@ -1364,7 +1364,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (Array.isArray(item.analysis.artistSurprises)) { profileView(item); return; }
+          if (item.analysis.recognition?.version === 2) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

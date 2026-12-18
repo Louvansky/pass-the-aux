@@ -172,6 +172,30 @@ async function run() {
     assert(specialist.metrics.find(item => item.name === 'Dedicated fanbase appreciation').value > 0);
     assert.equal(specialist.metrics.find(item => item.name === 'Underground appreciation').value, null);
     assert(!specialist.recognition.tiers.some(item => item.name === 'Unknown or Insufficient Metadata'));
+    const { artistRecognition } = require('../aux-dna-analysis');
+    for (const [tier, names] of [
+      ['Global Superstar', ['Drake', 'Beyoncé', 'Rihanna', 'Michael Jackson', 'Bad Bunny', 'Taylor Swift']],
+      ['Major Mainstream', ['Future', 'Lil Baby', 'Lil Durk', 'Travis Scott', '21 Savage']],
+      ['Established Genre Star', ['Gunna', 'G Herbo', 'A Boogie wit da Hoodie', 'Polo G']],
+      ['Dedicated Fanbase', ['Lil Poppa', 'NoCap', 'Rylo Rodriguez', 'Hotboii']],
+      ['Regional or Niche Recognition', ['Lil Zay Osama', 'Lil Kee', 'OMB Peezy', 'Lil Reese']],
+    ]) for (const name of names) assert.equal(artistRecognition(name).tier, tier, name);
+    const { canonicalArtist } = require('../aux-dna');
+    const curatedKeys = new Set(Object.keys(require('../data/aux-dna-recognition.json')).map(canonicalArtist));
+    for (const { name } of require('../data/artists.json')) {
+      assert.equal(artistRecognition(name).metadataConfidence === 'unclassified', !curatedKeys.has(canonicalArtist(name)), name);
+    }
+    const thinRecognition = await post('analyze', make(['Drake', 'Future', 'Lil Baby',
+      ...Array.from({ length: 20 }, (_, i) => 'Unclassified Artist ' + i)], { ranked: false }));
+    assert(thinRecognition.recognition.classifiedWeight < 30);
+    assert.equal(thinRecognition.metrics.find(item => item.name === 'Mainstream familiarity').value, null);
+    const recognitionReplay = await post('analyze', make([], { rows: [
+      ['Drake', 1, 3971], ['Lil Poppa', 2, 2775], ['Lil Durk', 4, 2178],
+      ['Lil Baby', 6, 1134], ['Future', 8, 958], ['Rylo Rodriguez', 11, 858],
+      ['Lil Zay Osama', 12, 634], ['Lil Kee', 20, 290],
+    ].map(([title, rank, minutes]) => ({ kind: 'artist', title, rank, minutes })) }));
+    assert(recognitionReplay.artistSurprises.some(item => item.name === 'Lil Poppa' && item.kind === 'ranking' && item.evidence.includes('Future')));
+    assert(recognitionReplay.artistSurprises.some(item => item.name === 'Lil Kee' && item.kind === 'discovery' && item.evidence.includes('#20')));
     const independent = await post('analyze', make(['billy woods', 'Armand Hammer', 'Nas', 'Ka', 'MF DOOM']));
     assert(independent.recognition.tiers.some(item => item.name === 'Underground or Independent Discovery'));
     const relative = make(['SZA', 'Beyoncé', 'J. Cole', 'Drake', '2Pac', 'Nas', 'Wizkid']);
