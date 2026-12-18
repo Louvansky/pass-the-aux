@@ -683,10 +683,13 @@
   function recommendations(items) {
     return items.length ? node('div', 'dna-cards', ...items.map(item => {
       const player = node('div', 'dna-audition');
+      const track = item.starter ?? item;
       return node('article', 'dna-card', ...(item.artwork ? [rankingArtwork(item)] : []),
-        node('div', '', text('small', item.reason), text('strong', item.title), ...(item.artist ? [text('p', item.artist)] : []),
-          ...((item.kind === 'song' && item.youtubeId) ? [action('Listen', () => play(item, player))] : [listeningLinkFor(item)]), player));
-    })) : text('p', 'Add catalog matches or favorite genres for relevant recommendations.');
+        node('div', '', text('small', item.lane ?? item.category ?? ''), text('strong', item.title),
+          ...(item.artist ? [text('p', item.artist)] : []), text('p', item.reason),
+          ...(item.starter ? [text('p', 'Start with “' + track.title + '”')] : []),
+          track.youtubeId ? action('Listen', () => play(track, player)) : listeningLinkFor(track), player));
+    })) : text('p', 'There isn’t enough specific listening evidence for a recommendation yet.');
   }
   function fingerprintView(data) {
     const traits = (data.fingerprint?.characteristics ?? []).filter(item => item.value !== null)
@@ -917,7 +920,7 @@
     const cards = node('div', '');
     const refresh = () => {
       const picks = Array.from({ length: Math.min(3, data.alternate.length) }, (_, i) => data.alternate[(offset + i) % data.alternate.length]);
-      cards.replaceChildren(recommendations(picks.map(item => ({ ...item, reason: item.lane + ' · ' + item.reason }))));
+      cards.replaceChildren(recommendations(picks));
     };
     refresh();
     const next = action('Explore another route', () => { offset = (offset + 3) % data.alternate.length; refresh(); });
@@ -1364,7 +1367,7 @@
       panel('Local profiles', ...(saved.length ? saved.map(item => node('article', 'dna-library-row',
         node('div', '', text('strong', item.profile.nickname), text('small', item.analysis.archetypes[0]?.name ?? item.profile.source)),
         actions(action('Open', async () => {
-          if (item.analysis.recognition?.version === 2) { profileView(item); return; }
+          if (item.analysis.recognition?.version === 2 && item.analysis.recommendationVersion === 1) { profileView(item); return; }
           const active = scene;
           try {
             const analysis = await api('analyze', analysisPayload(item.profile));

@@ -631,3 +631,7 @@ Local API and artist spotlight fixtures passed. They covered a meaningful artist
 ### Aux DNA recognition audit
 
 Local API fixtures verified all 1,510 catalog records against the Aux DNA recognition allowlist, the named tier calibrations, low-coverage suppression, and a Replay-style fixture featuring Lil Poppa at #2 and Lil Kee at #20. Artist spotlight and discovery regressions passed. Production verification is pending.
+
+### Aux DNA recommendation fit
+
+Local fixtures passed for melodic rap, R&B, Kompa, Afrobeats, underground rap, rock, and pop. They checked imported-artist exclusions, duplicate recommendations, previously heard cuts, and low-evidence suppression. The existing Aux DNA API suite passed. Phone-width Chrome processed the original six Replay images locally and returned Hunxho, Yungeen Ace, Drake’s “Fireworks,” Bryson Tiller, and Morray’s “Quicksand.” The benchmark returned Usher, Fridayy, and Jeezy in Alternate Universe. All 20 artists and 99 songs survived saving and reopening. Production and physical-phone checks remain pending.

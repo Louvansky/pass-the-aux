@@ -201,73 +201,6 @@ function summarize(profile) {
     artistEstimates, estimateBasis, metadataCounts, axisEvidence, artistChart, styles, annotated, unknownRecognitionWeight };
 }
 
-function recommendations(model) {
-  const known = new Set(model.rows.map(row => row.id));
-  const liked = new Set([...model.artists.keys()].map(input.normalize));
-  const topGenres = [...new Set([...ordered(model.genres).map(([name]) => name), ...model.profile.genres])].slice(0, 3);
-  const topMoods = ordered(model.moods).slice(0, 3).map(([name]) => name);
-  if (!topGenres.length && !topMoods.length) return [];
-  const score = entry => 4 * genreEntries(entry.item).filter(tag => topGenres.includes(tag.genre)).length +
-    3 * (entry.item.moods ?? []).filter(tag => topMoods.includes(tag)).length + Number(liked.has(input.normalize(entry.artist.name)));
-  const best = (kind, title, accept, relevance) => {
-    const entry = all.filter(entry => entry.kind === kind && !known.has(entry.item.id) && accept(entry))
-      .map(entry => ({ entry, score: relevance(entry) })).filter(row => row.score > 0)
-      .sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title))[0]?.entry;
-    return entry ? { reason: title, ...record(entry) } : null;
-  };
-  return [
-    best('artist', 'Similar artist', entry => !liked.has(input.normalize(entry.title)), score),
-    best('artist', 'Independent discovery', entry => artistRecognition(entry.title).tier === independent && !liked.has(input.normalize(entry.title)), score),
-    best('artist', 'Outside your usual genres', entry => !liked.has(input.normalize(entry.title)) &&
-      !genreEntries(entry.item).some(genre => topGenres.includes(genre.genre)), score),
-    best('album', 'Album to explore', () => true, score),
-    best('song', topMoods.length ? 'Mood match' : 'Song to explore', () => true, score),
-  ].filter(Boolean).filter((item, i, entries) => entries.findIndex(entry => entry.id === item.id) === i);
-}
-
-function alternateUniverse(model) {
-  const heard = new Set([...model.artists.keys()].map(canonicalArtist));
-  const genre = ordered(model.genres)[0]?.[0];
-  const mainRegion = ordered(model.regions)[0]?.[0];
-  const normalizeRegion = name => /\bUS$/.test(name ?? '') ? 'United States' : name;
-  const topMood = ordered(model.moods)[0]?.[0];
-  const targets = Object.keys(axes).map(key => {
-    const entries = model.axisEvidence[key];
-    return [key, entries.length >= 3 ? total(entries.map(item => item.value * item.weight)) /
-      total(entries.map(item => item.weight)) : 0];
-  }).sort((a, b) => b[1] - a[1]);
-  const strongest = targets[0]?.[1] >= .65 ? targets[0][0] : null;
-  const recurringStyle = ordered(model.styles)[0]?.[0];
-  if (!genre && !topMood && !strongest) return [];
-  const included = new Set();
-  const artists = all.filter(entry => entry.kind === 'artist' && !heard.has(canonicalArtist(entry.title)));
-  const lanes = [
-    ['The 1990s timeline', item => item.activeDecades?.includes(1990), () => 'Active in the 1990s'],
-    ['The R&B timeline', item => genre !== 'R&B' && genreEntries(item).some(tag => tag.genre === 'R&B'), () => 'Catalog genre: R&B'],
-    ['Across the map', item => mainRegion && item.region && normalizeRegion(item.region) !== mainRegion, item => 'Catalog region: ' + item.region],
-    ['Below the radar', item => [independent, 'Regional or Niche Recognition', 'Emerging Artist'].includes(artistRecognition(item.name).tier), item => 'Aux DNA recognition: ' + artistRecognition(item.name).tier],
-    ['Same sensibility, different genre', item => genre && item.genre !== genre, item => 'Outside your leading genre: ' + item.genre],
-    ['The contrast pick', item => genre && item.genre !== genre && !item.moods?.includes(topMood), item => 'A change from your usual ' + genre + ' lane'],
-  ];
-  return lanes.flatMap(([lane, eligible, label]) => {
-    const candidates = artists.filter(entry => !included.has(entry.item.id) && eligible(entry.item)).map(entry => {
-      const item = entry.item;
-      const sameMood = topMood && item.moods?.includes(topMood);
-      const sameStyle = recurringStyle && genreEntries(item).some(tag => tag.subgenre === recurringStyle);
-      const assessed = strongest ? artistEditorial.get(canonicalArtist(entry.title))?.[strongest] : null;
-      const editorialFit = assessed >= .7;
-      const score = Number(Boolean(sameMood)) * 3 + Number(Boolean(sameStyle)) * 2 + Number(editorialFit) * 4 +
-        Number(Boolean(item.genre === genre));
-      return { entry, score, fit: editorialFit ? `Editorial artist assessment: ${axes[strongest].toLowerCase()}` :
-        sameMood ? 'Shared mood tag: ' + topMood : sameStyle ? 'Shared subgenre: ' + recurringStyle : null };
-    }).sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title));
-    const pick = candidates[0];
-    if (!pick) return [];
-    included.add(pick.entry.item.id);
-    return [{ ...record(pick.entry), lane, reason: [label(pick.entry.item), pick.fit ?? 'Exploratory suggestion'].join(' · '), evidence: pick.fit ? 'Catalog connection' : 'Exploratory' }];
-  });
-}
-
 function analyze(profile) {
   const error = validateProfile(profile);
   if (error) return { error };
@@ -582,7 +515,7 @@ function analyze(profile) {
     genres: distribution(m.genres), moods: m.taggedMoods >= 3 ? distribution(m.moods) : [],
     eras: m.dated >= 3 ? distribution(m.eras) : [], unavailable,
     listening: { reportedMinutes: profile.minutes, reportedPlays: profile.plays, frequencyField: m.measure, frequencyCategory: m.frequencyKind },
-    recommendations: recommendations(m), alternate: alternateUniverse(m) };
+    recommendationVersion: 1, ...require('./aux-dna-recommendations')(m, artistRecognition) };
 }
 
 const compatibilityLabel = score => score >= 96 ? 'Musical Soulmates' : score >= 85 ? 'Certified Aux Partners' :

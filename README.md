@@ -308,3 +308,5 @@ Aux DNA recognition categories are approximate editorial labels, independent of 
 Aux DNA’s discovery engine compares ranked songs, credited artists, and listening counts within each recap. The reveal picks its strongest discoveries and can turn a verified comparison into an optional guess. Open **Explore more discoveries** in the full profile to see the rest. Estimated genre labels are marked, and comparisons requiring track hit status are omitted when the catalog has no verified hit metadata.
 
 Aux DNA’s artist surprise spotlights scan the full import for chart upsets, niche discoveries, genre crossover, repeated credits, and listening loyalty. Additional cards can be revealed in the full profile. Only track metadata with explicit supporting evidence can earn a deep-cut label.
+
+Aux DNA recommendations use curated scene and sound connections weighted by imported artist minutes, song plays, ranks, and credits. Starter tracks come from catalog records or sourced Aux DNA entries. Alternate Universe explores a decade or style only when an imported artist provides a specific connection.

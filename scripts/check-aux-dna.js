@@ -215,7 +215,7 @@ async function run() {
       ({ ...profile, rows: [...profile.rows, albumRow] })) });
     assert.equal(albumPair.components.find(item => item.name === 'Albums').similarity, 100);
     assert(albumPair.sharedAlbums[0].includes(albumRow.title));
-    assert(analysis.alternate.length >= 3);
+    assert(analysis.alternate.length <= 5);
     assert(analysis.alternate.every(item => item.id && item.lane && item.reason && !rotation.rows.some(row => row.title === item.title)));
     const sorted = await post('match', { profile: rotation, candidates: [other, relative, rotation] });
     assert.deepEqual(sorted.matches.map(item => item.index), [2, 1, 0]);
