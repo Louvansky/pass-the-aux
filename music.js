@@ -1,5 +1,5 @@
 const { championshipDraw, championshipQuestion, crossGenreDraw, validateHeadSettings, variants: headVariants, questions: headQuestions } = require('./head-to-head');
-const { genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
+const { blindGenre, genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
 const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
 const artists = require('./data/artists.json');
 const songs = require('./data/songs.json');
@@ -16,6 +16,14 @@ const artistsWithVideos = new Set(artists.filter(artist => listening.artistTrack
 const mainTier = 'Very mainstream';
 const tiers = [mainTier, 'Low-key mainstream', 'Regional', 'Emerging', 'Underrated'];
 const genres = [...genreNames, allGenres];
+const blindGenreOverrides = require('./data/blind-genre-overrides.json');
+function blindEntry(entry) {
+  const override = blindGenreOverrides[entry.id];
+  const tags = genreEntries(override ?? entry).map(tag => ({ ...tag, genre: blindGenre(tag.genre) })).filter(tag => tag.genre);
+  if (!tags.length) return { ...entry, genre: null, subgenre: null, otherGenres: [] };
+  const [primary, ...otherGenres] = tags;
+  return { ...entry, ...primary, otherGenres };
+}
 const genreTags = [...artists, ...songs, ...albums].flatMap(genreEntries);
 const categories = {
   challengeCategories,
@@ -257,6 +265,8 @@ function balanceGenres(candidates, membership, selected, limit, recent) {
   return draw;
 }
 
+const blindPools = Object.fromEntries(Object.entries(pools).map(([kind, entries]) => [kind, entries.map(blindEntry)]));
+
 function generate(settings) {
   if (settings.challengeCategory) {
     return { settings, selections: [], challenges: drawAuxChallenges(settings, shuffle) };
@@ -271,7 +281,8 @@ function generate(settings) {
   const subgenre = settings.genre === 'Rap Kreyol' && (!settings.subgenre || settings.subgenre === 'Any subgenre')
     ? 'Haitian Hip-Hop' : settings.subgenre;
   const matchedGenres = new Map();
-  const matches = pools[settings.content].filter(entry => {
+  const blind = settings.mode === 'Blind Rankings';
+  const matches = (blind ? blindPools : pools)[settings.content].filter(entry => {
     const eligibleGenres = entryGenres(entry, selected, subgenre);
     if (!eligibleGenres.length) return false;
     matchedGenres.set(entry.id, eligibleGenres);
@@ -279,7 +290,7 @@ function generate(settings) {
     return (settings.blindVariant !== 'Hidden Gems' || hiddenTiers.includes(artist.popularity)) &&
       (!settings.previewOnly || hasArtistPreview(entry)) &&
       (!settings.artist || artist.name === settings.artist) &&
-      (settings.genre !== 'Rap' || entry.rap) &&
+      (blind || settings.genre !== 'Rap' || entry.rap) &&
       matchesEntryEra(entry, settings.era) &&
       (balanced || artist.popularity === popularity) &&
       (mood === 'Any mood' || entry.moods.includes(mood)) &&
@@ -304,7 +315,6 @@ function generate(settings) {
   const fresh = uniqueEntries(matches.filter(entry => !recent.has(entry.id)));
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
   const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
-  const blind = settings.mode === 'Blind Rankings';
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
   const headChallenge = settings.mode === 'Head-to-Head' ? championshipQuestion(settings) : null;
   const context = headChallenge ?? (blindChallenge && { ...blindChallenge, criterion: blindChallenge.criterion ??

@@ -100,11 +100,11 @@ const crossover = bridged.otherGenres[0];
 assert.ok(entryGenres(bridged, [crossover.genre], crossover.subgenre).length);
 assert.ok(!entryGenres(bridged, [bridged.genre], crossover.subgenre).length || bridged.subgenre === crossover.subgenre);
 const narrow = draw({ genres: ['Hip-Hop/Rap', 'Jazz'], subgenre: 'Haitian Hip-Hop', era: '2010s & 2020s' }).selections;
-assert.ok(narrow.every(entry => entry.subgenre === 'Haitian Hip-Hop' && entry.activeDecades.some(decade => decade >= 2010)));
+assert.ok(narrow.every(entry => entryGenres(entry, ['Hip-Hop/Rap'], 'Haitian Hip-Hop').length && entry.activeDecades.some(decade => decade >= 2010)));
 const legacy = draw({ genre: 'Hip-Hop' });
 assert.ok(legacy.selections.every(entry => entryGenres(entry, ['Hip-Hop/Rap']).length));
 assert.ok(draw({ genre: 'All genres' }).selections.length);
-for (const patch of [{ genres: [] }, { genres: ['Jazz', 'Jazz'] }, { genres: ['Rap'] }, { genres: 'Jazz' },
+for (const patch of [{ genres: [] }, { genres: ['Jazz', 'Jazz'] }, { genres: ['Unknown genre'] }, { genres: 'Jazz' },
   { genres: ['Jazz'], genre: 'Jazz' }, { genres: ['Jazz'], subgenre: 'Haitian Hip-Hop' }]) {
   assert.ok(validateSettings({ ...base, ...patch }), JSON.stringify(patch));
 }
