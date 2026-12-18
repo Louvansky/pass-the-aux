@@ -243,8 +243,10 @@ function updateSetup(mode) {
 
 function refreshBlindSessions() {
   const content = setup.elements.content.value;
-  const eligible = setup.elements.mode.value === blindMode &&
-    ['Artists', 'Songs'].includes(content) && setup.elements.blindVariant.value !== 'Discography Mode';
+  const mode = setup.elements.mode.value;
+  const eligible = ['Artists', 'Songs'].includes(content) && (mode === blindMode
+    ? setup.elements.blindVariant.value !== 'Discography Mode'
+    : mode === headToHeadMode && setup.elements.headVariant.value !== 'Cross-Genre Clash');
   blindSessionProfiles = eligible ? savedBlindRotations(content) : [];
   const selected = blindSessionPool.value;
   const experienceOptions = content === 'Artists' ? (catalogOptions?.blindExperiences ?? [])
@@ -818,9 +820,13 @@ function renderMatchup() {
   progress.value = pick + 1;
   progress.setAttribute('aria-label', 'Matchup progress');
   const streak = history.length - history.findLastIndex(round => round.winner?.id !== incumbent.id) - 1;
-  const commentary = streak
-    ? `${incumbent.title} has won ${streak} straight. Can ${challenger.title} take the crown?`
-    : pick ? `${challenger.title} is next up against ${incumbent.title}.` : `${incumbent.title} and ${challenger.title} open the championship.`;
+  const previous = history.at(-1);
+  const commentary = streak >= 2
+    ? `${incumbent.title} has won ${streak} straight. Next up: ${challenger.title}.`
+    : finale ? `${incumbent.title} made it to the final. ${challenger.title} has one vote to take the title.`
+      : !pick ? `${incumbent.title} and ${challenger.title} open the championship.`
+        : previous?.winner?.id === previous?.challenger.id
+          ? `${incumbent.title} just took the seat. Now comes the first defense.` : '';
   const reaction = textElement('p', commentary);
   reaction.setAttribute('role', 'status');
   const board = document.createElement('div');
@@ -854,8 +860,9 @@ function renderMatchup() {
       const overthrown = winner.id === challenger.id && streak >= 5;
       reaction.textContent = overthrown ? `${headItemLabel(winner)} just ended a ${streak}-win run.`
         : rivalry ? `This rivalry is getting personal. ${headItemLabel(winner)} takes this one.`
-          : pick === 0 ? `${headItemLabel(loser)} is already headed home. ${headItemLabel(winner)} moves on.`
-            : `${headItemLabel(winner)} takes matchup ${pick + 1}.`;
+          : finale ? `${headItemLabel(winner)} takes the title over ${headItemLabel(loser)}.`
+            : pick === 0 ? `${headItemLabel(loser)} is already headed home. ${headItemLabel(winner)} moves on.`
+              : winner.id === challenger.id ? `New champion. ${headItemLabel(winner)} sends ${headItemLabel(loser)} home.` : '';
     }
     history.push({ incumbent, challenger, winner, loser, decisionMs: winner ? decisionMs : undefined, rivalry });
     game.pick++;
@@ -914,7 +921,7 @@ function renderMatchup() {
   if (quick) arena.prepend(clock, skip);
   if (rivalry) arena.insertBefore(rivalryCard(series, incumbent, challenger), board);
   arena.append(listening.dock);
-  showGameContent(`${game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
+  showGameContent(`${game.session?.label ?? game.headVariant} · ${game.names[player]} · Matchup ${pick + 1} of ${total}`,
     arena, gameButton('Return Home', returnHome));
   decision = createDecisionClock(() => performance.now(), !document.hidden);
   document.addEventListener('visibilitychange', syncDecision);

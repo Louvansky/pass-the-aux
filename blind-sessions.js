@@ -18,7 +18,8 @@ const experiences = [
 const byId = new Map(experiences.map(experience => [experience.id, experience]));
 function validateSession(settings) {
   if (!Object.hasOwn(settings, 'blindExperience') && !Object.hasOwn(settings, 'blindRotationIds')) return;
-  if (settings.mode !== 'Blind Rankings') return 'Session pools are available for Blind Rankings.';
+  if (!['Blind Rankings', 'Head-to-Head'].includes(settings.mode)) return 'Session pools require Blind Rankings or Head-to-Head.';
+  if (settings.headVariant === 'Cross-Genre Clash') return 'Cross-Genre Clash uses its own genre-balanced card.';
   if (Object.hasOwn(settings, 'blindExperience')) {
     const experience = byId.get(settings.blindExperience);
     if (!experience || settings.content !== 'Artists' ||

@@ -303,13 +303,15 @@ function generate(settings) {
     ? 'Haitian Hip-Hop' : settings.subgenre;
   const matchedGenres = new Map();
   const blind = settings.mode === 'Blind Rankings';
-  const playback = blind ? blindListening : listening;
-  const artistIndex = blind ? blindArtistsById : artistsById;
+  const head = settings.mode === 'Head-to-Head';
+  const experience = blind || head ? blindExperiences.get(settings.blindExperience) : undefined;
+  const sessionCatalog = blind || Boolean(head && experience);
+  const playback = sessionCatalog ? blindListening : listening;
+  const artistIndex = sessionCatalog ? blindArtistsById : artistsById;
   const narrow = blind && (settings.rotationTags?.length || rotationTier);
-  const experience = blind ? blindExperiences.get(settings.blindExperience) : undefined;
   const personalIds = settings.blindRotationIds && new Set(settings.blindRotationIds);
-  const playbackRequired = blind && (narrow || experience || settings.previewOnly);
-  const matches = (blind ? blindPools : pools)[settings.content].filter(entry => {
+  const playbackRequired = experience || (blind && (narrow || settings.previewOnly));
+  const matches = (sessionCatalog ? blindPools : pools)[settings.content].filter(entry => {
     const eligibleGenres = entryGenres(entry, selected, subgenre).filter(genre => !experience || experience.genres.includes(genre));
     if (!eligibleGenres.length) return false;
     const artist = artistIndex.get(entry.artistId);
@@ -321,7 +323,7 @@ function generate(settings) {
     matchedGenres.set(entry.id, narrow ? ['Hip-Hop/Rap'] : eligibleGenres);
     return (settings.blindVariant !== 'Hidden Gems' || hiddenTiers.includes(artist.popularity)) &&
       (!settings.artist || artist.name === settings.artist) &&
-      (blind || settings.genre !== 'Rap' || entry.rap) &&
+      (sessionCatalog || settings.genre !== 'Rap' || entry.rap) &&
       matchesEntryEra(entry, settings.era) &&
       (balanced || artist.popularity === popularity) &&
       (mood === 'Any mood' || entry.moods.includes(mood)) &&
@@ -349,13 +351,14 @@ function generate(settings) {
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
   const sessionQuestion = experience && (!settings.blindChallenge || settings.blindChallenge === 'random')
     ? { ...blindChallenge, text: experience.question } : blindChallenge;
-  const headChallenge = settings.mode === 'Head-to-Head' ? championshipQuestion(settings) : null;
+  const headChallenge = head ? championshipQuestion(settings) : null;
+  if (headChallenge && experience && !settings.headChallenge) headChallenge.text = experience.question;
   const context = headChallenge ?? (blindChallenge && { ...blindChallenge, criterion: blindChallenge.criterion ??
     (['Best overall', 'Overall quality'].includes(settings.category) ? undefined : settings.category) });
   const hasContext = context && (context.mood || context.criterion || context.popularity);
   const relevance = hasContext ? new Map(matches.map(entry => [entry.id,
-    challengeRelevance(entry, context, artistRound ? listening.artistTracks(entry.artistId) :
-      settings.content === 'Albums' ? listening.albumTracks(entry.id) : []),
+    challengeRelevance(entry, context, artistRound ? playback.artistTracks(entry.artistId) :
+      settings.content === 'Albums' ? playback.albumTracks(entry.id) : []),
   ])) : null;
   const score = relevance ? entry => relevance.get(entry.id) : undefined;
   const orderSingleGenre = pool => {

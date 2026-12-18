@@ -49,6 +49,9 @@ const questions = [
   ['story', 'Who has better storytelling?', { criterion: 'Storytelling' }],
   ['influence', 'Who has greater influence?', {}],
   ['late-night', 'Who has better late-night music?', { mood: 'Late-night drive' }],
+  ['vault', 'Whose unreleased vault would you open first?', {}],
+  ['consistent', 'Whose run would you defend across three projects?', { criterion: 'Replay value' }],
+  ['hitmaker', 'Who could drop tonight and own the aux tomorrow?', {}],
   ['replay', 'Who has better replay value?', { criterion: 'Replay value' }],
 ];
 

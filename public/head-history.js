@@ -121,7 +121,7 @@ function renderHeadResults(game, selected = 0) {
   const stage = document.createElement('div');
   const status = textElement('p', game.championshipSaved ? 'Championship saved on this device.' : 'This device could not save this championship.');
   status.setAttribute('role', 'status');
-  main.append(textElement('p', `${game.headVariant} · ${game.challenge}`));
+  main.append(textElement('p', `${game.session?.label ?? game.headVariant} · ${game.challenge}`));
   let viewed = 0;
   function show(index) {
     viewed = index;
@@ -129,6 +129,7 @@ function renderHeadResults(game, selected = 0) {
     stage.replaceChildren(championshipResult(game.histories[index], result, game.names[index], record.players[index].unlocked, readChampionships().trophies[record.players[index].key] ?? []));
     if (record.players[index].postgameUnsaved) stage.append(textElement('p', 'Postgame choices are available for this session only.'));
     if (result.champion) {
+      stage.append(headSessionDebrief(game, record, index, result, status));
       stage.append(championshipReflection(game, record, index, result, () => renderHeadResults(game, viewed)));
       stage.append(championshipShare(game, result, game.names[index], status));
     }
@@ -142,16 +143,36 @@ function renderHeadResults(game, selected = 0) {
     const comparison = document.createElement('section');
     const list = document.createElement('ul');
     outcomes.forEach((result, i) => list.append(textElement('li', `${game.names[i]} · ${result.champion?.title ?? 'No champion'} · Longest streak ${result.longest}`)));
-    const details = textElement('p', '');
+    const details = document.createElement('div');
     details.setAttribute('aria-live', 'polite');
     const pairs = game.names.flatMap((name, a) => game.names.slice(a + 1).map((other, offset) =>
       [`${a}:${a + offset + 1}`, `${name} and ${other}`]));
     const compare = value => {
       const [a, b] = value.split(':').map(Number);
-      const result = matchupAgreement(game.histories[a], game.histories[b]);
-      const text = result.total < 2 ? `Insufficient comparable matchups (${result.total}). Both players must decide on the same pair at least twice.`
-        : `${Math.round(100 * result.agreed / result.total)}% agreement · ${result.agreed} of ${result.total} identical pairs.`;
-      details.textContent = text + (result.shared.length ? ` Shared preferences: ${[...new Set(result.shared.map(headItemLabel))].join(', ')}.` : '');
+      const debates = headDebate(game.histories[a], game.histories[b]);
+      const shared = debates.filter(round => round.agreed);
+      const splits = debates.filter(round => !round.agreed);
+      details.replaceChildren(textElement('p', debates.length
+        ? `${shared.length} of ${debates.length} shared matchups went the same way.${debates.length >= 2 ? ` ${Math.round(100 * shared.length / debates.length)}% agreement.` : ''}`
+        : 'These runs took different paths and had no pair both players decided.'),
+        ...splits.map(({ first, second }) => textElement('p',
+          `Split decision · ${game.names[a]} picked ${headItemLabel(first.winner)} · ${game.names[b]} picked ${headItemLabel(second.winner)}`)),
+        ...shared.map(({ first }) => textElement('p',
+          `Both picked ${headItemLabel(first.winner)} over ${headItemLabel(first.incumbent.id === first.winner.id ? first.challenger : first.incumbent)}`)));
+      const cards = document.createElement('div');
+      cards.className = 'blind-results compatibility-rankings';
+      for (const index of [a, b]) {
+        const column = document.createElement('div');
+        const rounds = document.createElement('ol');
+        for (const round of game.histories[index]) {
+          rounds.append(textElement('li', round.winner
+            ? `${headItemLabel(round.winner)} over ${headItemLabel(round.loser)}`
+            : `${headItemLabel(round.incumbent)} vs. ${headItemLabel(round.challenger)} · skipped`));
+        }
+        column.append(textElement('h4', game.names[index]), rounds);
+        cards.append(column);
+      }
+      details.append(cards);
     };
     comparison.className = 'head-breakdown-compare';
     comparison.append(textElement('h3', 'Shared-device comparison'), list,
