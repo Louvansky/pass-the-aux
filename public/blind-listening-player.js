@@ -42,13 +42,14 @@ function blindSoundtrack(item, turn, tracks, duration, remember, content = game?
   const retry = gameButton('Retry Preview', () => {
     state.failed.clear();
     state.seen.clear();
-    if (!hasYouTubeVideo(state.track)) state.track = playable[0];
+    playbackError = undefined;
+    state.track = playable[0];
     update();
     play();
     frame?.focus({ preventScroll: true });
   });
-  unavailable.append(textElement('strong', 'Preview unavailable'),
-    textElement('p', 'YouTube couldn’t play these clips here. You can retry or keep ranking.'), retry);
+  const unavailableReason = textElement('p', '');
+  unavailable.append(textElement('strong', 'Preview unavailable'), unavailableReason, retry);
   preview.append(unavailable);
   const metadata = document.createElement('div');
   metadata.className = 'blind-track-meta';
@@ -90,7 +91,7 @@ function blindSoundtrack(item, turn, tracks, duration, remember, content = game?
 
   let frame;
   let player;
-  let ready = false;
+  let playbackError;
   let observer;
 
   function stop() {
@@ -98,7 +99,6 @@ function blindSoundtrack(item, turn, tracks, duration, remember, content = game?
     player?.destroy();
     frame?.remove();
     frame = player = undefined;
-    ready = false;
   }
 
   function update() {
@@ -109,6 +109,11 @@ function blindSoundtrack(item, turn, tracks, duration, remember, content = game?
     metadata.hidden = !track;
     preview.hidden = !inline && !exhausted;
     unavailable.hidden = !exhausted;
+    if (exhausted) {
+      unavailableReason.textContent = playbackError === 153
+        ? 'YouTube could not identify this site in the player. You can open the clip on YouTube or keep ranking.'
+        : 'YouTube could not play the linked clips here. You can retry, open the clip on YouTube, or keep ranking.';
+    }
     title.textContent = track?.title ?? '';
     artist.textContent = track?.artist ?? '';
     if (hasYouTubeVideo(track)) {
@@ -160,49 +165,50 @@ function blindSoundtrack(item, turn, tracks, duration, remember, content = game?
     if (panel.open) play();
   }
 
-  function play() {
+  function play(fromBeginning = false) {
     if (!panel.isConnected || !panel.open || !available().length) return;
+    stop();
     const track = state.track;
     state.seen.add(track.youtubeId);
-    remember(track);
-    const start = Number.isSafeInteger(track.youtubeStart) && track.youtubeStart >= 0 ? track.youtubeStart : 45;
-    const options = { videoId: track.youtubeId, startSeconds: start };
+    if (!fromBeginning) remember(track);
+    const start = fromBeginning ? 0 :
+      Number.isSafeInteger(track.youtubeStart) && track.youtubeStart >= 0 ? track.youtubeStart : 45;
     const params = new URLSearchParams({
       autoplay: '1', playsinline: '1', enablejsapi: '1', origin: location.origin, start: String(start),
     });
-    if (duration) {
-      options.endSeconds = start + duration;
-      params.set('end', String(options.endSeconds));
-    }
-    if (!frame) {
-      frame = document.createElement('iframe');
-      frame.allow = 'autoplay; fullscreen; encrypted-media';
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      preview.append(frame);
-      const activeFrame = frame;
-      loadBlindYouTube().then(api => {
-        if (!api || frame !== activeFrame || !panel.isConnected || !panel.open) return;
-        player = new api.Player(activeFrame, { events: {
-          onReady: () => { if (frame === activeFrame) ready = true; },
-          onStateChange: event => {
-            if (frame === activeFrame && event.data === 1) feedback.textContent = '';
-          },
-          onAutoplayBlocked: () => {
-            if (frame === activeFrame) feedback.textContent = 'Autoplay was blocked. Tap play in the video.';
-          },
-          onError: () => {
-            if (frame !== activeFrame || !panel.isConnected || !panel.open) return;
-            state.failed.add(state.track.youtubeId);
-            nextTrack();
-            if (!unavailable.hidden) return;
-            feedback.textContent = 'That clip was unavailable. Trying another preview…';
-          },
-        } });
-      });
-    }
-    frame.title = `YouTube preview for ${track.title} — ${track.artist}`;
-    if (ready) player.loadVideoById(options);
-    else frame.src = `https://www.youtube-nocookie.com/embed/${track.youtubeId}?${params}`;
+    if (duration) params.set('end', String(start + duration));
+    frame = document.createElement('iframe');
+    const activeFrame = frame;
+    activeFrame.allow = 'autoplay; fullscreen; encrypted-media';
+    activeFrame.referrerPolicy = 'strict-origin-when-cross-origin';
+    activeFrame.title = `YouTube preview for ${track.title} — ${track.artist}`;
+    activeFrame.src = `https://www.youtube-nocookie.com/embed/${track.youtubeId}?${params}`;
+    preview.append(activeFrame);
+
+    const isActive = () => frame === activeFrame && panel.isConnected && panel.open;
+    loadBlindYouTube().then(api => {
+      if (!api || !isActive()) return;
+      player = new api.Player(activeFrame, { events: {
+        onStateChange: event => {
+          if (isActive() && event.data === 1) feedback.textContent = '';
+        },
+        onAutoplayBlocked: () => {
+          if (isActive()) feedback.textContent = 'Autoplay was blocked. Tap play in the video.';
+        },
+        onError: event => {
+          if (!isActive()) return;
+          if (event.data === 5 && start > 0) {
+            feedback.textContent = 'Retrying this clip from the beginning…';
+            play(true);
+            return;
+          }
+          playbackError = event.data;
+          state.failed.add(track.youtubeId);
+          nextTrack();
+          if (unavailable.hidden) feedback.textContent = 'That clip was unavailable. Trying another preview…';
+        },
+      } });
+    });
   }
 
   function observe() {
