@@ -204,7 +204,9 @@
 #aux-dna .dna-taste-verdict { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(1rem, 4vw, 2rem); background: #221914; border-color: #9a7251; }
 #aux-dna .dna-taste-verdict h2 { font: 800 clamp(1.6rem, 4vw, 3rem)/1.05 Georgia, serif; color: #ffe0a4; }
 #aux-dna .dna-flag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
-#aux-dna .dna-rotation-flag { display: grid; gap: .6rem; padding: 1rem; border-top: 3px solid #f28a9d; background: #331d29; border-radius: .5rem; }
+#aux-dna .dna-rotation-flag { display: grid; align-content: start; gap: .5rem; padding: 1rem; border-top: 3px solid #f28a9d; background: #331d29; border-radius: .5rem; }
+#aux-dna .dna-rotation-flag .dna-flag-evidence { padding: .2rem .45rem; font-size: .8rem; }
+#aux-dna .dna-rotation-flag .dna-flag-evidence p { margin-top: .35rem; }
 #aux-dna .dna-rotation-flag small { color: #ffc0cc; }
 #aux-dna .dna-rotation-flag[data-tone="green"] { border-color: #7ed5ac; background: #172e29; }
 #aux-dna .dna-rotation-flag[data-tone="green"] small { color: #abf4ca; }

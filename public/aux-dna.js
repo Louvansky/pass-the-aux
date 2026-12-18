@@ -1348,16 +1348,21 @@
     const played = discoveries.find(item => item.type === 'The Stat Nobody Expected');
     const narrow = bits.get('Comfort zone');
     const flags = [
-      played && ['red', 'The repeat button is filing a grievance.', played.evidence],
-      ranked && ['green', 'The charts can have their opinion. You have yours.', ranked.evidence],
-      regional && ['green', 'You read past the headliners.', regional.evidence],
-      catalog && ['green', 'You went looking for the liner notes.', catalog.evidence],
-      !played && narrow && data.genres[0]?.value >= 80 && ['red', 'The second genre is still on the waitlist.', narrow.evidence],
-      !catalog && !regional && bits.get('Catalog addiction') && ['green', 'One single was never going to cover it.', bits.get('Catalog addiction').evidence],
+      played && ['red', 'The repeat button is filing a grievance.', played],
+      ranked && ['green', 'The charts can have their opinion. You have yours.', ranked, 'You stand on your picks.'],
+      regional && ['green', 'You read past the headliners.', regional, 'That’s a name worth staying for.'],
+      catalog && ['green', 'You went looking for the liner notes.', catalog, 'One single was never going to cover it.'],
+      !played && narrow && data.genres[0]?.value >= 80 && ['red', 'The second genre is still on the waitlist.', narrow],
+      !catalog && !regional && bits.get('Catalog addiction') && ['green', 'One single was never going to cover it.', bits.get('Catalog addiction')],
     ].filter(Boolean);
-    return flags.length ? [node('div', 'dna-flag-grid', ...flags.map(([kind, headline, evidence]) => {
+    return flags.length ? [node('div', 'dna-flag-grid', ...flags.map(([kind, headline, item, reaction]) => {
+      const visible = plainListeningCopy(item.evidence);
+      const alreadyNamed = item.name && input.normalize(visible).startsWith(input.normalize(item.name) + ' ');
+      const description = [item.name && !alreadyNamed ? item.name + ' — ' + visible : visible, reaction].filter(Boolean).join(' ');
+      const detail = visible !== item.evidence ? fold('How we know', text('p', item.evidence)) : null;
+      detail?.classList.add('dna-flag-evidence');
       const card = node('article', 'dna-rotation-flag', text('small', kind === 'red' ? '⚑ Red flag' : '✦ Green flag'),
-        text('h3', headline), ...listeningEvidence(evidence));
+        text('h3', headline), text('p', description), ...(detail ? [detail] : []));
       card.dataset.tone = kind;
       return card;
     }))] : [text('p', 'Add counted songs or ranked picks to surface more rotation habits.')];
