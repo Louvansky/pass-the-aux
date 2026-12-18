@@ -635,3 +635,7 @@ Local API fixtures verified all 1,510 catalog records against the Aux DNA recogn
 ### Aux DNA recommendation fit
 
 Local fixtures passed for melodic rap, R&B, Kompa, Afrobeats, underground rap, rock, and pop. They checked imported-artist exclusions, duplicate recommendations, previously heard cuts, and low-evidence suppression. The existing Aux DNA API suite passed. Phone-width Chrome processed the original six Replay images locally and returned Hunxho, Yungeen Ace, Drake’s “Fireworks,” Bryson Tiller, and Morray’s “Quicksand.” The benchmark returned Usher, Fridayy, and Jeezy in Alternate Universe. All 20 artists and 99 songs survived saving and reopening. Production and physical-phone checks remain pending.
+
+### Aux DNA identity poster and editorial results
+
+Local Chrome at 390 and 1440 px downloaded square 1080 × 1080 and portrait 1080 × 1920 PNGs. Each download matched the preview bytes. The phone-width fixture checked missing artwork and a long artist name. The desktop fixture checked a long signature song and verified cross-origin artwork pixels using a synthetic image. Nickname and detailed listening evidence required opt-in. Physical-phone, native sharing, and production verification remain pending.

@@ -619,6 +619,7 @@
     const lead = story.bits.find(bit => bit.category === 'Artist obsession');
     const plot = story.bits.find(bit => bit.category === 'Plot twist' || bit.category === 'Unexpected turn');
     const awards = (data.awards ?? []).slice(0, 3);
+    const editorial = editorialIdentity(record, story);
     const discoveries = data.discoveries ?? [];
     const interactive = discoveries.find(item => item.question);
     const artistSurprise = data.artistSurprises?.[0];
@@ -634,8 +635,8 @@
         ...(plot ? [text('p', plot.evidence)] : []), ...predictions.slice(0, 1).map(item => predictionCard(item)),
         ...(artistSurprise ? [fold('Reveal an unexpected artist', artistSurpriseCard(artistSurprise))] : [])),
       () => node('div', 'dna-identity-stage', text('small', story.reputation),
-        text('h2', data.archetypes[0]?.name ?? 'Your rotation, on the record'),
-        text('p', data.archetypes[0]?.reason ?? data.commentary[0] ?? ''), ...(data.archetypes[1] ? [text('p', 'With a little ' + data.archetypes[1].name)] : [])),
+        text('h2', editorial.identity),
+        text('p', editorial.reason), ...(data.archetypes[1] ? [text('p', 'With a little ' + data.archetypes[1].name)] : [])),
       () => node('div', 'dna-stack', ...predictions.slice(1).map(item => predictionCard(item)), fingerprintView(data)),
       () => {
         const output = node('div', 'dna-rating-stage', text('p', 'The number is in. Ready to see it?'));
@@ -1215,30 +1216,87 @@
       ...questions.map((item, index) => predictionCard(item, index ? 'Predict your strongest trait' : 'Guess your listening stats')));
   }
 
-  function identityCard(record, story) {
+  function editorialIdentity(record, story) {
     const data = record.analysis;
-    const identity = data.archetypes[0]?.name ?? 'Your Aux Identity';
-    const verdict = data.recognition?.verdict || story.twist?.lines[0] || 'Your rotation is ready for another spin.';
-    const surprise = story.twist ? story.twist.evidence : null;
-    const signature = story.track ?? record.analysis.favorites.song.find(row => row.rank === 1);
-    const award = data.awards?.find(item => ['repeat', 'emotion', 'feature', 'depth', 'catalog'].includes(item.id)) ?? data.awards?.[0];
-    const card = node('article', 'dna-id-card', text('small', 'OFFICIAL AUX IDENTITY CARD'), text('h2', identity),
-      text('strong', record.profile.nickname), text('p', story.reputation),
-      node('div', 'dna-id-stamp', text('strong', data.overall ?? '—'), text('small', 'TASTE RATING')),
-      ...(data.spotlight ? [artTile(data.spotlight)] : []),
-      text('p', data.topArtists.slice(0, 3).join(' · ')),
-      ...(story.trait ? [text('p', 'Signature · ' + story.trait)] : []),
-      ...(signature ? [text('p', 'Signature song · ' + signature.title)] : []),
-      ...(award ? [text('p', award.glyph + ' ' + award.name)] : []),
-      ...(surprise ? [text('p', surprise)] : []), text('p', 'Verdict · ' + verdict));
-    card.dataset.palette = story.theme;
-    return node('div', 'dna-stack', card, AuxDNAShare.control({
-      label: 'Share identity card', title: identity, subtitle: story.reputation, nickname: record.profile.nickname,
-      theme: story.theme, score: data.overall, privateScore: true, sample: record.sample,
-      rows: [...(story.trait ? ['Signature · ' + story.trait] : []), 'Issued by Pass the Aux'],
-      privateRows: [data.topArtists.slice(0, 3).join(' · '), signature && 'Signature song · ' + signature.title,
-        award && 'Award · ' + award.name, surprise, 'Verdict · ' + verdict].filter(Boolean),
-    }));
+    const traits = new Map(data.metrics.map(item => [item.name, item.value]));
+    const genre = data.genres[0]?.name;
+    const leading = data.topArtists.slice(0, 3);
+    const roots = data.topArtists.filter(name => /^(Rod Wave|Lil Poppa|NoCap|Rylo Rodriguez|YoungBoy Never Broke Again|Lil Durk)$/i.test(name));
+    const minutes = record.profile.rows.filter(row => row.kind === 'artist' && row.minutes > 0).sort((a, b) => b.minutes - a.minutes);
+    const track = story.track ?? data.favorites.song.find(row => row.rank === 1);
+    const lead = minutes[0];
+    const surprise = data.discoveries?.find(item => !track || !item.evidence.includes(track.title)) ?? data.discoveries?.[0];
+    const verdict = story.bits.find(item => !track || !item.evidence.includes(track.title))?.lines[1] ?? story.twist?.lines[1];
+    let identity = data.archetypes[0]?.name ?? 'Your Aux Identity';
+    let theme = story.theme;
+    let reason = data.archetypes[0]?.reason ?? data.commentary[0] ?? '';
+    if (roots.length >= 2 && traits.get('Emotional rotation') >= 65 && traits.get('Melodic preferences') >= 65) {
+      identity = 'The Pain Rap Connoisseur'; theme = 'street';
+      reason = `${roots.slice(0, 3).join(', ')} put melody and street storytelling in the same lane on your aux.`;
+    } else if (genre === 'R&B' && (data.moods.some(item => /late-night|chill/i.test(item.name)) || traits.get('Melodic preferences') >= 65)) {
+      identity = 'The After-Hours Specialist'; theme = 'midnight';
+      reason = `${leading.join(', ')} anchor your R&B rotation.`;
+    } else if (['Afrobeats', 'Haitian Kompa', 'Dancehall'].includes(genre)) {
+      identity = 'The International Aux Plug'; theme = 'summer';
+      reason = `${leading.join(', ')} set the pace for your ${genre} rotation.`;
+    } else if (traits.get('Underground appreciation') >= 40 && traits.get('Mainstream familiarity') <= 50) {
+      identity = 'The Mixtape Scout'; theme = 'mixtape';
+      reason = `${leading.join(', ')} lead a rotation with a documented independent and underground streak.`;
+    } else if (traits.get('Nostalgia') >= 55 && genre === 'R&B') {
+      identity = 'The Soul Archivist'; theme = 'soul';
+    } else if (traits.get('Mainstream familiarity') >= 65) {
+      identity = 'The Headliner Collector'; theme = 'luxury';
+    } else if (data.archetypes.some(item => item.name === 'The Catalog Deep Diver')) {
+      identity = 'The Certified Catalog Merchant'; theme = 'mixtape';
+    } else if (traits.get('Storytelling appreciation') >= 70 && genre === 'Hip-Hop/Rap') {
+      identity = 'The Street Poet'; theme = 'street';
+    } else if (traits.get('Melodic preferences') >= 70 && traits.get('Energy preference') >= 65) {
+      identity = 'The Melodic Menace';
+    }
+    const listeningStat = lead ? `${number(lead.minutes)} minutes with ${lead.title}` :
+      track?.plays != null ? `${number(track.plays)} plays for “${track.title}”` :
+        data.picks ? `${data.picks} picks in the submitted rotation` : '';
+    const receipts = [listeningStat, track ? `Signature song: “${track.title}”` : ''].filter(Boolean);
+    const score = data.overall;
+    const ratingTitle = score == null ? 'Rating pending' : score >= 92 ? 'Somebody Give Them the Aux' :
+      score >= 84 ? 'Aux Certified' : score >= 74 ? 'Solid Rotation, Questionable Decisions' : 'We Need to Have a Conversation';
+    return { identity, theme, reason, receipts, track, surprise, verdict, ratingTitle,
+      reaction: verdict ?? (score == null ? 'A few more picks will give the jury something to work with.' : reason),
+      defining: leading.map(name => {
+        const match = [data.spotlight, ...data.favorites.artist, ...(data.topArtistCards ?? [])]
+          .find(item => item && input.normalize(item.title) === input.normalize(name) && item.artwork);
+        return { name, artwork: match?.artwork };
+      }) };
+  }
+
+  function verdictPanel(data, editorial) {
+    return node('section', 'dna-taste-verdict dna-panel', rating(data.overall), node('div', 'dna-stack',
+      text('small', 'TASTE RATING'), text('h2', editorial.ratingTitle), text('p', editorial.reaction)));
+  }
+
+  function identityCard(record, story, editorial) {
+    const data = record.analysis;
+    const { identity, theme, ratingTitle, track, surprise, verdict, defining, receipts } = editorial;
+    const features = [
+      track && { label: 'Signature song', value: track.title },
+      surprise && { label: 'Biggest surprise', value: surprise.headline + ' · ' + surprise.stat },
+      receipts[0] && { label: 'Listening receipt', value: receipts[0] },
+      verdict && { label: 'Final word', value: verdict },
+    ].filter(Boolean);
+    const publicFeatures = [
+      { label: 'Aux reputation', value: story.reputation },
+      ...(story.trait ? [{ label: 'Signature trait', value: story.trait }] : []),
+    ];
+    const share = AuxDNAShare.control({
+      label: 'Share identity card', title: identity, subtitle: ratingTitle, nickname: record.profile.nickname,
+      theme, score: data.overall, privateScore: true, sample: record.sample, artists: defining, features, publicFeatures,
+      rows: publicFeatures.map(item => item.value),
+      privateRows: [defining.map(item => item.name).join(' · '), ...features.map(item => item.value)].filter(Boolean),
+    });
+    return node('section', 'dna-cover-studio',
+      ...(defining.length ? [node('div', 'dna-cover-credits', ...defining.map(item =>
+        node('div', 'dna-stack', artTile({ title: item.name, artwork: item.artwork }), text('strong', item.name))))] : []),
+      share);
   }
 
   function roastRoom(record) {
@@ -1262,11 +1320,29 @@
       field('Roast intensity', intensity), output), actions(action('Back to profile', () => profileView(record))));
   }
 
-  function rotationFlags(story) {
-    const flags = story.bits.filter(item => ['Catalog addiction', 'Most overplayed song', 'Unexpected turn', 'Comfort zone', 'Feature obsession'].includes(item.category));
-    return flags.length ? flags.map(item => node('article', 'dna-flag',
-      text('strong', ['Catalog addiction', 'Unexpected turn', 'Feature obsession'].includes(item.category) ? 'Green flag' : 'Red flag'),
-      text('p', item.lines[0]), text('small', item.evidence))) : [text('p', 'More counted or catalog-tagged music will unlock rotation flags.')];
+  function rotationFlags(story, data) {
+    const bits = new Map(story.bits.map(item => [item.category, item]));
+    const discoveries = data.discoveries ?? [];
+    const played = discoveries.find(item => item.type === 'The Stat Nobody Expected');
+    const upset = discoveries.find(item => item.type === 'The Biggest Upset') ?? bits.get('Your chart, your rules');
+    const crossing = discoveries.find(item => item.type === 'The Artist That Snuck In') ?? bits.get('Unexpected turn');
+    const catalog = bits.get('Catalog addiction');
+    const minutes = bits.get('Artist obsession');
+    const narrow = bits.get('Comfort zone');
+    const flags = [
+      played && ['red', 'The repeat button is filing a grievance.', played.evidence],
+      upset && ['green', 'The charts can have their opinion. You have yours.', upset.evidence],
+      crossing && ['green', 'This aux has a passport.', crossing.evidence],
+      catalog && ['green', 'You went looking for the liner notes.', catalog.evidence],
+      !played && minutes && ['red', 'Your headliner is about to ask for a residency.', minutes.evidence],
+      !crossing && narrow && data.genres[0].value >= 80 && ['red', 'The second genre is still on the waitlist.', narrow.evidence],
+    ].filter(Boolean);
+    return flags.length ? [node('div', 'dna-flag-grid', ...flags.map(([kind, headline, evidence]) => {
+      const card = node('article', 'dna-rotation-flag', text('small', kind === 'red' ? '⚑ Red flag' : '✦ Green flag'),
+        text('h3', headline), text('p', evidence));
+      card.dataset.tone = kind;
+      return card;
+    }))] : [text('p', 'Add counted songs or ranked picks to surface more rotation habits.')];
   }
 
   function profileView(record) {
@@ -1288,6 +1364,7 @@
       else message.textContent = 'Local storage could not save this profile.';
     }, 'dna-primary');
     const story = AuxDNASocial.rotation(record.profile, data);
+    const editorial = editorialIdentity(record, story);
     const motion = checkbox(skipReveal());
     motion.addEventListener('change', () => {
       try { localStorage.setItem(motionKey, String(motion.checked)); } catch { /* Keep the active view usable. */ }
@@ -1295,24 +1372,23 @@
     });
     const spotlight = data.spotlight;
     const hero = node('header', 'dna-results-hero',
-      node('div', 'dna-stack', text('small', 'AUX DNA · ' + record.profile.source), text('h1', data.archetypes[0]?.name ?? 'Your Rotation'),
+      node('div', 'dna-stack', text('small', 'AUX DNA · ' + record.profile.source), text('h1', editorial.identity),
         text('p', record.profile.nickname + (record.profile.period ? ' · ' + record.profile.period : '')),
-        ...(story.twist ? [text('p', story.twist.lines[1])] : data.commentary.length ? [text('p', data.commentary[0])] : [])),
+        text('p', editorial.reason), ...(editorial.receipts.length ? [text('strong', editorial.receipts[0])] : [])),
       ...(spotlight ? [node('div', 'dna-results-spotlight',
         artTile(spotlight),
         text('small', 'Rotation spotlight'), text('strong', spotlight.title))] : []));
-    hero.dataset.palette = data.genres[0]?.name === 'R&B' ? 'rose' : data.genres[0]?.name === 'Afrobeats' ? 'gold' : 'violet';
+    hero.dataset.palette = editorial.theme;
     show(hero, ...(record.sample ? [text('p', 'Fictional demo profile · Listening numbers were made for this demonstration.')] : []),
       actions(action('Roast My Rotation', () => roastRoom(record), 'dna-primary'), action('Guess My Replay', () => guessReplay(record)),
         action('Aux Court', auxCourt), action('Group Aux Awards', groupRoom), action('Compare With a Friend', compareScreen)),
-      panel('Official Aux Identity Card', identityCard(record, story)),
+      node('div', 'dna-editorial-grid', verdictPanel(data, editorial), identityCard(record, story, editorial)),
+      panel('Musical red and green flags', ...rotationFlags(story, data)),
       quickPlay(record),
-      fold('Musical red and green flags', ...rotationFlags(story)),
-      grid(panel('Your listening identities', archetypes(data)), panel('Taste rating', rating(data.overall),
-        text('p', 'A just-for-fun score based on the listening patterns you shared.'))),
+      fold('More about your listening identities', archetypes(data)),
       panel('Musical fingerprint', fingerprintView(data), AuxDNAShare.control({
-        label: 'Share fingerprint', title: data.archetypes[0]?.name ?? 'Musical Fingerprint', subtitle: 'Aux DNA · ' + story.reputation,
-        theme: story.theme, score: null, nickname: record.profile.nickname, sample: record.sample, rows: story.trait ? [story.trait] : [],
+        label: 'Share fingerprint', title: editorial.identity, subtitle: 'Aux DNA · ' + story.reputation,
+        theme: editorial.theme, score: null, nickname: record.profile.nickname, sample: record.sample, rows: story.trait ? [story.trait] : [],
         privateRows: (data.fingerprint?.characteristics ?? []).filter(item => item.value != null)
           .sort((a, b) => b.value - a.value).slice(0, 6).map(item => `${item.name} · ${item.value}/100 · ${item.confidence}`),
       })),

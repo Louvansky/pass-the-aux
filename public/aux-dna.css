@@ -199,3 +199,23 @@
 #aux-dna .dna-artist-surprise[data-kind="genre"] { border-color: #66baa9; background: #12282b; }
 #aux-dna .dna-artist-surprise[data-kind="ranking"] { border-color: #d39e55; background: #2a2019; }
 #aux-dna .dna-artist-surprise[data-kind="loyalty"] { border-color: #bd789e; background: #2a1929; }
+
+#aux-dna .dna-editorial-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: .8rem; align-items: start; }
+#aux-dna .dna-taste-verdict { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(1rem, 4vw, 2rem); background: #221914; border-color: #9a7251; }
+#aux-dna .dna-taste-verdict h2 { font: 800 clamp(1.6rem, 4vw, 3rem)/1.05 Georgia, serif; color: #ffe0a4; }
+#aux-dna .dna-flag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+#aux-dna .dna-rotation-flag { display: grid; gap: .6rem; padding: 1rem; border-top: 3px solid #f28a9d; background: #331d29; border-radius: .5rem; }
+#aux-dna .dna-rotation-flag small { color: #ffc0cc; }
+#aux-dna .dna-rotation-flag[data-tone="green"] { border-color: #7ed5ac; background: #172e29; }
+#aux-dna .dna-rotation-flag[data-tone="green"] small { color: #abf4ca; }
+#aux-dna .dna-results-hero[data-palette="street"] { --dna-glow: #854734; }
+#aux-dna .dna-results-hero[data-palette="midnight"] { --dna-glow: #484c8c; }
+#aux-dna .dna-results-hero[data-palette="summer"] { --dna-glow: #248177; }
+#aux-dna .dna-results-hero[data-palette="mixtape"] { --dna-glow: #66743d; }
+#aux-dna .dna-results-hero[data-palette="soul"] { --dna-glow: #83465d; }
+#aux-dna .dna-results-hero[data-palette="luxury"] { --dna-glow: #936f42; }
+@media (max-width: 670px) { #aux-dna .dna-editorial-grid { grid-template-columns: 1fr; } }
+#aux-dna .dna-cover-studio { display: grid; gap: .65rem; }
+#aux-dna .dna-cover-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: .5rem; }
+#aux-dna .dna-cover-credits > div { min-width: 0; gap: .3rem; }
+#aux-dna .dna-cover-credits :is(.result-artwork, .dna-art-fallback) { width: 100%; height: auto; aspect-ratio: 1.4; border-radius: .6rem; object-fit: cover; }

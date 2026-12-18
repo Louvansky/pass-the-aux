@@ -310,3 +310,5 @@ Aux DNA’s discovery engine compares ranked songs, credited artists, and listen
 Aux DNA’s artist surprise spotlights scan the full import for chart upsets, niche discoveries, genre crossover, repeated credits, and listening loyalty. Additional cards can be revealed in the full profile. Only track metadata with explicit supporting evidence can earn a deep-cut label.
 
 Aux DNA recommendations use curated scene and sound connections weighted by imported artist minutes, song plays, ranks, and credits. Starter tracks come from catalog records or sourced Aux DNA entries. Alternate Universe explores a decade or style only when an imported artist provides a specific connection.
+
+The identity share poster has square and portrait layouts. Enable listening details to include the score, three defining artists, the signature song, a surprise, and a listening receipt where available. Artist initials fill in when portrait images are unavailable. The PNG uses the same rendered image as the preview.
