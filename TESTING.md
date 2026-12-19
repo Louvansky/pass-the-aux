@@ -671,3 +671,9 @@ Local simulation completed 110 two-player games across all curated session and g
 ### Head-to-Head session pools and debate recap
 
 `node scripts/check-head-sessions.js` completed 110 shared-card simulations across the 11 curated genre and session combinations. It checked identical challenger order across different decisions, embedded clip coverage in the curated pool, debate evidence, personalized eligibility, custom questions, and Cross-Genre Clash validation. The existing Championship and Blind Rankings session checks passed. Local Chrome completed a two-player Jersey card at phone width and a solo saved-profile artist card at desktop width, including identical challenger order, mismatched votes, saved matchup defense, and imported rank comparison. The browser fixture blocked external YouTube requests. Live playback and production were not tested.
+
+### Head-to-Head competition and championship recap
+
+`node scripts/check-head-competition.js` completed 120 cards across six Head-to-Head formats using solo and shared-device sessions with up to six modeled players. It checked scene and popularity constraints, curated playback metadata, repeat prevention, fixed-card pairing symmetry, changing criteria, and result totals. Example live catalog pairs sampled locally were Tsu Surf vs. Albee Al in Jersey, Rylo Rodriguez vs. NoCap in Pain Music Only, and King Von vs. G Herbo in Chicago. Existing championship, curated-session, Blind Rankings session, and Blind Rankings rotation tests passed.
+
+Local Chrome completed a three-player No Easy Answers Jersey game at phone width and a Quick Fire saved-rotation game at laptop width. It verified matching pairs and questions across all three players, private handoff, standings, split decisions, matchup defense persistence, Run It Back, and the personal chart recap. The fixture blocked external YouTube URLs. Live playback, production, and human enjoyment were not verified.

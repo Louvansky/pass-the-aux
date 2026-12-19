@@ -171,7 +171,9 @@ function updateNicknameFields() {
 }
 
 function updateRotation() {
-  rotation.hidden = setup.elements.mode.value !== blindMode || !chosenGenres().includes('Hip-Hop/Rap');
+  const mode = setup.elements.mode.value;
+  rotation.hidden = !chosenGenres().includes('Hip-Hop/Rap') || !(mode === blindMode ||
+    mode === headToHeadMode && setup.elements.headVariant.value !== 'Cross-Genre Clash');
 }
 
 function updateSetup(mode) {
@@ -179,8 +181,11 @@ function updateSetup(mode) {
   const blind = mode === blindMode;
   const head = mode === headToHeadMode;
   const headVariant = setup.elements.headVariant.value;
-  const civil = head && headVariant === 'Civil War';
+  const civil = head && headVariant === 'Civil War' && setup.elements.content.value !== 'Artists';
   const crossGenre = head && headVariant === 'Cross-Genre Clash';
+  const changing = document.querySelector('#head-changing-criteria');
+  changing.disabled = !head;
+  changing.closest('label').hidden = !head;
   for (const [name, visible] of [['headVariant', head], ['headChallenge', head],
     ['headQuestion', head && setup.elements.headChallenge.value === 'custom']]) {
     const field = setup.elements[name];
@@ -199,13 +204,14 @@ function updateSetup(mode) {
   const rounds = setup.elements.namedItem('rounds');
   for (const option of rounds.options) {
     option.disabled = (option.value === '15' && !blind && !head) || (option.value === '20' && !head) ||
+      (head && headVariant === 'No Easy Answers' && ['15', '20'].includes(option.value)) ||
       (head && headVariant === 'King of the Hill' && ['3', '7'].includes(option.value));
   }
   if (rounds.selectedOptions[0]?.disabled) rounds.value = head ? '5' : '10';
   const blindDiscography = blind && variant.value === 'Discography Mode';
-  if ((blindDiscography || civil) && setup.elements.content.value === 'Artists') setup.elements.content.value = 'Songs';
+  if (blindDiscography && setup.elements.content.value === 'Artists') setup.elements.content.value = 'Songs';
   if (crossGenre) setup.elements.content.value = 'Artists';
-  setup.elements.content.options[0].disabled = blindDiscography || civil;
+  setup.elements.content.options[0].disabled = blindDiscography;
   for (const option of [...setup.elements.content.options].slice(1)) option.disabled = crossGenre;
   const album = mode === albumMode;
   const aux = mode === auxMode;
@@ -249,7 +255,7 @@ function refreshBlindSessions() {
     : mode === headToHeadMode && setup.elements.headVariant.value !== 'Cross-Genre Clash');
   blindSessionProfiles = eligible ? savedBlindRotations(content) : [];
   const selected = blindSessionPool.value;
-  const experienceOptions = content === 'Artists' ? (catalogOptions?.blindExperiences ?? [])
+  const experienceOptions = content === 'Artists' ? ((mode === headToHeadMode ? catalogOptions?.headExperiences : catalogOptions?.blindExperiences) ?? [])
     .filter(pool => pool.genres.some(genre => chosenGenres().includes(genre))) : [];
   const options = eligible ? [
     ...experienceOptions.map(pool => new Option(pool.label, pool.id)),
@@ -376,6 +382,8 @@ setup.addEventListener('submit', async (event) => {
       settings.popularity = 'Balanced mix';
     }
   }
+  const changing = document.querySelector('#head-changing-criteria');
+  if (!changing.disabled && changing.checked) settings.headChangingCriteria = true;
   if (settings.headChallenge === '') delete settings.headChallenge;
   if (settings.mode === blindMode && settings.blindChallenge === 'random' && blindReplayChallenge && !settings.blindExperience) {
     settings.blindChallenge = blindReplayChallenge;
@@ -439,7 +447,7 @@ setup.addEventListener('submit', async (event) => {
       }
       preview.textContent = '';
       recentDraws.set(settings.content, [...result.selections, ...(result.reserve ? [result.reserve] : [])].map(entry => entry.id));
-      startGame(result.selections, settings, names, result.reserve, result.blindChallenge ?? result.headChallenge, result.matchupCount, session);
+      startGame(result.selections, settings, names, result.reserve, result.blindChallenge ?? result.headChallenge, result.matchupCount, session, result.headPairs, result.headPrompts);
       return;
     }
 
@@ -464,7 +472,7 @@ setup.addEventListener('submit', async (event) => {
   }
 });
 
-function startGame(selections, settings, names, reserve, challenge, matchupCount, session) {
+function startGame(selections, settings, names, reserve, challenge, matchupCount, session, headPairs, headPrompts) {
   game = {
     selections,
     mode: settings.mode,
@@ -484,6 +492,8 @@ function startGame(selections, settings, names, reserve, challenge, matchupCount
     rankings: names.map(() => settings.mode === albumMode ? [...selections] : Array(selections.length).fill(null)),
     histories: names.map(() => []),
     matchupCount,
+    headPairs,
+    headPrompts,
     session,
     headRivalries: settings.mode === headToHeadMode ? names.map((_, i) =>
       championshipRivalries(readChampionships().games, championshipPlayerKey(names, i))) : [],
@@ -800,7 +810,9 @@ function finishTurn() {
 function renderMatchup() {
   const { selections, player, pick, histories } = game;
   const history = histories[player];
-  const incumbent = history.findLast(round => round.winner)?.winner ?? selections[0];
+  const pair = game.headPairs?.[pick];
+  const question = game.headPrompts?.[pick] ?? game.challenge;
+  const incumbent = pair ? selections[pair[0]] : history.findLast(round => round.winner)?.winner ?? selections[0];
   const crossGenre = game.headVariant === 'Cross-Genre Clash';
   const encountered = new Set([selections[0].id, ...history.map(round => round.challenger.id)]);
   const total = game.matchupCount ?? selections.length - 1;
@@ -808,7 +820,7 @@ function renderMatchup() {
   const crossOptions = crossGenre
     ? selections.filter(item => item.drawGenre !== incumbent.drawGenre && !encountered.has(item.id))
     : [];
-  const challenger = crossGenre
+  const challenger = pair ? selections[pair[1]] : crossGenre
     ? (finale ? crossOptions.find(item => item.finalBoss) : null) ?? crossOptions[0]
     : selections[pick + 1];
   rememberEncounteredArtists(incumbent, challenger);
@@ -819,9 +831,12 @@ function renderMatchup() {
   progress.max = total;
   progress.value = pick + 1;
   progress.setAttribute('aria-label', 'Matchup progress');
-  const streak = history.length - history.findLastIndex(round => round.winner?.id !== incumbent.id) - 1;
+  const streak = pair ? 0 : history.length - history.findLastIndex(round => round.winner?.id !== incumbent.id) - 1;
   const previous = history.at(-1);
-  const commentary = streak >= 2
+  const quick = game.headVariant === 'Quick Fire';
+  const commentary = quick ? '' : pair ? (finale ? 'One last vote before the standings lock.' : '')
+    : streak === 5 ? `${incumbent.title} has won five straight. Somebody make a case for the challenger.`
+    : streak >= 2
     ? `${incumbent.title} has won ${streak} straight. Next up: ${challenger.title}.`
     : finale ? `${incumbent.title} made it to the final. ${challenger.title} has one vote to take the title.`
       : !pick ? `${incumbent.title} and ${challenger.title} open the championship.`
@@ -832,7 +847,6 @@ function renderMatchup() {
   const board = document.createElement('div');
   board.className = 'head-versus';
   const choices = [];
-  const quick = game.headVariant === 'Quick Fire';
   const clock = textElement('div', '');
   clock.className = 'head-timer';
   clock.setAttribute('role', 'timer');
@@ -858,31 +872,32 @@ function renderMatchup() {
     stopHeadDecision?.();
     if (winner) {
       const overthrown = winner.id === challenger.id && streak >= 5;
-      reaction.textContent = overthrown ? `${headItemLabel(winner)} just ended a ${streak}-win run.`
+      reaction.textContent = pair || quick ? '' : overthrown ? `${headItemLabel(winner)} just ended a ${streak}-win run.`
         : rivalry ? `This rivalry is getting personal. ${headItemLabel(winner)} takes this one.`
           : finale ? `${headItemLabel(winner)} takes the title over ${headItemLabel(loser)}.`
             : pick === 0 ? `${headItemLabel(loser)} is already headed home. ${headItemLabel(winner)} moves on.`
               : winner.id === challenger.id ? `New champion. ${headItemLabel(winner)} sends ${headItemLabel(loser)} home.` : '';
     }
-    history.push({ incumbent, challenger, winner, loser, decisionMs: winner ? decisionMs : undefined, rivalry });
+    history.push({ incumbent, challenger, winner, loser, question, decisionMs: winner ? decisionMs : undefined, rivalry });
     game.pick++;
     setTimeout(() => {
       if (!board.isConnected) return;
       if (game.pick < total) renderMatchup();
       else finishTurn();
-    }, matchMedia('(prefers-reduced-motion: reduce)').matches || arena.classList.contains('head-no-motion') ? 0 : 450);
+    }, quick || matchMedia('(prefers-reduced-motion: reduce)').matches || arena.classList.contains('head-no-motion') ? 0 : 240);
   }
   const vs = textElement('span', 'VS');
   vs.className = 'head-vs';
   for (const [item, label, opponent, side] of [
-    [incumbent, pick ? 'Defending Champion' : 'Opening Contender', challenger, 'champion'],
-    [challenger, 'Challenger', incumbent, 'challenger'],
+    [incumbent, pair ? 'Contender' : pick ? 'Defending Champion' : 'Opening Contender', challenger, 'champion'],
+    [challenger, pair ? 'Contender' : 'Challenger', incumbent, 'challenger'],
   ]) {
     const card = document.createElement('article');
     card.className = `head-competitor head-${side}`;
     const choose = gameButton(`Choose ${item.title}`, () => {
       if (choose.disabled || expired || (deadline && performance.now() >= deadline)) return;
       card.dataset.outcome = 'winner';
+      if (pick && !pair && item === challenger && history.some(round => round.winner)) card.classList.add('head-title-change');
       board.querySelector(`.head-${side === 'champion' ? 'challenger' : 'champion'}`).dataset.outcome = 'eliminated';
       resolve(item, opponent);
     });
@@ -898,12 +913,29 @@ function renderMatchup() {
     board.append(card);
     if (side === 'champion') board.append(vs);
   }
-  arena.append(progress, textElement('h3', game.challenge), reaction, board);
-  if (finale) {
-    const intro = textElement('p', 'FINAL BOSS');
+  const heading = textElement('h3', question);
+  heading.className = 'head-battle-question';
+  arena.append(progress, heading, reaction);
+  if (pair && !pick) arena.append(textElement('p',
+    'Everyone faces the same pairs. Most wins takes the title. Ties go to fewer losses, then the direct matchup, then card order.'));
+  if (!quick && previous && !pair && history.some(round => round.winner)) {
+    const path = document.createElement('details');
+    const decisions = history.filter(round => round.winner);
+    const defenses = decisions.slice(1).filter((round, index) =>
+      round.winner.id === incumbent.id && round.incumbent.id === incumbent.id && decisions[index].winner.id === incumbent.id).length;
+    path.className = 'head-live-path';
+    path.append(textElement('summary', `${incumbent.title} holds the belt · ${defenses} defenses`));
+    for (const round of decisions) {
+      path.append(textElement('p', `${headItemLabel(round.winner)} over ${headItemLabel(round.loser)}`));
+    }
+    arena.append(path);
+  }
+  arena.append(board);
+  if (finale && !quick) {
+    const intro = textElement('p', pair ? 'FINAL MATCHUP' : 'FINAL BOSS');
     intro.className = 'head-finale-title';
     arena.prepend(intro);
-    arena.append(textElement('p', streak
+    if (!pair) arena.append(textElement('p', streak
       ? `${challenger.title} gets one shot to end ${incumbent.title}’s ${streak}-win streak.`
       : `${challenger.title} is the last contender before the crown is decided.`));
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

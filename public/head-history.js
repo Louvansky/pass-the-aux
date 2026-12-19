@@ -35,12 +35,13 @@ function saveChampionship(game, results) {
     const unlocked = awards.filter(award => !earned.includes(award));
     saved.trophies[key] = [...new Set([...earned, ...awards])];
     return { name, key, unlocked, summary: {
+      title: result.title, losses: result.losses, titleDefenses: result.titleDefenses, titleChanges: result.titleChanges,
       champion: result.champion ? championshipCredit(result.champion) : null, wins: result.wins,
       longest: result.longest, awards, headline: result.headline,
     }, matches: game.histories[index].map(round => ({
       incumbent: championshipCredit(round.incumbent), challenger: championshipCredit(round.challenger),
       winner: round.winner ? championshipCredit(round.winner) : null,
-      decisionMs: round.decisionMs, rivalry: round.rivalry || undefined,
+      question: round.question, decisionMs: round.decisionMs, rivalry: round.rivalry || undefined,
     })) };
   });
   const record = { id, completedAt: new Date().toISOString(), variant: game.headVariant, challenge: game.challenge, players };
@@ -175,7 +176,30 @@ function renderHeadResults(game, selected = 0) {
       details.append(cards);
     };
     comparison.className = 'head-breakdown-compare';
+    const unanimous = [];
+    const splits = new Map();
+    const opener = game.histories[0].filter(round => round.winner);
+    for (const first of opener) {
+      const group = game.histories.slice(1).map(history => headDebate([first], history)[0]?.second);
+      if (group.every(round => round?.winner.id === first.winner.id)) unanimous.push(first);
+    }
+    for (let a = 0; a < game.names.length; a++) {
+      for (const history of game.histories.slice(a + 1)) {
+        for (const { first, agreed } of headDebate(game.histories[a], history)) {
+          if (agreed) continue;
+          for (const item of [first.incumbent, first.challenger]) {
+            const record = splits.get(item.id) ?? { item, count: 0 };
+            record.count++;
+            splits.set(item.id, record);
+          }
+        }
+      }
+    }
+    const top = Math.max(0, ...[...splits.values()].map(entry => entry.count));
+    const divisive = [...splits.values()].filter(entry => entry.count === top).slice(0, 3);
     comparison.append(textElement('h3', 'Shared-device comparison'), list,
+      ...(unanimous.length ? [textElement('p', `Unanimous picks · ${[...new Set(unanimous.map(round => headItemLabel(round.winner)))].slice(0, 4).join(', ')}`)] : []),
+      ...(divisive.length ? [textElement('p', `Most debated · ${divisive.map(entry => headItemLabel(entry.item)).join(', ')}`)] : []),
       profileSelect('Compare players', pairs, '0:1', compare), details);
     compare('0:1');
     main.append(comparison);

@@ -14,6 +14,13 @@ const experiences = [
     question: 'Who gets control of the aux after midnight?' },
   { id: 'dance', label: 'One More Song', genres: ['Afrobeats', 'Dancehall', 'Haitian Kompa', 'Latin'], moods: ['Turn-up'], situations: ['Party'],
     question: 'Who do you call for one more song before the dance floor clears?' },
+  { id: 'southern', label: 'Southern Rap', genres: ['Hip-Hop/Rap'], tags: ['Southern Rap'], headOnly: true,
+    question: 'Who owns the Southern rap aux tonight?' },
+  { id: 'chicago', label: 'Chicago Rap', genres: ['Hip-Hop/Rap'], tags: ['Chicago Rap'], headOnly: true,
+    question: 'Who gets your vote for a Chicago rap headline set?' },
+  { id: 'gems', label: 'Hidden Gems', genres: ['Hip-Hop/Rap', 'R&B', 'Afrobeats', 'Haitian Kompa'], headOnly: true,
+    tiers: ['Regional', 'Emerging', 'Underrated'], question: 'Which pick would you put a friend onto first?' },
+
 ];
 const byId = new Map(experiences.map(experience => [experience.id, experience]));
 function validateSession(settings) {
@@ -22,7 +29,7 @@ function validateSession(settings) {
   if (settings.headVariant === 'Cross-Genre Clash') return 'Cross-Genre Clash uses its own genre-balanced card.';
   if (Object.hasOwn(settings, 'blindExperience')) {
     const experience = byId.get(settings.blindExperience);
-    if (!experience || settings.content !== 'Artists' ||
+    if (!experience || (experience.headOnly && settings.mode !== 'Head-to-Head') || settings.content !== 'Artists' ||
       !selectedGenres(settings).some(genre => experience.genres.includes(genre))) return 'Choose an artist experience for your selected genres.';
   }
   if (Object.hasOwn(settings, 'blindRotationIds')) {
@@ -39,6 +46,7 @@ function validateSession(settings) {
 function matchesExperience(experience, entry, artist) {
   if (!experience) return true;
   if (experience.excludeHeadliners && artist.popularity === 'Very mainstream') return false;
+  if (experience.tiers) return experience.tiers.includes(artist.popularity);
   if (experience.tags) return matchesRotation(entry, artist, experience.tags);
   return experience.moods.some(mood => entry.moods.includes(mood)) ||
     experience.situations?.some(situation => entry.situations.includes(situation));

@@ -37,7 +37,7 @@ for (const variant of ['King of the Hill', 'Civil War', 'Quick Fire', 'Cross-Gen
 
 for (const invalid of [
   { headVariant: 'Unknown' }, { headVariant: 'Cross-Genre Clash', genres: ['Jazz'] },
-  { headVariant: 'Civil War' }, { headChallenge: 'custom', headQuestion: '  ' },
+  { headVariant: 'Civil War', content: 'Songs' }, { headChallenge: 'custom', headQuestion: '  ' },
   { headChallenge: 'custom', headQuestion: 'x'.repeat(161) }, { headQuestion: 'Unexpected' },
   { headVariant: 'King of the Hill', rounds: 7 }, { mode: 'Blind Rankings', headVariant: 'Quick Fire' },
 ]) assert.ok(validateSettings({ ...settings, ...invalid }), JSON.stringify(invalid));

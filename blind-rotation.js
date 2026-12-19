@@ -15,9 +15,10 @@ const preferences = {
 
 function validateRotation(settings) {
   if (!Object.hasOwn(settings, 'rotationTags') && !Object.hasOwn(settings, 'rotationPopularity')) return;
-  if (settings.mode !== 'Blind Rankings' || !selectedGenres(settings).includes('Hip-Hop/Rap')) {
-    return 'Narrow Your Rotation is available for Blind Rankings with Hip-Hop/Rap selected.';
+  if (!['Blind Rankings', 'Head-to-Head'].includes(settings.mode) || !selectedGenres(settings).includes('Hip-Hop/Rap')) {
+    return 'Narrow Your Rotation is available for Blind Rankings or Head-to-Head with Hip-Hop/Rap selected.';
   }
+  if (settings.headVariant === 'Cross-Genre Clash') return 'Cross-Genre Clash uses its own genre-balanced pool.';
   const tags = settings.rotationTags;
   if (Object.hasOwn(settings, 'rotationTags') && (!Array.isArray(tags) || tags.length > rotationTags.length ||
       new Set(tags).size !== tags.length || !tags.every(tag => rotationTags.includes(tag)))) {
@@ -41,4 +42,9 @@ function matchesRotation(entry, artist, tags, preference) {
     (tag === 'Southern Rap' && entry.subgenre === 'Southern Rap'));
 }
 
-module.exports = { catalog, rotationTags, preferences, validateRotation, matchesRotation };
+function rotationSignals(entry) {
+  return [...new Set([...(entry.musicalStyles ?? []), ...(entry.scenes ?? []),
+    ...Object.keys(styles).filter(tag => styles[tag].has(entry.artistId ?? entry.id))])];
+}
+
+module.exports = { catalog, rotationTags, preferences, validateRotation, matchesRotation, rotationSignals };

@@ -43,9 +43,9 @@ function drawChampionshipPoster(canvas, square, game, result, name, artwork) {
   pen.restore();
   line('♛  PASS THE AUX', 58, 80, 34, gold);
   line(game.headVariant.toUpperCase(), 58, 130, 25, '#dfb5ff');
-  line(result.headline, 58, square ? 199 : 230, square ? 35 : 43, gold, x - 76);
+  line(result.title ?? result.headline, 58, square ? 199 : 230, square ? 35 : 43, gold, x - 76);
   line(headItemLabel(result.champion), 58, square ? 262 : 352, square ? 50 : 67, '#fff4f8', x - 76);
-  line(`${name} · ${result.wins} wins · Best streak ${result.longest}`, 58, square ? 307 : 415, 27, '#f4cbf0', x - 76);
+  line(`${name} · ${result.wins}–${result.losses} record · Best streak ${result.longest}`, 58, square ? 307 : 415, 27, '#f4cbf0', x - 76);
   const offset = square ? 365 : 620;
   line(game.challenge, 58, offset, square ? 28 : 40);
   line('ROAD TO THE CROWN', 58, offset + 65, 27, gold);

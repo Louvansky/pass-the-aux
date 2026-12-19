@@ -1,5 +1,5 @@
 const { experiences, byId: blindExperiences, validateSession, matchesExperience, paceLineup } = require('./blind-sessions');
-const { championshipDraw, championshipQuestion, crossGenreDraw, validateHeadSettings, variants: headVariants, questions: headQuestions } = require('./head-to-head');
+const { championshipDraw, championshipQuestion, championshipPrompts, civilWarPool, fixedMatchups, crossGenreDraw, validateHeadSettings, variants: headVariants, questions: headQuestions } = require('./head-to-head');
 const { blindGenre, genreNames, allGenres, selectedGenres, genreEntries, entryGenres, validateGenres } = require('./music-genres');
 const { variants, challenges: blindChallenges, hiddenTiers, validateBlindSettings, chooseBlindChallenge, competitiveSelections, challengeRelevance, contextualOrder } = require('./blind-ranking');
 const artists = require('./data/artists.json');
@@ -35,7 +35,8 @@ const genreTags = [...artists, ...songs, ...albums].flatMap(genreEntries);
 const categories = {
   challengeCategories,
   blindVariants: variants,
-  blindExperiences: experiences.map(({ id, label, genres }) => ({ id, label, genres })),
+  blindExperiences: experiences.filter(pool => !pool.headOnly).map(({ id, label, genres }) => ({ id, label, genres })),
+  headExperiences: experiences.map(({ id, label, genres }) => ({ id, label, genres })),
   rotationTags,
   rotationPreferences: Object.keys(rotationPreferences),
   headVariants,
@@ -89,7 +90,7 @@ function validateSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
     return 'Send a JSON object with the game settings.';
   }
-  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'rotationTags', 'rotationPopularity', 'blindExperience', 'blindRotationIds', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
+  if (Object.keys(settings).some(key => !['headVariant', 'headChallenge', 'headQuestion', 'headChangingCriteria', 'genre', 'genres', 'recentArtistIds', 'mood', 'artist', 'subgenre', 'situation', 'recentIds', 'challengeCategory', 'previewOnly', 'rotationTags', 'rotationPopularity', 'blindExperience', 'blindRotationIds', 'blindVariant', 'blindChallenge', 'blindQuestion', 'blindExclude', 'recentTrackIds'].includes(key) && !Object.hasOwn(allowedSettings, key))) {
     return 'The request includes an unknown game setting.';
   }
 
@@ -305,16 +306,17 @@ function generate(settings) {
   const blind = settings.mode === 'Blind Rankings';
   const head = settings.mode === 'Head-to-Head';
   const experience = blind || head ? blindExperiences.get(settings.blindExperience) : undefined;
-  const sessionCatalog = blind || Boolean(head && experience);
+  const narrow = (blind || head) && (settings.rotationTags?.length || rotationTier);
+  const sessionCatalog = blind || Boolean(head && (experience || narrow || settings.headVariant === 'Civil War' && artistRound));
   const playback = sessionCatalog ? blindListening : listening;
   const artistIndex = sessionCatalog ? blindArtistsById : artistsById;
-  const narrow = blind && (settings.rotationTags?.length || rotationTier);
   const personalIds = settings.blindRotationIds && new Set(settings.blindRotationIds);
-  const playbackRequired = experience || (blind && (narrow || settings.previewOnly));
-  const matches = (sessionCatalog ? blindPools : pools)[settings.content].filter(entry => {
+  const playbackRequired = experience || narrow || (blind && settings.previewOnly);
+  let matches = (sessionCatalog ? blindPools : pools)[settings.content].filter(entry => {
     const eligibleGenres = entryGenres(entry, selected, subgenre).filter(genre => !experience || experience.genres.includes(genre));
     if (!eligibleGenres.length) return false;
     const artist = artistIndex.get(entry.artistId);
+    if (head && settings.headVariant === 'Heavyweight Battles' && !['Very mainstream', 'Low-key mainstream'].includes(artist.popularity)) return false;
     if ((personalIds && !personalIds.has(entry.id)) || !matchesExperience(experience, entry, artist)) return false;
     if (narrow && (!eligibleGenres.includes('Hip-Hop/Rap') ||
         !matchesRotation(entry, artist, settings.rotationTags, settings.rotationPopularity))) return false;
@@ -336,6 +338,12 @@ function generate(settings) {
   if (!matches.length) return null;
 
   const recent = new Set([...(settings.recentIds ?? []), ...(settings.recentArtistIds ?? [])]);
+  let civilScene;
+  if (head && artistRound && settings.headVariant === 'Civil War') {
+    const scene = civilWarPool(matches, settings.rounds + 1, recent, shuffle);
+    if (!scene) return null;
+    [civilScene, matches] = scene;
+  }
   const crossArtistAlbums = settings.mode === 'Album Rankings' && !settings.artist;
   const seen = new Set();
   const uniqueEntries = entries => shuffle(entries).filter(entry => {
@@ -347,12 +355,16 @@ function generate(settings) {
   });
   const fresh = uniqueEntries(matches.filter(entry => !recent.has(entry.id)));
   const repeats = uniqueEntries(matches.filter(entry => recent.has(entry.id)));
-  const limit = settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
+  const fixed = head && settings.headVariant === 'No Easy Answers';
+  const limit = fixed ? Math.min(settings.rounds, settings.rounds >= 10 ? 5 : 7) : settings.rounds + (settings.mode === 'Head-to-Head' || settings.blindVariant === 'Chaos Mode' ? 1 : 0);
   const blindChallenge = blind ? chooseBlindChallenge(settings, shuffle) : null;
   const sessionQuestion = experience && (!settings.blindChallenge || settings.blindChallenge === 'random')
     ? { ...blindChallenge, text: experience.question } : blindChallenge;
   const headChallenge = head ? championshipQuestion(settings) : null;
-  if (headChallenge && experience && !settings.headChallenge) headChallenge.text = experience.question;
+  if (headChallenge && !settings.headChallenge) {
+    if (experience) headChallenge.text = experience.question;
+    else if (civilScene) headChallenge.text = `Who takes the crown in ${civilScene}?`;
+  }
   const context = headChallenge ?? (blindChallenge && { ...blindChallenge, criterion: blindChallenge.criterion ??
     (['Best overall', 'Overall quality'].includes(settings.category) ? undefined : settings.category) });
   const hasContext = context && (context.mood || context.criterion || context.popularity);
@@ -383,7 +395,7 @@ function generate(settings) {
     ? crossGenreDraw(candidates, matchedGenres, shuffle([...selected]), settings.rounds) : null;
   if (cross && !cross.rounds) return null;
   const orderedDraw = cross?.picks ?? (settings.mode === 'Head-to-Head'
-    ? championshipDraw(candidates, limit, recent, score, settings.headVariant === 'Heavyweight Battles', matchedGenres)
+    ? championshipDraw(candidates, limit, recent, score, settings.headVariant, matchedGenres)
     : balanceGenres(candidates, matchedGenres, selected, limit, recent));
   const draw = orderedDraw.map(entry => {
     if (!blind && !headChallenge) return entry;
@@ -396,6 +408,9 @@ function generate(settings) {
     return { ...entry, listeningTracks, previewTrack: listeningTracks[0] };
   });
 
+  const headPairs = fixed ? fixedMatchups(draw.length, settings.rounds) : undefined;
+  const matchupCount = headPairs?.length ?? cross?.rounds ?? draw.length - 1;
+  const headPrompts = headChallenge ? championshipPrompts(settings, matchupCount, headChallenge, draw) : undefined;
   const reserve = settings.blindVariant === 'Chaos Mode' && draw.length > settings.rounds ? draw.pop() : null;
   const selections = blind && (experience || personalIds) ? paceLineup(draw) : draw;
   const challenges = settings.mode === 'Aux Battle'
@@ -409,7 +424,7 @@ function generate(settings) {
         };
       })
     : [];
-  return { settings, selections, challenges, ...(blind ? { blindChallenge: sessionQuestion, reserve } : {}), ...(headChallenge ? { headChallenge, matchupCount: cross?.rounds ?? draw.length - 1 } : {}) };
+  return { settings, selections, challenges, ...(blind ? { blindChallenge: sessionQuestion, reserve } : {}), ...(headChallenge ? { headChallenge, matchupCount, ...(headPairs ? { headPairs } : {}), ...(headPrompts.length ? { headPrompts } : {}) } : {}) };
 }
 
 function searchSongs(query) {

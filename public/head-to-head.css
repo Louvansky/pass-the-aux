@@ -116,3 +116,16 @@
 .head-hall-card > .result-artwork { flex: 0 0 46px; }
 .head-hall-card :is(strong, small) { display: block; overflow-wrap: anywhere; }
 .head-hall-card small { color: #decde9; }
+
+
+.head-battle-question { margin: .75rem auto; max-width: 28ch; font-size: clamp(1.35rem, 4vw, 2.65rem); line-height: 1.12; }
+.head-live-path { width: fit-content; max-width: 100%; margin: .4rem auto; text-align: left; }
+.head-live-path summary { color: #ffda85; cursor: pointer; }
+.head-live-path p { margin: .3rem 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .head-arena:not(.head-no-motion) .head-title-change { animation: head-title-pulse .23s ease-out both; }
+}
+@keyframes head-title-pulse {
+  from { box-shadow: 0 0 0 1px #ffdb87; }
+  to { box-shadow: 0 0 22px #ffdb8788; }
+}

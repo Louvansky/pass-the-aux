@@ -39,7 +39,8 @@ function championshipReflection(game, record, index, result, recap) {
   const feedback = textElement('p', '');
   feedback.setAttribute('role', 'status');
   const history = game.histories[index];
-  const eliminated = history.filter(round => round.loser);
+  const eliminated = history.filter(round => round.loser && (!result.fixed || round.loser.id !== result.champion.id));
+  if (!eliminated.length) return section;
   if (player.revenge) {
     if (player.reflection?.stands != null) section.append(textElement('p', player.reflection.stands
       ? 'Reflection · I stood by my champion.' : 'Reflection · I reconsidered my champion.'));
@@ -60,9 +61,9 @@ function championshipReflection(game, record, index, result, recap) {
     question.append(choice);
   }
   const panel = document.createElement('div');
-  const select = profileSelect('Which elimination do you regret most?', [
+  const select = profileSelect(result.fixed ? 'Which opponent deserves another matchup?' : 'Which elimination do you regret most?', [
     ['', 'Choose an elimination'], ...eliminated.map(round => [round.loser.id,
-      `${headItemLabel(round.loser)} · eliminated by ${headItemLabel(round.winner)}`]),
+      `${headItemLabel(round.loser)} · lost to ${headItemLabel(round.winner)}`]),
   ], pick?.loser.id ?? '', id => {
     pick = eliminated.find(round => round.loser.id === id);
     saveReflection();

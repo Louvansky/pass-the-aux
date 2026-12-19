@@ -9,9 +9,14 @@ function headDebate(left, right) {
   });
 }
 
-function headSessionVerdict(history, champion, label) {
+function headSessionVerdict(history, champion, label, fixed = false) {
   const decided = history.filter(round => round.winner);
   if (!champion || !decided.length) return 'No matchup was decided.';
+  if (fixed) {
+    const wins = decided.filter(round => round.winner.id === champion.id);
+    const last = wins.at(-1);
+    return last ? `${label(champion)} led your card with ${wins.length} wins. ${label(last.loser)} has an argument for the rematch.` : 'No winner in the standings.';
+  }
   const closer = decided.at(-1);
   if (closer.winner.id === closer.challenger.id && decided.length > 1) {
     const run = decided.slice(0, -1).reverse().findIndex(round => round.winner.id !== closer.loser.id);
@@ -29,7 +34,7 @@ function headSessionDebrief(game, record, index, result, status) {
   section.className = 'head-spotlight';
   const history = game.histories[index];
   const decided = history.filter(round => round.winner);
-  const verdict = headSessionVerdict(history, result.champion, headItemLabel);
+  const verdict = headSessionVerdict(history, result.champion, headItemLabel, result.fixed);
   const chosen = record.players[index];
   section.append(textElement('h3', 'The aux verdict'), textElement('p', verdict));
   const compare = decided.flatMap(round => {
@@ -69,7 +74,7 @@ function headSessionDebrief(game, record, index, result, status) {
   section.append(defense, gameButton('Copy Championship Recap', () => {
     const saved = chosen.defense;
     const lines = [game.challenge, game.names[index], verdict,
-      ...decided.map(round => `${headItemLabel(round.winner)} over ${headItemLabel(round.loser)}`)];
+      ...decided.map(round => `${headItemLabel(round.winner)} over ${headItemLabel(round.loser)}${game.headPrompts ? ` · ${round.question}` : ''}`)];
     if (saved) lines.push(`My defense for ${saved.label}: ${saved.reason}`);
     copyBlindText(lines.join('\n'), status);
   }));
