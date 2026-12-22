@@ -1,6 +1,41 @@
 # Pass the Aux
 
-A local, shared-device music ranking and challenge website for a college final project.
+Pass the Aux is a shared-device music ranking and challenge website built by Louvansky Benjamin for a university final project. Friends can rank music, debate matchups, and vote on song selections on one device.
+
+[Live Vercel site](https://pass-the-aux-delta.vercel.app) · [Public GitHub repository](https://github.com/Louvansky/pass-the-aux) · [Project proposal](AGENTS.md) · [Manual testing checklist](TESTING.md)
+
+## Submission overview
+
+| Area | Implemented |
+| --- | --- |
+| Core games | Blind Rankings for artists, songs, and albums, Head-to-Head championships, traditional album and discography rankings, and shared-device Aux Battle with anonymous voting and a leaderboard |
+| Supporting features | Genre, era, scene and popularity filters, linked playback, saved ranking gallery, Ranking Regret, Head-to-Head postgame comparison, Music Draft, and Dream Album |
+| Advanced feature 1 | Browser storage for completed rankings, championships, preferences, saved Aux DNA profiles, and resumable supported game sessions |
+| Advanced feature 2 | Ranking-based listener statistics, favorites, compatibility for shared selections, and Aux DNA listening-history analysis |
+| Remaining scope | Standalone Guess the Listener and Music Tournament are preview modes. Aux DNA has a separate Guess My Replay game. Aux Battle tracks standings in-session, and its lifetime win percentages and strongest-category history are not implemented. Twelve deployed manual checks still need observed results. |
+
+## Architecture and key source files
+
+| File | Responsibility |
+| --- | --- |
+| [server.js](server.js) | Root Express entry point, static assets, JSON limits, API dispatch and HTTP errors |
+| [public/index.html](public/index.html), [public/style.css](public/style.css), [public/script.js](public/script.js) | Plain HTML, CSS, and JavaScript for navigation, setup, session state, rendering, and requests |
+| [music.js](music.js), [music-genres.js](music-genres.js), [head-to-head.js](head-to-head.js) | Catalog filtering, randomized draws, challenges and championships |
+| [aux-battle.js](aux-battle.js), [listener-profile.js](listener-profile.js) | Ballot validation and scoring, ranking-based listener statistics |
+| [music-draft.js](music-draft.js), [dream-album.js](dream-album.js), [album-project.js](album-project.js), [album-release.js](album-release.js) | Draft and album setup, budget projections, and competitive simulations |
+| [public/aux-dna-ocr.js](public/aux-dna-ocr.js), [public/aux-dna-screenshot-parser.js](public/aux-dna-screenshot-parser.js), [public/aux-dna.js](public/aux-dna.js) | Local screenshot OCR, parsing, review, and explicit requests for text analysis |
+| [aux-dna.js](aux-dna.js), [aux-dna-analysis.js](aux-dna-analysis.js) | Catalog matching and imported listening-profile analysis |
+| [data/](data/) | Local JSON catalogs, metadata, and challenge definitions |
+
+The browser loads the dashboard and requests categories with `GET /api/categories`. Submitting setup sends filters as JSON to `POST /api/generate`. Express checks the request, applies catalog filters, and sends picks or challenges back for rendering. The browser manages hidden picks, turns, local game state, and saved results. Aux Battle posts its ballot to `/api/results` for server validation and scoring. Listener statistics use `/api/profile`. Draft, Dream Album, and Aux DNA use their own endpoints below.
+
+No compilation step or frontend framework is configured. Installing the lockfile dependencies and starting Express prepares the app. Vercel can detect the exported Express app in `server.js`. [Vercel Express deployment documentation](https://vercel.com/docs/frameworks/backend/express)
+
+## Screenshot privacy
+
+The screenshot picker decodes images with a browser object URL, crops or preprocesses them on a canvas, and runs Tesseract in a browser worker. Express serves the worker, OCR runtime, and language model as read-only assets. Screenshot bytes, crops, and raw OCR text are not uploaded by the implemented import flow.
+
+After review, **Check catalog matches** or **Analyze** sends structured music text and relevant listening statistics to the same-origin API. Analysis substitutes a generic nickname and normalizes recap labels. The app keeps the saved profile on the device. The runtime uses no user accounts, database, paid API credentials, or third-party OCR service.
 
 ## Run locally
 
@@ -19,15 +54,30 @@ Import the GitHub repository into a Vercel **Hobby** project. Use the repository
 
 ## Server API
 
-| Route | Input | Success response |
+| Endpoint | Accepted input and validation | Output |
 | --- | --- | --- |
-| `GET /api/categories` | No query or body | Supported `genres`, `eras`, `contentTypes`, `moods`, `situations`, `subgenres`, `rankingCriteria`, `artistPopularity`, `modes`, `players`, `rounds`, `discographyArtists`, `challengeCategories`, `blindVariants`, `blindChallenges`, `blindDiscography`, `headVariants`, and `headQuestions`. |
-| `POST /api/generate` | JSON settings object, up to 4 KB | `settings`, randomized `selections`, and `challenges` for Aux Battle. |
-| `GET /api/songs?q=...` | Song title or artist search, up to 100 characters | Up to 12 matching catalog songs in `songs`. |
-| `POST /api/results` | JSON Aux Battle submissions and votes, up to 4 KB | Grouped songs, their vote counts, and round points by player. |
-| `POST /api/profile` | JSON with 1–10 completed rankings, up to 28 KB | Characteristic scores and evidence counts, listener types when supported, a description, and favorites. |
+| `GET /api/categories` | No query or body | Supported modes, genres, eras, subgenres, challenges and setup options |
+| `GET /api/songs?q=...` | One nonempty query, up to 100 characters | Matching catalog songs |
+| `POST /api/generate` | 4 KB JSON. Valid mode, content, distinct supported genres, filters, player and round counts, and mode-specific options | Filtered picks or Aux Battle challenges |
+| `POST /api/results` | 4 KB JSON. Valid Aux Battle submissions and ballot, with duplicate and self-vote rules | Song groups, votes, and points |
+| `POST /api/profile` | 28 KB JSON. 1–10 valid completed rankings with catalog IDs | Listener scores, evidence, types and favorites |
+| `GET /api/draft/artists?q=...&evaluation=...` | Search up to 80 characters, Career/Prime/Current evaluation, no body | Draft catalog search |
+| `POST /api/draft` | 28 KB JSON. Draft setup and supported pool settings | Draft pool, format and configuration |
+| `POST /api/draft/showdown` | 28 KB JSON. Valid roster, draft settings and decision data | Showdown results |
+| `POST /api/album/setup` | 28 KB JSON. Valid studio configuration | Budget, artist/producer options and rivals |
+| `POST /api/album/artists` | 28 KB JSON. Valid studio artist lookup request | Matching artists |
+| `POST /api/album/preview` | 28 KB JSON. Supported project, budget and track options | Cost and project preview |
+| `POST /api/album/release` | 64 KB JSON. Complete, valid album release request | Release simulation and reception |
+| `POST /api/album/deluxe` | 28 KB JSON. Valid original release data and deluxe tracks | Deluxe release results |
+| `POST /api/aux-dna/recognize` | 1 MB JSON. Valid text rows, up to 100 artists, 200 songs and 100 albums | Candidate catalog matches for review |
+| `POST /api/aux-dna/analyze` | 1 MB JSON. Valid profile and at least five distinct music picks | Listening statistics and taste analysis |
+| `POST /api/aux-dna/compare` | 1 MB JSON. Valid profiles | Shared taste comparison |
+| `POST /api/aux-dna/match` | 1 MB JSON. Valid reference and comparison profiles | Closest music taste matches |
+| `GET /assets/aux-ocr/v7/:file` | Allowlisted asset filename | Browser OCR worker, runtime or model asset |
 
-The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns a preview. Blind Rankings reveals selections one at a time. Head-to-Head, Album Rankings, and Aux Battle use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
+Express serves `GET /` and static files under `public/`. JSON endpoints reject empty bodies, query-string input, invalid fields, malformed JSON and unsupported encodings. Unknown API paths return a JSON `404`. No screenshot upload route is implemented.
+
+The setup form sends its selected mode and filters as JSON via `fetch()`. The server validates the request, filters the local catalog, and returns the selected picks or challenge. Blind Rankings reveals selections one at a time. Head-to-Head, Album Rankings, and Aux Battle use the same endpoint to start a game. Other modes show the sample preview. Request errors appear in the setup panel.
 
 ```sh
 curl -sS http://localhost:3000/api/generate \
@@ -35,7 +85,7 @@ curl -sS http://localhost:3000/api/generate \
   --data '{"mode":"Blind Rankings","content":"Artists","genres":["Hip-Hop/Rap","R&B"],"era":"All Time","category":"Best overall","popularity":"Balanced mix","players":2,"rounds":5}'
 ```
 
-Send `genres` as a nonempty array of distinct supported genre names. To select all genres, send all eleven names. Older requests can send the single `genre` field instead, including `All genres`, `Hip-Hop`, `Rap`, or `Rap Kreyol`. The last two retain their older Rap-only and Haitian hip-hop scopes. Send `players` and `rounds` as JSON numbers.
+Send `genres` as a nonempty array of distinct supported genre names. To select all genres, send all supported genre names from `GET /api/categories` except `All genres`. Older requests can send the single `genre` field instead, including `All genres`, `Hip-Hop`, `Rap`, or `Rap Kreyol`. Blind Rankings normalizes Rap to Hip-Hop/Rap. The legacy single-field Rap Kreyol selection retains the Haitian Hip-Hop subgenre scope. Send `players` and `rounds` as JSON numbers.
 
 The optional `subgenre` must belong to at least one chosen genre, and each pick must match both on the same genre tag. Mood, situation, era, and artist popularity further limit eligibility. The ranking criterion and challenge favor relevant metadata when available. Use `Any subgenre`, `Any mood`, or `Any situation` to leave those filters open. Artist rounds use documented active decades. Song and album rounds use the release year. The era picker includes Before 1980, 80s & 90s, 2000s, 2010s & 2020s, and All Time.
 
@@ -193,9 +243,14 @@ For each completed ranking, `POST /api/profile` expects `content` with the value
 
 These scores describe choices made in the game and reflect the catalog's editorial tags. Listener types are entertainment-based interpretations of music preferences.
 
-## Pending features
+## Limitations and development challenges
 
-Gameplay for Music Tournament and Guess the Listener, persistent game history for the other modes is planned for later stages. The Recent Games panel still shows labeled examples. Artist drafting and playable tournaments are optional.
+- Standalone Music Tournament and Guess the Listener remain previews. Music Draft is playable through its separate interface.
+- Aux Battle has round scoring and a session leaderboard. Persistent per-player Aux Battle performance history, win percentages, and strongest-category summaries are outside the implemented submission. Storage and analysis are demonstrated through rankings, championships, and Aux DNA.
+- Storage is scoped to the current browser and origin. Clearing site data or changing devices affects access to saved records.
+- YouTube availability and autoplay depend on browser and video restrictions. Some catalog entries lack in-game clips, and narrow scene, era, or popularity filters may yield a shorter game or no results.
+- OCR works best for structured, readable charts. Complex layouts and low-resolution screenshots may need correction. Catalog metadata and popularity tiers are incomplete and editorial. Dream Album results are simulated.
+- Shared-device anonymity depends on each player passing the device between turns. Automatic tests cannot establish real-device UX, third-party playback, or completion of the rubric’s deployed manual tests.
 
 ## Music Draft
 
@@ -271,8 +326,8 @@ Open **Aux DNA** and choose **Import Screenshots**, **Paste Your Music**, **Impo
 
 - **Screenshots:** Select up to 30 PNG, JPEG, or WebP images at a time, or focus the screenshot panel and paste an image from a compatible browser. Aux DNA automatically finds regularly spaced chart rows and keeps the heading, ranking numbers, titles, and listening statistics. If the preview is uncertain, open **Select a text area** and keep one chart’s heading, ranks, titles, and credits while excluding artwork where possible. Choose a platform or list type when the crop omits its heading. Rotate if needed. The reader only tries contrast on a weak first pass. The browser downloads the English OCR model from Pass the Aux on first use. Recognition works best with clear, single-column lists. Decorative layouts and non-English text may need correction. The import summary reports detected and retained songs, duplicates, failed files, and unconfirmed ranks. Use Results by screenshot to retry a failed image. Later pages can inherit the source, period, and list type from an identified chart. Overlapping entries merge only when the title, credit, and recap group agree. The original counts are combined by taking the larger value.
 - **Clipboard:** Paste ranked or unranked lists, recap text, CSV, or tab-separated data. For songs and albums, use `Title — Artist`. On iPhone, use Photos → Live Text → Copy. On Android, use Google Photos → Lens → select and copy the text. Optional counts can be written as `| 25 plays` or `| 14 minutes`. A structured text example is `kind,title,artist,plays,minutes`.
-- **Files:** Choose compatible JSON, CSV, or TSV under 12 MB. Supported formats include Spotify standard (`trackName/artistName/msPlayed`) and extended (`master_metadata_track_name/master_metadata_album_artist_name/ms_played`) streaming-history rows, Last.fm recent-track records, and tabular Apple-style files with song/artist, event timestamps, and playback duration columns. Actual Apple export layouts may vary. If dated events are available, choose an inclusive date range before adding rows. Undated records are excluded when applying a range. Exact duplicate events are ignored, recurrence is grouped, and up to 100 picks per category enter the review. [Spotify export fields](https://support.spotify.com/pg/article/understanding-your-data/) · [Apple Data and Privacy](https://privacy.apple.com/)
-- **Review and privacy:** Correct credits, remove rows, and use **Check catalog matches** to see exact matches and suggestions. Confirm approximate matches yourself. Unknown entries stay in the review and missing stats remain blank. Catalog checks and analysis send normalized music data to Pass the Aux. Screenshots, original exports, per-event dates, account identifiers, IP addresses, and your nickname stay in the browser. Use **Save profile on this device** to keep a profile, or delete or export it from the saved profiles view.
+- **Files:** Choose compatible JSON, CSV, or TSV under 12 MB. Supported formats include Spotify standard (`trackName/artistName/msPlayed`) and extended (`master_metadata_track_name/master_metadata_album_artist_name/ms_played`) streaming-history rows, Last.fm recent-track records, and tabular Apple-style files with song/artist, event timestamps, and playback duration columns. Actual Apple export layouts may vary. If dated events are available, choose an inclusive date range before adding rows. Undated records are excluded when applying a range. Exact duplicate events are ignored, recurrence is grouped, and up to 100 artists, 200 songs, and 100 albums enter the review. [Spotify export fields](https://support.spotify.com/pg/article/understanding-your-data/) · [Apple Data and Privacy](https://privacy.apple.com/)
+- **Review and privacy:** Correct credits, remove rows, and use **Check catalog matches** to see exact matches and suggestions. Confirm approximate matches yourself. Unknown entries stay in the review and missing stats remain blank. Catalog checks and analysis send normalized music data to Pass the Aux. The request body excludes screenshots, original exports, per-event dates, imported account identifiers, and your nickname. Use **Save profile on this device** to keep a profile, or delete or export it from the saved profiles view.
 
 See the [Apple Replay OCR benchmark](AUX-DNA-OCR-BENCHMARK.md) for comparison against the original pipeline and PaddleOCR. The [multimodal vision investigation](AUX-DNA-VISION-RESEARCH.md) covers local vision models, full Replay and Wrapped cards, and free cloud policy limits.
 
@@ -282,9 +337,7 @@ See [the free import research and standalone prototype](AUX-DNA-IMPORT-RESEARCH.
 
 Playlist links currently identify the provider and offer screenshot, paste, and file alternatives. A playlist records selected tracks and does not establish play counts or listening time. The app does not fetch playlist links. Spotify playlist items are available through its official Web API subject to access tier and playlist permissions. Apple Music has a storefront catalog and a separately authorized personal library. YouTube's official `playlistItems.list` uses a registered API project, with OAuth for private data. Review each provider's permitted data use before enabling integrations. [Spotify playlist items](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlists-items) · [Apple Music API](https://developer.apple.com/documentation/AppleMusicAPI) · [YouTube playlist items](https://developers.google.com/youtube/data/reference/rest/v3/playlistItems/list?hl=en) · [YouTube API policy](https://developers.google.com/youtube/terms/developer-policies)
 
-**Spotify.** Spotify's developer policy restricts analysis of Spotify Platform data for listenership metrics and user profiles. Keep direct Aux DNA profiling disabled unless Spotify authorizes that use. For an approved read-only feature, create a Web API app in the Spotify Developer Dashboard, record its client ID, and register the exact production callback `https://pass-the-aux-delta.vercel.app/auth/spotify/callback`. For local testing, register `http://127.0.0.1:3000/auth/spotify/callback` separately. Personal access requires Premium for the app owner and a small user allowlist. Wider access depends on Spotify's eligibility and approval. Use official authorization-code PKCE with cryptographically random state and verifier, S256, and callback state validation. Request `user-top-read` only for permitted top artist/track views and playlist scopes only for features that need them. The top-items API supplies affinity rankings, not Wrapped or exact play counts. Keep tokens out of LocalStorage and logs, and clear the local authorization session on disconnect. [Access tiers](https://developer.spotify.com/business/documentation/web-api/concepts/access-tiers) · [Developer policy](https://developer.spotify.com/business/documentation/policy) · [Redirect requirements](https://developer.spotify.com/business/documentation/web-api/concepts/redirect_uri) · [PKCE](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow) · [Scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes)
-
-**Apple Music.** The official API offers the latest eligible Replay summary with top artists, songs, and albums, along with separately authorized recently played and library endpoints. After approval, enroll in the Apple Developer Program ($99 USD per year), create a MusicKit Media ID and private key, and add `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, and `APPLE_MUSIC_PRIVATE_KEY` as server-only Vercel environment variables. Generate an ES256 developer token on the server and request a Music User Token via MusicKit on the Web's authorization interface. Confirm the applicable data-use terms before enabling analysis. No membership, keys, sign-in, or callbacks are configured by this project. [Membership](https://developer.apple.com/help/account/membership/program-enrollment/) · [Media ID and key](https://developer.apple.com/help/account/capabilities/create-a-media-identifier-and-private-key/) · [MusicKit](https://developer.apple.com/musickit/) · [Replay API](https://developer.apple.com/documentation/applemusicapi/get-the-user%27s-replay-data?changes=_3) · [Recently played](https://developer.apple.com/documentation/applemusicapi/get-recently-played-resources)
+Provider OAuth and paid developer integrations are outside this submission. The production app has no playlist fetch, provider login, OAuth callback, or API-key setup. The standalone research prototype is outside `public/` and is not served by the app.
 
 ### Analysis and sharing
 

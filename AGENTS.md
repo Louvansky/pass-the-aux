@@ -47,9 +47,9 @@ Maintain `README.md` and `TESTING.md` throughout development. By project complet
 
 Finish every development task with a Git commit and push it to GitHub.
 
-## Final Project Proposal
+## Updated implementation proposal
 
-Source: *Pass the Aux.docx.pdf*, by Louvansky Benjamin, sole group member. The supplied dashboard mockup on page 3 is the Stage 1 visual reference.
+This section reflects the later implementation priorities. Louvansky Benjamin is the sole group member. The supplied dashboard mockup on page 3 of *Pass the Aux.docx.pdf* is the Stage 1 visual reference.
 
 ### Application and intended users
 
@@ -99,3 +99,22 @@ Analyze rankings and selections to create listener profiles using characteristic
 ### Development and deployment
 
 Use HTML, CSS, JavaScript, Node.js, and Express. Store music information in JSON and player results in browser storage. Maintain the source in the public GitHub repository and use Vercel for deployment.
+
+## Original submitted proposal
+
+The original proposal in *Pass the Aux.docx* names Louvansky Benjamin as the sole group member. It proposes a shared-device song competition for music enthusiasts and friend groups who otherwise debate music informally in conversations, group chats, and social media.
+
+Players enter nicknames and select a genre, era, challenge category, and round count. The server generates a randomized challenge. Each player submits a song title and artist, then votes on anonymous submissions without voting for their own song. Scores update the leaderboard and determine the winner.
+
+| Original route | Input | Output |
+| --- | --- | --- |
+| `GET /api/categories` | None | Genres, eras, and categories |
+| `POST /api/challenge` | Game preferences | Randomized challenge |
+| `POST /api/submit` | Player and song information | Confirmation or validation error |
+| `POST /api/results` | Submissions and votes | Round results |
+
+The original minimum version calls for a responsive shared-device game with setup, challenges, submissions, voting, results, and server-side validation. Its priority order is expanded genres and categories, blind song and artist rankings, artist drafting, and music elimination tournaments. The advanced feature proposal includes browser-stored game history and performance tracking for previous results, total wins, win percentage, and strongest categories.
+
+The proposal calls for balanced randomization and manual entry to support less prominent artists. A host-managed ballot is the contingency for difficulties with anonymous submissions or voting. The specified stack is HTML, CSS, JavaScript, Node.js, and Express, with a public GitHub repository and Vercel deployment.
+
+The implemented challenge route is `POST /api/generate`. Aux Battle collects submissions locally and validates them together with votes at `POST /api/results`.

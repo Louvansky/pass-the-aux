@@ -1,5 +1,45 @@
 # Testing Pass the Aux
 
+## Final submission checklist
+
+Use the [production deployment](https://pass-the-aux-delta.vercel.app) in a fresh browser profile for baseline checks. Use the same profile when testing persistence. Record browser/device, viewport, date, deployment commit, actual behavior, and Pass/Fail in each row. Keep screenshots and personal listening data out of Git. The rows below are **Pending** until a person runs them on Vercel.
+
+- Deployment revision:
+- Tester and date:
+- Laptop browser / viewport:
+- Phone model or browser viewport:
+
+| ID | Manual steps | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- |
+| F01 | On a laptop, open the live URL. Use Home, Profile, History and Rules. | The styled dashboard loads and each link reaches the correct section. | Pending | Pending |
+| F02 | On a phone, open setup and a started ranking. Scroll and use a rank button. | Content fits the screen, controls are usable, and no horizontal scrolling is needed. | Pending | Pending |
+| F03 | In Blind Rankings, choose Artists, two genres, All Time and five spots. Reveal the first artist, place at #3 and finish. | Each reveal shows one new eligible artist. #3 stays locked and final order matches placement. | Pending | Pending |
+| F04 | In Blind Rankings, choose Songs with the default playback pool. Reveal a pick and press Play if needed. | A linked song opens in the embedded player. If blocked, retry or the YouTube link leaves ranking available. | Pending | Pending |
+| F05 | Finish a two-player Blind Rankings album game. Compare each player's reveal order and separate final rankings. | Initial reveal order is the same for both players and the rankings remain independent. | Pending | Pending |
+| F06 | In a completed ranking, choose Fix My Ranking. Move a pick, save the ideal ranking, then revisit. | Original ranks stay unchanged, the ideal order and movement statistics are shown, and both orders remain available. | Pending | Pending |
+| F07 | Start Head-to-Head King of the Hill with five matchups. Choose the defender twice, then a challenger. | The defender stays after two wins, the challenger takes the seat on its win, and results show the winner and path. | Pending | Pending |
+| F08 | Start two-player Head-to-Head No Easy Answers. Enable changing questions and vote differently on the first pair. | Both players see the same pairs and questions. Results show the split and each player's standings. | Pending | Pending |
+| F09 | Start Album Rankings, reorder two releases, complete the ranking, and inspect its final order. | The final order follows the manual moves. | Pending | Pending |
+| F10 | Start Aux Battle with two players. Submit two different songs, hand off, then vote. | Ballots hide submitter identity during voting, disallow a self-vote, and the round awards points. | Pending | Pending |
+| F11 | Complete an Aux Battle session and review the leaderboard. | Round points accumulate and the champion or tie is reported based on the recorded votes. | Pending | Pending |
+| F12 | Finish a Blind Rankings game, reload in the same browser, and open the ranking gallery. | The completed ranking is still available in the gallery. | Pending | Pending |
+| F13 | Complete one or more rankings as the same nickname, then open Profile. | The app shows supported taste statistics and favorites. Unsupported metrics do not invent a score. | Pending | Pending |
+| F14 | Open DevTools Network, import a synthetic or consented recap image, and wait for the OCR summary before checking catalog matches. | OCR asset GETs and local processing produce reviewable rows. There is no image upload or POST during recognition. | Pending | Pending |
+| F15 | After F14, check catalog matches or analyze a profile with at least five entries. Inspect the request payload. | The matching or analysis POST contains structured music fields. It contains no image, filename, or raw OCR text. | Pending | Pending |
+| F16 | Open `/api/categories` on the deployed host. Add `?unexpected=1` and reload. | The first request returns 200 and category arrays. The second returns 400 with a JSON error. | Pending | Pending |
+| F17 | Replay the README generation request against production. Repeat with an empty body, malformed JSON, JSON larger than 4 KB, and `text/plain`. | The valid request returns picks. Invalid bodies return 400, 400, 413 and 415 respectively. | Pending | Pending |
+| F18 | Launch Music Draft and complete a small draft. Open Dream Album, make one track edit, and preview the project. | The draft reaches its roster/review flow, and the album preview updates without an API error. | Pending | Pending |
+
+## Automated submission audit
+
+Node 24.11.1 completed a clean lockfile install and served the dashboard with `npm start`. All tracked JavaScript passed syntax checks. Local automated HTTP smoke checks covered all 17 API routes, 4 playable game setups, static and OCR assets, and rejection of empty, malformed, oversized, wrong-content-type and image-bearing inputs where applicable. The album, draft, Aux DNA, catalog, Head-to-Head, Blind Rankings rotation and session, and playback report checks passed. The exhaustive Blind Rankings genre matrix was not rerun for this documentation-only audit.
+
+On the public deployment, the homepage, categories, and OCR worker returned 200. A synthetic Head-to-Head request returned five fixed matchups and five prompts. Local Chrome loaded the dashboard at 390 and 1440 pixels. A local synthetic screenshot run received the OCR assets by GET and made zero POST requests during OCR. The fixture returned six rows from five intended entries, so this verifies local processing and transport. Extraction accuracy still requires review. These checks do not count as manually executed Vercel cases.
+
+## Historical test cases and engineering notes
+
+The cases below record prior development stages. Use the final submission checklist for current gameplay and current deployed verification.
+
 Record manually executed checks on the deployed Vercel website. Include the deployment URL, commit, browser, viewport, date, tester, and observed result. Record at least 12 executed deployed cases by project completion.
 
 - Deployment URL: https://pass-the-aux-delta.vercel.app
